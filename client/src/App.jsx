@@ -28,6 +28,23 @@ import autoTable from "jspdf-autotable";
 
 const API = "/api";
 
+// Keep numeric inputs English-digit only without affecting Bangla text fields.
+function handleEnglishNumericInput(event) {
+  const input = event.currentTarget;
+  const raw = String(input.value ?? '');
+  if (input.dataset.numericKind === 'digits') {
+    input.value = raw.replace(/[^0-9]/g, '');
+    return;
+  }
+  let value = raw.replace(/[^0-9.\-]/g, '');
+  const negative = value.startsWith('-');
+  value = value.replace(/-/g, '');
+  const parts = value.split('.');
+  value = parts.shift() + (parts.length ? '.' + parts.join('') : '');
+  input.value = (negative ? '-' : '') + value;
+}
+
+
 
 const navigation = [
   {
@@ -279,7 +296,7 @@ function App() {
         }).filter(Boolean);
 
         const salesSummary = valueAt(0)?.data || {};
-        const financialSummary = valueAt(1)?.data || {};
+const financialSummary = valueAt(1) || {};
         const products = valueAt(2)?.products || [];
         const customers = valueAt(3)?.customers || [];
         const invoices = valueAt(4)?.data || [];
@@ -7095,7 +7112,7 @@ function renderSupplierPaymentModal() {
                 Payment Amount (৳)
               </label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -7440,7 +7457,7 @@ function renderCustomerPaymentModal() {
                 Payment Amount (৳)
               </label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -7865,7 +7882,7 @@ function renderSupplierLedgerModal() {
       <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
         Minimum Amount (৳)
       </label>
-      <input
+      <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
         type="number"
         min="0"
         placeholder="Minimum amount"
@@ -7884,7 +7901,7 @@ function renderSupplierLedgerModal() {
       <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
         Maximum Amount (৳)
       </label>
-      <input
+      <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
         type="number"
         min="0"
         placeholder="Maximum amount"
@@ -8681,7 +8698,7 @@ function renderCustomerLedgerModal() {
 
               <div>
                 <label style={filterLabelStyle}>Minimum Amount (৳)</label>
-                <input
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   style={filterInputStyle}
@@ -8698,7 +8715,7 @@ function renderCustomerLedgerModal() {
 
               <div>
                 <label style={filterLabelStyle}>Maximum Amount (৳)</label>
-                <input
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   style={filterInputStyle}
@@ -9906,7 +9923,7 @@ function renderPaymentEditModal() {
                 Payment Amount (৳)
               </label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -10316,7 +10333,7 @@ function renderCustomerPaymentEditModal() {
                 Payment Amount (৳)
               </label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -11107,7 +11124,7 @@ function renderPurchaseReturnModal() {
             <div>
               <label>Bags to Return</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 max={Number(returnLot.remainingBags || 0)}
@@ -11131,7 +11148,7 @@ function renderPurchaseReturnModal() {
             <div>
               <label>Weight to Return (KG) *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 max={Number(returnLot.remainingWeightKg || 0)}
@@ -11426,7 +11443,7 @@ function renderLotEditModal() {
             <div>
               <label>Original Bags *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 step="1"
@@ -11446,7 +11463,7 @@ function renderLotEditModal() {
             <div>
               <label>Original Weight (KG) *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -11466,7 +11483,7 @@ function renderLotEditModal() {
             <div>
               <label>Purchase Price / KG *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 step="0.01"
@@ -13724,7 +13741,7 @@ Purchase Management
             <div>
               <label>Number of Bags</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 step="1"
@@ -13744,7 +13761,7 @@ Purchase Management
             <div>
               <label>Total Weight (KG) *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -13768,7 +13785,7 @@ Purchase Management
     {!isCommissionPurchase && " *"}
   </label>
 
-  <input
+  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
     type="number"
     min="0"
     step="0.01"
@@ -15250,7 +15267,7 @@ function renderDailyStockChecking() {
                       </td>
 
                       <td style={{ padding: 10, textAlign: "center" }}>
-                        <input
+                        <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                           type="number"
                           min="0"
                           step="1"
@@ -16166,7 +16183,7 @@ function renderCommissionManagement() {
                               key={field}
                               style={{ padding: 6 }}
                             >
-                              <input
+                              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                                 type="number"
                                 min="0"
                                 step="any"
@@ -16323,7 +16340,7 @@ function renderCommissionManagement() {
                       {label}
                     </label>
 
-                    <input
+                    <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                       type="number"
                       min="0"
                       step="any"
@@ -17225,7 +17242,7 @@ function renderCommissionHistory() {
 
                       {["bags", "weightKg", "ratePerKg"].map((field) => (
                         <td key={field} style={{ padding: 6 }}>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             step="any"
@@ -17307,7 +17324,7 @@ function renderCommissionHistory() {
                     {label}
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="any"
@@ -18568,7 +18585,7 @@ return (
         boxShadow: "0 3px 10px rgba(15,23,42,.12)",
       }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800 }}>
+          <h2 style={{ margin: 0,  color: "#fff", fontSize: 21, fontWeight: 800 }}>
             Sales Management
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "#cbd5e1" }}>
@@ -18807,7 +18824,7 @@ return (
           }}>
             Collection Amount (৳) *
           </label>
-          <input
+          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
             type="number"
             min="0.01"
             step="0.01"
@@ -20285,7 +20302,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               {(!ownSalesReport.data || ownSalesReport.data.length === 0) && (
                 <tr>
                   <td colSpan={9} style={{ textAlign: "center", padding: 20 }}>
-                    No report records found.
+                    No report records founds.
                   </td>
                 </tr>
               )}
@@ -20945,7 +20962,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               }}>
                 <div>
                   <label style={fieldLabel}>Bags *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="1"
                     style={compactInput}
@@ -20957,7 +20974,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Weight KG *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -20970,7 +20987,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Sale Rate / KG *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -20983,7 +21000,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Commission / KG</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -20996,7 +21013,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Labour / Bag</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -21077,7 +21094,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         <td>{item.stockType}</td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="1"
                             style={{ ...compactInput, width: 65, height: 30, padding: "3px 5px" }}
@@ -21087,7 +21104,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0.01"
                             step="0.01"
@@ -21098,7 +21115,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
@@ -21108,7 +21125,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
@@ -21118,7 +21135,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
@@ -21162,7 +21179,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               }}>
                 <div>
                   <label style={fieldLabel}>Other Cost</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     style={compactInput}
@@ -21174,7 +21191,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Discount</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     style={compactInput}
@@ -21186,7 +21203,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Paid Amount</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     style={compactInput}
@@ -21906,7 +21923,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             max={item.returnableBags}
@@ -21928,7 +21945,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             max={item.returnableWeightKg}
@@ -22415,7 +22432,7 @@ const formTransactions = accountTransactions.filter(
 
           <div>
             <label style={labelStyle}>Amount (৳) *</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0.01"
               step="0.01"
@@ -22494,7 +22511,7 @@ const formTransactions = accountTransactions.filter(
     }}>
       <div>
         <label style={labelStyle}>Amount (৳)</label>
-        <input
+        <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
           type="number"
           style={fieldStyle}
           value={editingTransaction.amount}
@@ -22940,7 +22957,7 @@ function renderDailyAccountClosing() {
                     হাতে গণনা করা প্রকৃত Cash Balance (৳) *
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -24735,7 +24752,7 @@ function renderLoanReceived() {
                     Received Loan Amount (৳) *
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -25083,7 +25100,7 @@ function renderLoanRepayment() {
                     Principal Amount (৳) *
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -25106,7 +25123,7 @@ function renderLoanRepayment() {
                       Interest Amount (৳)
                     </label>
 
-                    <input
+                    <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                       type="number"
                       min="0"
                       step="0.01"
@@ -27163,7 +27180,7 @@ function renderLoanAdjustment() {
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Principal Amount *</label>
-                <input
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   step="0.01"
@@ -27180,7 +27197,7 @@ function renderLoanAdjustment() {
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Interest Amount</label>
-                <input
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   step="0.01"
@@ -27512,7 +27529,7 @@ function renderLoanProviders() {
 
                 <div>
                   <label style={labelStyle}>Mobile Number</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric"
                     style={fieldStyle}
                     placeholder="Mobile Number"
                     value={loanProviderForm.mobile}
@@ -27614,7 +27631,7 @@ function renderLoanProviders() {
               <div style={gridStyle}>
                 <div>
                   <label style={labelStyle}>Opening Balance (৳)</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -28104,7 +28121,7 @@ function renderNewExpenseEntry() {
           <div>
             <label style={labelStyle}>Expense Amount (৳) *</label>
 
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0.01"
               step="0.01"
@@ -29586,7 +29603,7 @@ function renderExpenseHistory() {
 
                 <div>
                   <label style={labelStyle}>Amount (৳) *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -31487,7 +31504,7 @@ function renderAccounts() {
 
           <div>
             <label style={labelStyle}>Opening Balance (৳)</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={fieldStyle}
@@ -33064,7 +33081,7 @@ const rows = [
           {/* MINIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Minimum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -33077,7 +33094,7 @@ const rows = [
           {/* MAXIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Maximum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -33800,7 +33817,7 @@ function renderAllCustomerReport() {
           {/* MINIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Minimum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -33813,7 +33830,7 @@ function renderAllCustomerReport() {
           {/* MAXIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Maximum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -35135,7 +35152,7 @@ function renderProductModal() {
 
             {/* Minimum Stock */}
             <Field label="Minimum Stock (KG)">
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 style={inputStyle}
                 type="number"
                 min="0"
@@ -35213,15 +35230,15 @@ function renderSupplierModal() {
                   onChange={(e) => setSupplierForm({ ...supplierForm, contactPerson: e.target.value })} />
               </Field>
               <Field label="Mobile">
-                <input style={inputStyle} value={supplierForm.mobile}
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric" style={inputStyle} value={supplierForm.mobile}
                   onChange={(e) => setSupplierForm({ ...supplierForm, mobile: e.target.value })} />
               </Field>
               <Field label="Alternate Mobile">
-                <input style={inputStyle} value={supplierForm.alternateMobile}
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric" style={inputStyle} value={supplierForm.alternateMobile}
                   onChange={(e) => setSupplierForm({ ...supplierForm, alternateMobile: e.target.value })} />
               </Field>
               <Field label="Opening Balance (৳)">
-                <input style={inputStyle} type="number" step="0.01"
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal" style={inputStyle} type="number" step="0.01"
                   value={supplierForm.openingBalance}
                   onChange={(e) => setSupplierForm({ ...supplierForm, openingBalance: e.target.value })} />
               </Field>
@@ -35306,7 +35323,7 @@ function renderCustomerModal() {
             </Field>
 
             <Field label="Mobile">
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric"
                 style={inputStyle}
                 value={customerForm.mobile}
                 onChange={(e) =>
@@ -35319,7 +35336,7 @@ function renderCustomerModal() {
             </Field>
 
             <Field label="Alternate Mobile">
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric"
                 style={inputStyle}
                 value={customerForm.alternateMobile}
                 onChange={(e) =>
@@ -35349,7 +35366,7 @@ function renderCustomerModal() {
             </Field>
 
             <Field label="Opening Balance (৳)">
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 style={inputStyle}
                 type="number"
                 step="0.01"

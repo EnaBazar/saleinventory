@@ -580,11 +580,10 @@ router.get("/own-sales", async (req, res) => {
 
         const itemCost = Number(item.costTotal || 0);
 
-        const itemProfit =
-          productTotal -
-          itemCost +
-          commissionTotal -
-          labourTotal;
+       const itemProfit =
+  lineRevenue -
+  itemCost -
+  labourTotal;
 
         const itemShare =
           ownInvoiceAmount > 0
@@ -681,10 +680,9 @@ router.get("/own-sales", async (req, res) => {
               Number(
                 returnItem.profit !== undefined
                   ? returnItem.profit
-                  : Number(returnItem.productTotal || 0) -
-                      Number(returnItem.costTotal || 0) +
-                      Number(returnItem.commissionTotal || 0) -
-                      Number(returnItem.labourTotal || 0)
+                : Number(returnItem.productTotal || 0) +
+    Number(returnItem.commissionTotal || 0) -
+    Number(returnItem.costTotal || 0)
               ),
             0
           );
@@ -849,12 +847,10 @@ router.get("/own-sales", async (req, res) => {
         const returnLabourTotal = Number(
           item.labourTotal || 0
         );
-
-        const returnProfit =
-          returnProductTotal -
-          returnCost +
-          returnCommissionTotal -
-          returnLabourTotal;
+const returnProfit =
+  returnProductTotal +
+  returnCommissionTotal -
+  returnCost;
 
         group.returnedBags += bags;
         group.returnedWeightKg += weightKg;
@@ -1141,7 +1137,7 @@ router.get("/own-sales-register", async (req, res) => {
 
       let invoiceSaleAmount = 0;
       let invoiceCost = 0;
-      let invoiceCommission = 0;
+    
       let invoiceLabour = 0;
       let invoiceOtherCost = 0;
       let invoiceDiscount = 0;
@@ -1165,8 +1161,9 @@ router.get("/own-sales-register", async (req, res) => {
         const allocatedOtherCost = otherCost * share;
         const allocatedDiscount = discount * share;
 
-        const itemProfit =
-          productTotal - cost + commission - labour;
+        // lineTotal already includes product + commission + labour.
+// Labour is deducted as labour cost; commission is counted only once.
+const itemProfit = lineTotal - cost - labour;
 
         const returnedItems = invoiceReturns.items.filter((retItem) => {
           if (retItem.originalSaleItemId && item._id) {
@@ -1210,19 +1207,15 @@ router.get("/own-sales-register", async (req, res) => {
           0
         );
 
-        const returnedProfit = returnedItems.reduce(
-          (sum, retItem) =>
-            sum +
-            Number(
-              retItem.profit !== undefined
-                ? retItem.profit
-                : Number(retItem.productTotal || 0) -
-                    Number(retItem.costTotal || 0) +
-                    Number(retItem.commissionTotal || 0) -
-                    Number(retItem.labourTotal || 0)
-            ),
-          0
-        );
+      // Recalculate return profit using the same rule as OWN Sales Summary.
+const returnedProfit = returnedItems.reduce(
+  (sum, retItem) =>
+    sum +
+    Number(retItem.productTotal || 0) +
+    Number(retItem.commissionTotal || 0) -
+    Number(retItem.costTotal || 0),
+  0
+);
 
         const netBags = Number(item.bags || 0) - returnedBags;
         const netWeight =
@@ -1238,7 +1231,7 @@ router.get("/own-sales-register", async (req, res) => {
 
         invoiceSaleAmount += lineTotal;
         invoiceCost += cost;
-        invoiceCommission += commission;
+  
         invoiceLabour += labour;
         invoiceOtherCost += allocatedOtherCost;
         invoiceDiscount += allocatedDiscount;
@@ -1365,14 +1358,14 @@ router.get("/own-sales-register", async (req, res) => {
           Number(invoiceReturns.refundAmount || 0)
       );
 
-      const invoiceProfit =
-        invoiceSaleAmount -
-        invoiceCost +
-        invoiceCommission -
-        invoiceLabour -
-        invoiceReturnProfit -
-        invoiceOtherCost -
-        invoiceDiscount;
+    // lineTotal already includes commission and labour.
+const invoiceProfit =
+  invoiceSaleAmount -
+  invoiceCost -
+  invoiceLabour -
+  invoiceReturnProfit -
+  invoiceOtherCost -
+  invoiceDiscount;
 
       const row = {
         _id: sale._id,

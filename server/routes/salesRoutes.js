@@ -906,93 +906,106 @@ router.get("/dashboard/summary", async (req, res) => {
     // OWN SALE CALCULATION
     // ========================================
 
-    const calculateOwnSale = (sale) => {
-      const allItems = sale.items || [];
+  
 
-      const ownItems = allItems.filter(
-        (item) => item.stockType === "OWN"
-      );
+const calculateOwnSale = (sale) => {
+  const allItems = sale.items || [];
 
-      if (!ownItems.length) {
-        return null;
-      }
+  const ownItems = allItems.filter(
+    (item) => item.stockType === "OWN"
+  );
 
-      const totalProductValue = allItems.reduce(
-        (sum, item) => sum + num(item.productTotal),
-        0
-      );
+  const totalProductValue = allItems.reduce(
+    (sum, item) => sum + num(item.productTotal),
+    0
+  );
 
-      const ownProductTotal = ownItems.reduce(
-        (sum, item) => sum + num(item.productTotal),
-        0
-      );
+  const ownProductTotal = ownItems.reduce(
+    (sum, item) => sum + num(item.productTotal),
+    0
+  );
 
-      const ownLabourTotal = ownItems.reduce(
-        (sum, item) => sum + num(item.labourTotal),
-        0
-      );
+  const ownLabourTotal = ownItems.reduce(
+    (sum, item) => sum + num(item.labourTotal),
+    0
+  );
 
-      const ownCostTotal = ownItems.reduce(
-        (sum, item) => sum + num(item.costTotal),
-        0
-      );
+  const ownCostTotal = ownItems.reduce(
+    (sum, item) => sum + num(item.costTotal),
+    0
+  );
 
-      const ownBags = ownItems.reduce(
-        (sum, item) => sum + num(item.bags),
-        0
-      );
+  const ownBags = ownItems.reduce(
+    (sum, item) => sum + num(item.bags),
+    0
+  );
 
-      const ownWeightKg = ownItems.reduce(
-        (sum, item) => sum + num(item.weightKg),
-        0
-      );
+  const ownWeightKg = ownItems.reduce(
+    (sum, item) => sum + num(item.weightKg),
+    0
+  );
 
-      // OWN share of invoice-level other cost and discount
-      const ownRatio =
-        totalProductValue > 0
-          ? ownProductTotal / totalProductValue
-          : 0;
+  // Total commission income from invoice
+  const itemCommissionTotal = allItems.reduce(
+    (sum, item) => sum + num(item.commissionTotal),
+    0
+  );
 
-      const ownOtherCost = num(sale.otherCost) * ownRatio;
-      const ownDiscount = num(sale.discount) * ownRatio;
+  const commissionIncome =
+    num(sale.totalCommission) || itemCommissionTotal;
 
-      const ownSales = ownProductTotal + ownLabourTotal;
+  // OWN share of invoice-level other cost and discount
+  const ownRatio =
+    totalProductValue > 0
+      ? ownProductTotal / totalProductValue
+      : 0;
 
-      const ownProfit =
-        ownSales -
-        ownCostTotal -
-        ownOtherCost -
-        ownDiscount;
+  const ownOtherCost = num(sale.otherCost) * ownRatio;
+  const ownDiscount = num(sale.discount) * ownRatio;
 
-      // Allocate invoice payment proportionally to OWN invoice value
-      const ownInvoiceValue =
-        ownSales + ownOtherCost - ownDiscount;
+  // OWN sales include labour charged to customer
+  const ownSales = ownProductTotal + ownLabourTotal;
 
-      const grandTotal = num(sale.grandTotal);
+  // Profit = Sale - Labour Cost - Purchase Cost
+  //          - Other Cost - Discount + Commission
+  const ownProfit =
+    ownSales -
+    ownLabourTotal -
+    ownCostTotal -
+    ownOtherCost -
+    ownDiscount +
+    commissionIncome;
 
-      const paymentRatio =
-        grandTotal > 0
-          ? Math.min(1, Math.max(0, ownInvoiceValue / grandTotal))
-          : 0;
+  // Allocate invoice payment proportionally to OWN invoice value
+  const ownInvoiceValue =
+    ownSales + ownOtherCost - ownDiscount;
 
-      const ownPaid = num(sale.paidAmount) * paymentRatio;
+  const grandTotal = num(sale.grandTotal);
 
-      const ownDue = Math.max(0, ownInvoiceValue - ownPaid);
+  const paymentRatio =
+    grandTotal > 0
+      ? Math.min(1, Math.max(0, ownInvoiceValue / grandTotal))
+      : 0;
 
-      return {
-        sales: ownSales,
-        productTotal: ownProductTotal,
-        labourTotal: ownLabourTotal,
-        costTotal: ownCostTotal,
-        otherCost: ownOtherCost,
-        discount: ownDiscount,
-        profit: ownProfit,
-        bags: ownBags,
-        weightKg: ownWeightKg,
-        paid: ownPaid,
-        due: ownDue,
-      };
-    };
+  const ownPaid = num(sale.paidAmount) * paymentRatio;
+
+  const ownDue = Math.max(0, ownInvoiceValue - ownPaid);
+
+  return {
+    sales: ownSales,
+    productTotal: ownProductTotal,
+    labourTotal: ownLabourTotal,
+    costTotal: ownCostTotal,
+    otherCost: ownOtherCost,
+    discount: ownDiscount,
+    commissionIncome,
+    profit: ownProfit,
+    bags: ownBags,
+    weightKg: ownWeightKg,
+    paid: ownPaid,
+    due: ownDue,
+  };
+};
 
     // ========================================
     // OWN SALES RETURN CALCULATION

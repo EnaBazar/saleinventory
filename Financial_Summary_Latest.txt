@@ -1,0 +1,2714 @@
+SALE INVENTORY - FINANCIAL SUMMARY SOURCE FILES
+
+
+========== server\index.js ==========
+
+
+import dns from "node:dns";
+import "dotenv/config";
+// IMPORTANT: Configure DNS before loading Mongoose
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+
+import customerRoutes from "./routes/customerRoutes.js";
+import supplierRoutes from "./routes/supplierRoutes.js";
+import productRoutes from "./routes/productRoutes.js";
+import categoryRoutes from "./routes/categoryRoutes.js";
+import lotRoutes from "./routes/lotRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
+import requireAdmin from "./middleware/requireAdmin.js";
+import activityRoutes from "./routes/activityRoutes.js";
+import salesRoutes from "./routes/salesRoutes.js";
+import salesReturnRoutes from "./routes/salesReturnRoutes.js";
+import commissionRoutes from "./routes/commissionRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
+import stockOutRoutes from "./routes/stockOutRoutes.js";
+import accountRoutes from "./routes/accountRoutes.js";
+import loanProviderRoutes from "./routes/loanProviderRoutes.js";
+import loanRoutes from "./routes/loanRoutes.js";
+import loanStatementRoutes from "./routes/loanStatementRoutes.js";
+import expenseCategoryRoutes from "./routes/expenseCategoryRoutes.js";
+import expenseRoutes from "./routes/expenseRoutes.js";
+import financialSummaryRoutes from "./routes/financialSummaryRoutes.js";
+
+
+
+// Load packages only after DNS configuration
+const express = (await import("express")).default;
+const cors = (await import("cors")).default;
+const dotenv = (await import("dotenv")).default;
+const cookieParser = (await import("cookie-parser")).default;
+const mongoose = (await import("mongoose")).default;
+
+dotenv.config();
+
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    credentials: true,
+  })
+);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// Authentication Routes
+app.use("/api/auth", authRoutes);
+
+// Existing API Routes
+app.use("/api/customers", requireAdmin, customerRoutes);
+app.use("/api/suppliers", requireAdmin, supplierRoutes);
+app.use("/api/products", requireAdmin, productRoutes);
+app.use("/api/categories", requireAdmin, categoryRoutes);
+app.use("/api/lots", requireAdmin, lotRoutes);
+app.use("/api/activities", requireAdmin, activityRoutes);
+app.use("/api/sales", requireAdmin, salesRoutes);
+app.use("/api/sales-returns", requireAdmin, salesReturnRoutes);
+app.use("/api/commission", requireAdmin, commissionRoutes);
+app.use("/api/reports", requireAdmin, reportRoutes);
+app.use("/api/stock-outs", requireAdmin, stockOutRoutes);
+app.use("/api/loans/providers", requireAdmin, loanProviderRoutes);
+app.use("/api/loans", requireAdmin, loanRoutes);
+app.use("/api/loans", requireAdmin, loanStatementRoutes);
+app.use("/api/expense-categories", requireAdmin, expenseCategoryRoutes);
+app.use("/api/expenses", requireAdmin, expenseRoutes);
+app.use(
+  "/api/financial-summary",
+  requireAdmin,
+  financialSummaryRoutes
+);
+// Accounting Routes
+app.use("/api/accounts", requireAdmin, accountRoutes);
+
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Universal ERP API is running",
+  });
+});
+
+const PORT = process.env.PORT || 5000;
+
+try {
+  await mongoose.connect(process.env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 15000,
+  });
+
+  console.log("MongoDB Atlas Connected Successfully");
+
+  app.listen(PORT, () => {
+    console.log(`ERP Server running on port ${PORT}`);
+  });
+} catch (error) {
+  console.log("\n===== MONGODB CONNECTION DETAILS =====");
+  console.log("Main Error:", error.message);
+
+  const topology = error.reason || error.cause;
+  const servers = topology?.servers;
+
+  if (servers instanceof Map) {
+    for (const [address, server] of servers) {
+      console.log("\nServer:", address);
+      console.log("Server Type:", server.type);
+      console.log("Server Error:", server.error?.message || "No error details");
+    }
+  }
+
+  console.log("======================================");
+  process.exit(1);
+}
+
+
+
+========== server\routes\financialSummaryRoutes.js ==========
+
+
+import express from "express";
+
+import Sale from "../models/Sale.js";
+import SalesReturn from "../models/SalesReturn.js";
+import CommissionInvoice from "../models/CommissionInvoice.js";
+import Expense from "../models/Expense.js";
+import Account from "../models/Account.js";
+import AccountLedger from "../models/AccountLedger.js";
+import Customer from "../models/Customer.js";
+import CustomerLedger from "../models/CustomerLedger.js";
+import Supplier from "../models/Supplier.js";
+import SupplierLedger from "../models/SupplierLedger.js";
+import LoanProvider from "../models/LoanProvider.js";
+import LoanTransaction from "../models/LoanTransaction.js";
+import Lot from "../models/Lot.js";
+import StockOut from "../models/StockOut.js";
+
+const router = express.Router();
+
+const money = (value) =>
+  Number(Number(value || 0).toFixed(2));
+
+const sum = (items, getter) =>
+  money(
+    items.reduce(
+      (total, item) => total + Number(getter(item) || 0),
+      0
+    )
+  );
+
+router.get("/", async (req, res) => {
+  try {
+    const now = new Date();
+
+    const from = req.query.from
+      ? new Date(`${req.query.from}T00:00:00.000`)
+      : new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const to = req.query.to
+      ? new Date(`${req.query.to}T23:59:59.999`)
+      : new Date();
+
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      from > to
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date range",
+      });
+    }
+
+    const period = { $gte: from, $lte: to };
+    const upToDate = { $lte: to };
+
+    const [
+      sales,
+      returns,
+      commissionInvoices,
+      expenses,
+      interestTransactions,
+      accounts,
+      accountLedgers,
+      customers,
+      customerLedgers,
+      suppliers,
+      supplierLedgers,
+      loanProviders,
+      loanTransactions,
+      lots,
+      stockOutCount,
+    ] = await Promise.all([
+      Sale.find({
+        status: "COMPLETED",
+        invoiceDate: period,
+      }).lean(),
+
+      SalesReturn.find({
+        status: "COMPLETED",
+        returnDate: period,
+      }).lean(),
+
+      CommissionInvoice.find({
+        status: "COMPLETED",
+        invoiceDate: period,
+      }).lean(),
+
+      Expense.find({
+        expenseDate: period,
+      }).lean(),
+
+      LoanTransaction.find({
+        transactionType: "REPAYMENT",
+        isVoided: { $ne: true },
+        transactionDate: period,
+      }).lean(),
+
+      Account.find({}).lean(),
+
+      AccountLedger.find({
+        isVoided: { $ne: true },
+        transactionDate: upToDate,
+      }).lean(),
+
+      Customer.find({}).lean(),
+
+      CustomerLedger.find({
+        isVoided: { $ne: true },
+        transactionDate: upToDate,
+      }).lean(),
+
+      Supplier.find({}).lean(),
+
+      SupplierLedger.find({
+        isVoided: { $ne: true },
+        transactionDate: upToDate,
+      }).lean(),
+
+      LoanProvider.find({}).lean(),
+
+      LoanTransaction.find({
+        isVoided: { $ne: true },
+        transactionDate: upToDate,
+      }).lean(),
+
+      Lot.find({}).lean(),
+
+      StockOut.countDocuments({
+        status: "COMPLETED",
+        transactionDate: period,
+      }),
+    ]);
+
+    // OWN Product Profit
+    const ownGrossProfit =
+      sum(sales, (x) => x.totalProfit) -
+      sum(returns, (x) => x.profit);
+
+    // Sale Commission Income
+    const saleCommissionIncome =
+      sum(sales, (x) => x.totalCommission) -
+      sum(returns, (x) =>
+        (x.items || []).reduce(
+          (s, item) =>
+            s + Number(item.commissionTotal || 0),
+          0
+        )
+      );
+
+    // Sale Labour Income
+    const saleLabourIncome =
+      sum(sales, (x) => x.totalLabour) -
+      sum(returns, (x) =>
+        (x.items || []).reduce(
+          (s, item) =>
+            s + Number(item.labourTotal || 0),
+          0
+        )
+      );
+
+    const otherCostPayable = sum(
+      sales,
+      (x) => x.otherCost
+    );
+
+    const salesDiscount = sum(
+      sales,
+      (x) => x.discount
+    );
+
+    // Supplier Commission Income
+    const supplierCommissionIncome = sum(
+      commissionInvoices,
+      (x) => x.commissionCost
+    );
+
+    // Commission Invoice Costs
+    const commissionInvoiceCosts = sum(
+      commissionInvoices,
+      (x) =>
+        Number(x.transportCost || 0) +
+        Number(x.labourCost || 0) +
+        Number(x.otherCost || 0)
+    );
+
+    // Operating Expenses
+    const operatingExpenses = sum(
+      expenses,
+      (x) => x.amount
+    );
+
+    // Loan Interest Expense
+    const loanInterestExpense = sum(
+      interestTransactions,
+      (x) => x.interestAmount
+    );
+
+    // Net Profit
+    const netProfit = money(
+      ownGrossProfit +
+      saleCommissionIncome +
+      saleLabourIncome -
+      salesDiscount +
+      supplierCommissionIncome -
+      commissionInvoiceCosts -
+      operatingExpenses -
+      loanInterestExpense
+    );
+
+    // Account Balances
+    const accountBalanceById = new Map();
+
+    for (const entry of accountLedgers) {
+      const id = String(entry.accountId);
+
+      accountBalanceById.set(
+        id,
+        (accountBalanceById.get(id) || 0) +
+          (
+            entry.direction === "IN"
+              ? Number(entry.amount || 0)
+              : -Number(entry.amount || 0)
+          )
+      );
+    }
+
+    const accountSummary = accounts.map((account) => ({
+      accountId: account._id,
+      accountName: account.accountName,
+      accountType: account.accountType,
+      balance: money(
+        accountBalanceById.get(String(account._id)) || 0
+      ),
+    }));
+
+    const cashAndBank = sum(
+      accountSummary,
+      (x) => x.balance
+    );
+
+    // Customer Receivable
+    const customerLedgerById = new Map();
+
+    for (const entry of customerLedgers) {
+      const id = String(entry.customerId);
+
+      customerLedgerById.set(
+        id,
+        (customerLedgerById.get(id) || 0) +
+          Number(entry.debit || 0) -
+          Number(entry.credit || 0)
+      );
+    }
+
+    const customerReceivable = money(
+      customers.reduce(
+        (s, customer) =>
+          s +
+          Number(customer.openingBalance || 0) +
+          (customerLedgerById.get(String(customer._id)) || 0),
+        0
+      )
+    );
+
+    // Supplier Payable
+    const supplierLedgerById = new Map();
+
+    for (const entry of supplierLedgers) {
+      const id = String(entry.supplierId);
+
+      supplierLedgerById.set(
+        id,
+        (supplierLedgerById.get(id) || 0) +
+          Number(entry.debit || 0) -
+          Number(entry.credit || 0)
+      );
+    }
+
+    const supplierPayable = money(
+      suppliers.reduce(
+        (s, supplier) =>
+          s +
+          Number(supplier.openingBalance || 0) +
+          (supplierLedgerById.get(String(supplier._id)) || 0),
+        0
+      )
+    );
+
+    // Loan Outstanding
+    const loanByProvider = new Map();
+
+    for (const tx of loanTransactions) {
+      const id = String(tx.providerId);
+
+      const change =
+        tx.transactionType === "RECEIVED"
+          ? Number(tx.principalAmount || 0)
+          : -Number(tx.principalAmount || 0);
+
+      loanByProvider.set(
+        id,
+        (loanByProvider.get(id) || 0) + change
+      );
+    }
+
+    const loanOutstanding = money(
+      loanProviders.reduce(
+        (s, provider) =>
+          s +
+          Number(provider.openingBalance || 0) +
+          (loanByProvider.get(String(provider._id)) || 0),
+        0
+      )
+    );
+
+    // Inventory Value
+    const ownInventoryValue = money(
+      lots
+        .filter((x) => x.stockType === "OWN")
+        .reduce(
+          (s, lot) =>
+            s +
+            Number(lot.remainingWeightKg || 0) *
+              Number(lot.purchasePricePerKg || 0),
+          0
+        )
+    );
+
+    const commissionInventoryKg = money(
+      lots
+        .filter((x) => x.stockType === "COMMISSION")
+        .reduce(
+          (s, lot) =>
+            s + Number(lot.remainingWeightKg || 0),
+          0
+        )
+    );
+
+    return res.json({
+      success: true,
+
+      data: {
+        period: {
+          from: from.toISOString(),
+          to: to.toISOString(),
+        },
+
+        profitLoss: {
+          ownGrossProfit: money(ownGrossProfit),
+          saleCommissionIncome: money(saleCommissionIncome),
+          saleLabourIncome: money(saleLabourIncome),
+          otherCostPayable: money(otherCostPayable),
+          salesDiscount: money(salesDiscount),
+          supplierCommissionIncome: money(supplierCommissionIncome),
+          commissionInvoiceCosts: money(commissionInvoiceCosts),
+          operatingExpenses,
+          loanInterestExpense,
+          netProfit,
+
+          salesCount: sales.length,
+          returnsCount: returns.length,
+          commissionInvoiceCount: commissionInvoices.length,
+        },
+
+        position: {
+          cashAndBank,
+          accountSummary,
+          customerReceivable,
+          supplierPayable,
+          loanOutstanding,
+          ownInventoryValue,
+          commissionInventoryKg,
+
+          totalAssetsShown: money(
+            cashAndBank +
+            customerReceivable +
+            ownInventoryValue
+          ),
+
+          totalLiabilitiesShown: money(
+            supplierPayable + loanOutstanding
+          ),
+
+          netAssetsBeforeOwnerCapital: money(
+            cashAndBank +
+            customerReceivable +
+            ownInventoryValue -
+            supplierPayable -
+            loanOutstanding
+          ),
+        },
+
+        notes: {
+          stockOutCount,
+
+          ownerCapitalTracking: false,
+
+          stockOutTreatment: "Stock Out-?? ????/????? ????????????? ?????????? ??; ??? Net Profit-? ??????????? ??? ?????",
+
+          ownerCapitalTreatment: "Owner Capital/Withdrawal-?? ????? Ledger ???; ??? Net Assets-?? ??????? ???????? ????? ??? ???? ???",
+        },
+      },
+    });
+
+  } catch (error) {
+    console.error("Financial Summary Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message:
+        error.message ||
+        "Failed to load financial summary",
+    });
+  }
+});
+
+export default router;
+
+
+
+
+
+========== server\routes\accountRoutes.js ==========
+
+
+import express from "express";
+import mongoose from "mongoose";
+import Account from "../models/Account.js";
+import AccountLedger from "../models/AccountLedger.js";
+import DailyAccountClosing from "../models/DailyAccountClosing.js";
+
+
+const router = express.Router();
+
+// ========================================
+// CALCULATE ACCOUNT BALANCE
+// ========================================
+async function getAccountBalance(accountId, session = null) {
+  let query = AccountLedger.aggregate([
+    {
+      $match: {
+        accountId: new mongoose.Types.ObjectId(accountId),
+        isVoided: { $ne: true },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        balance: {
+          $sum: {
+            $cond: [
+              { $eq: ["$direction", "IN"] },
+              "$amount",
+              { $multiply: ["$amount", -1] },
+            ],
+          },
+        },
+      },
+    },
+  ]);
+
+  if (session) query = query.session(session);
+
+  const result = await query;
+  return result[0]?.balance || 0;
+}
+
+
+// ========================================
+// SAFE ACCOUNT TRANSACTION LOCK
+// ========================================
+
+async function lockAccount(account, session) {
+  const result = await Account.updateOne(
+    {
+      _id: account._id,
+      __v: account.__v,
+      isActive: true,
+    },
+    {
+      $inc: { __v: 1 },
+    },
+    { session }
+  );
+
+  if (result.modifiedCount !== 1) {
+    throw new Error(
+      "Account is inactive or being updated by another transaction. Please try again."
+    );
+  }
+}
+
+
+
+
+// ========================================
+// GET ALL ACCOUNTS WITH CURRENT BALANCE
+// ========================================
+router.get("/", async (req, res) => {
+  try {
+    const accounts = await Account.find()
+      .sort({ accountType: 1, accountName: 1 })
+      .lean();
+
+    const balances = await AccountLedger.aggregate([
+      { $match: { isVoided: { $ne: true } } },
+      {
+        $group: {
+          _id: "$accountId",
+          balance: {
+            $sum: {
+              $cond: [
+                { $eq: ["$direction", "IN"] },
+                "$amount",
+                { $multiply: ["$amount", -1] },
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    const balanceMap = new Map(
+      balances.map((item) => [
+        String(item._id),
+        item.balance,
+      ])
+    );
+
+    const data = accounts.map((account) => ({
+      ...account,
+      currentBalance: balanceMap.get(String(account._id)) || 0,
+    }));
+
+    res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("LOAD ACCOUNTS ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to load accounts",
+    });
+  }
+});
+
+// ========================================
+// CREATE NEW ACCOUNT
+// ========================================
+router.post("/", async (req, res) => {
+  try {
+    const {
+      accountName,
+      accountType,
+      bankName,
+      accountNumber,
+      branchName,
+      openingBalance,
+      openingBalanceDate,
+      notes,
+    } = req.body;
+
+    if (!accountName?.trim() || !accountType) {
+      return res.status(400).json({
+        success: false,
+        message: "Account name and type are required",
+      });
+    }
+
+    if (!["CASH", "BANK", "BKASH"].includes(accountType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account type",
+      });
+    }
+
+    if (accountType === "BANK" && !bankName?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Bank name is required",
+      });
+    }
+
+    const openingAmount = Number(openingBalance || 0);
+
+    if (!Number.isFinite(openingAmount) || openingAmount < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid opening balance",
+      });
+    }
+
+    const account = await Account.create({
+      accountName: accountName.trim(),
+      accountType,
+      bankName: bankName || "",
+      accountNumber: accountNumber || "",
+      branchName: branchName || "",
+      openingBalance: openingAmount,
+      openingBalanceDate: openingBalanceDate || new Date(),
+      notes: notes || "",
+    });
+
+    if (openingAmount > 0) {
+      try {
+        await AccountLedger.create({
+          accountId: account._id,
+          transactionType: "OPENING_BALANCE",
+          direction: "IN",
+          amount: openingAmount,
+          transactionDate: openingBalanceDate || new Date(),
+          description: "Account Opening Balance",
+        });
+      } catch (ledgerError) {
+        await Account.findByIdAndDelete(account._id);
+        throw ledgerError;
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: "Account created successfully",
+      data: account,
+    });
+  } catch (error) {
+    console.error("ACCOUNT CREATE ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to create account",
+    });
+  }
+});
+
+
+
+
+// ========================================
+// GET ACCOUNT TRANSACTION HISTORY
+// GET /api/accounts/transactions
+// ========================================
+router.get("/transactions", async (req, res) => {
+  try {
+    const {
+      accountId,
+      transactionType,
+      fromDate,
+      toDate,
+      page = 1,
+      limit = 50,
+    } = req.query;
+
+    const filter = {};
+    // Show only active transactions by default
+const status = req.query.status || "ACTIVE";
+
+if (status === "ACTIVE") {
+  filter.isVoided = { $ne: true };
+} else if (status === "VOIDED") {
+  filter.isVoided = true;
+}
+// ALL হলে কোনো isVoided filter থাকবে না
+
+    if (accountId) {
+      if (!mongoose.Types.ObjectId.isValid(accountId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account ID",
+        });
+      }
+
+      filter.accountId = accountId;
+    }
+
+    if (
+      transactionType &&
+  [
+  "OPENING_BALANCE",
+  "DEPOSIT",
+  "WITHDRAWAL",
+  "EXPENSE",
+  "TRANSFER_IN",
+  "TRANSFER_OUT",
+  "ADJUSTMENT",
+].includes(transactionType)
+    ) {
+      filter.transactionType = transactionType;
+    }
+
+    if (fromDate || toDate) {
+      filter.transactionDate = {};
+
+      if (fromDate) {
+        const start = new Date(fromDate);
+        if (Number.isNaN(start.getTime())) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid start date",
+          });
+        }
+        start.setHours(0, 0, 0, 0);
+        filter.transactionDate.$gte = start;
+      }
+
+      if (toDate) {
+        const end = new Date(toDate);
+        if (Number.isNaN(end.getTime())) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid end date",
+          });
+        }
+        end.setHours(23, 59, 59, 999);
+        filter.transactionDate.$lte = end;
+      }
+    }
+
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+    const skip = (currentPage - 1) * pageLimit;
+
+    const [transactions, totalTransactions] = await Promise.all([
+      AccountLedger.find(filter)
+        .populate("accountId", "accountName accountType bankName")
+        .populate("relatedAccountId", "accountName accountType bankName")
+        .sort({ transactionDate: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(pageLimit)
+        .lean(),
+
+      AccountLedger.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: transactions,
+      pagination: {
+        currentPage,
+        totalPages: Math.ceil(totalTransactions / pageLimit),
+        totalTransactions,
+        limit: pageLimit,
+      },
+    });
+  } catch (error) {
+    console.error("ACCOUNT TRANSACTION HISTORY ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to load transaction history",
+    });
+  }
+});
+
+// ========================================
+// DEPOSIT / WITHDRAW / TRANSFER
+// POST /api/accounts/transactions
+// ========================================
+router.post("/transactions", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const {
+      transactionType,
+      accountId,
+      relatedAccountId,
+      amount,
+      transactionDate,
+      reference,
+      description,
+    } = req.body;
+
+    if (!["DEPOSIT", "WITHDRAWAL", "TRANSFER"].includes(transactionType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction type",
+      });
+    }
+
+    if (
+      !mongoose.Types.ObjectId.isValid(accountId) ||
+      (transactionType === "TRANSFER" &&
+        !mongoose.Types.ObjectId.isValid(relatedAccountId))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account ID",
+      });
+    }
+
+    const transactionAmount = Number(amount);
+
+    if (!Number.isFinite(transactionAmount) || transactionAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Amount must be greater than zero",
+      });
+    }
+
+    if (
+      transactionType === "TRANSFER" &&
+      String(accountId) === String(relatedAccountId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Source and destination accounts must be different",
+      });
+    }
+
+    const date = transactionDate
+      ? new Date(transactionDate)
+      : new Date();
+
+    if (Number.isNaN(date.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction date",
+      });
+    }
+
+    let createdEntries = [];
+
+    await session.withTransaction(async () => {
+      const sourceAccount = await Account.findOne({
+        _id: accountId,
+        isActive: true,
+      }).session(session);
+
+      if (!sourceAccount) {
+        throw new Error("Source account not found or inactive");
+      }
+     
+      await lockAccount(sourceAccount, session);
+
+      const sourceBalance = await getAccountBalance(
+        accountId,
+        session
+      );
+
+      if (
+        transactionType === "WITHDRAWAL" ||
+        transactionType === "TRANSFER"
+      ) {
+        if (transactionAmount > sourceBalance) {
+          throw new Error(
+            `Insufficient balance. Available balance: ${sourceBalance}`
+          );
+        }
+      }
+
+const transactionId = new mongoose.Types.ObjectId().toString();
+
+const common = {
+  source: "MANUAL",
+  transactionId,
+  amount: transactionAmount,
+  transactionDate: date,
+  reference: reference || "",
+  description: description || "",
+};
+
+      if (transactionType === "DEPOSIT") {
+        const entries = await AccountLedger.create(
+          [
+            {
+              ...common,
+              accountId,
+              transactionType: "DEPOSIT",
+              direction: "IN",
+            },
+          ],
+          { session }
+        );
+
+        createdEntries = entries;
+      }
+
+      if (transactionType === "WITHDRAWAL") {
+        const entries = await AccountLedger.create(
+          [
+            {
+              ...common,
+              accountId,
+              transactionType: "WITHDRAWAL",
+              direction: "OUT",
+            },
+          ],
+          { session }
+        );
+
+        createdEntries = entries;
+      }
+
+      if (transactionType === "TRANSFER") {
+        const destinationAccount = await Account.findOne({
+          _id: relatedAccountId,
+          isActive: true,
+        }).session(session);
+
+        if (!destinationAccount) {
+          throw new Error("Destination account not found or inactive");
+        }
+
+await lockAccount(destinationAccount, session);
+
+        const entries = await AccountLedger.create(
+          [
+            {
+              ...common,
+              accountId,
+              relatedAccountId,
+              transactionType: "TRANSFER_OUT",
+              direction: "OUT",
+            },
+            {
+              ...common,
+              accountId: relatedAccountId,
+              relatedAccountId: accountId,
+              transactionType: "TRANSFER_IN",
+              direction: "IN",
+            },
+          ],
+          { session }
+        );
+
+        createdEntries = entries;
+      }
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Transaction completed successfully",
+      data: createdEntries,
+    });
+  } catch (error) {
+    console.error("ACCOUNT TRANSACTION ERROR:", error);
+
+    res.status(400).json({
+      success: false,
+      message: error.message || "Transaction failed",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+
+
+
+// ========================================
+// EDIT MANUAL ACCOUNT TRANSACTION
+// PATCH /api/accounts/transactions/:id
+// ========================================
+router.patch("/transactions/:id", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { id } = req.params;
+    const { amount, transactionDate, reference, description, reason } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid transaction ID" });
+    }
+
+    const newAmount = Number(amount);
+    const newDate = new Date(transactionDate);
+
+    if (!Number.isFinite(newAmount) || newAmount <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid amount" });
+    }
+
+    if (Number.isNaN(newDate.getTime())) {
+      return res.status(400).json({ success: false, message: "Invalid date" });
+    }
+
+    if (!String(reason || "").trim()) {
+      return res.status(400).json({ success: false, message: "Edit করার কারণ লিখতে হবে" });
+    }
+
+    await session.withTransaction(async () => {
+      const transaction = await AccountLedger.findById(id).session(session);
+
+      if (!transaction || transaction.isVoided) {
+        throw new Error("Transaction not found or already voided");
+      }
+
+      if (
+        transaction.source !== "MANUAL" ||
+        !["DEPOSIT", "WITHDRAWAL", "TRANSFER_OUT", "TRANSFER_IN"].includes(transaction.transactionType)
+      ) {
+        throw new Error("শুধু Manual Deposit, Withdrawal ও Transfer Edit করা যাবে");
+      }
+
+      let entries = [transaction];
+
+      if (transaction.transactionType.startsWith("TRANSFER")) {
+        if (!transaction.transactionId) {
+          throw new Error("Transfer ID পাওয়া যায়নি। নিরাপত্তার জন্য Edit বন্ধ");
+        }
+
+        entries = await AccountLedger.find({
+          transactionId: transaction.transactionId,
+          source: "MANUAL",
+          isVoided: { $ne: true },
+        }).session(session);
+
+        if (
+          entries.length !== 2 ||
+          !entries.some((e) => e.transactionType === "TRANSFER_OUT") ||
+          !entries.some((e) => e.transactionType === "TRANSFER_IN")
+        ) {
+          throw new Error("Transfer-এর দুইটি Entry পাওয়া যায়নি");
+        }
+      }
+
+      const accountIds = [...new Set(entries.map((e) => String(e.accountId)))];
+
+      const accounts = await Account.find({
+        _id: { $in: accountIds },
+        isActive: true,
+      }).session(session);
+
+      if (accounts.length !== accountIds.length) {
+        throw new Error("Account পাওয়া যায়নি বা inactive");
+      }
+
+      for (const account of accounts) {
+        await lockAccount(account, session);
+      }
+
+      const difference = newAmount - transaction.amount;
+
+      if (difference !== 0) {
+        for (const entry of entries) {
+          const balance = await getAccountBalance(entry.accountId, session);
+          const change = entry.direction === "IN" ? difference : -difference;
+
+          if (balance + change < -0.000001) {
+            throw new Error("এই Edit করলে Account Balance ঋণাত্মক হবে");
+          }
+        }
+      }
+
+      for (const entry of entries) {
+        await AccountLedger.updateOne(
+          { _id: entry._id },
+          {
+            $set: {
+              amount: newAmount,
+              transactionDate: newDate,
+              reference: String(reference || "").trim(),
+              description: String(description || "").trim(),
+            },
+          },
+          { session }
+        );
+      }
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Transaction updated successfully",
+    });
+  } catch (error) {
+    console.error("EDIT TRANSACTION ERROR:", error);
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to edit transaction",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+// ========================================
+// DELETE (VOID) MANUAL ACCOUNT TRANSACTION
+// PATCH /api/accounts/transactions/:id/void
+// ========================================
+router.patch("/transactions/:id/void", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid transaction ID",
+      });
+    }
+
+    if (!String(reason || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Delete করার কারণ লিখতে হবে",
+      });
+    }
+
+    await session.withTransaction(async () => {
+      const transaction = await AccountLedger.findById(id).session(session);
+
+      if (!transaction || transaction.isVoided) {
+        throw new Error("Transaction not found or already deleted");
+      }
+
+      if (
+        transaction.source !== "MANUAL" ||
+        ![
+          "DEPOSIT",
+          "WITHDRAWAL",
+          "TRANSFER_OUT",
+          "TRANSFER_IN",
+        ].includes(transaction.transactionType)
+      ) {
+        throw new Error("শুধু Manual Transaction Delete করা যাবে");
+      }
+
+      let entries = [transaction];
+
+      if (transaction.transactionType.startsWith("TRANSFER")) {
+        if (!transaction.transactionId) {
+          throw new Error("Transfer ID পাওয়া যায়নি। নিরাপত্তার জন্য Delete বন্ধ");
+        }
+
+        entries = await AccountLedger.find({
+          transactionId: transaction.transactionId,
+          source: "MANUAL",
+          isVoided: { $ne: true },
+        }).session(session);
+
+        if (
+          entries.length !== 2 ||
+          !entries.some((e) => e.transactionType === "TRANSFER_OUT") ||
+          !entries.some((e) => e.transactionType === "TRANSFER_IN")
+        ) {
+          throw new Error("Transfer-এর দুইটি Entry পাওয়া যায়নি");
+        }
+      }
+
+      const accountIds = [...new Set(entries.map((e) => String(e.accountId)))];
+
+      const accounts = await Account.find({
+        _id: { $in: accountIds },
+        isActive: true,
+      }).session(session);
+
+      if (accounts.length !== accountIds.length) {
+        throw new Error("Account পাওয়া যায়নি বা inactive");
+      }
+
+      for (const account of accounts) {
+        await lockAccount(account, session);
+      }
+
+      for (const entry of entries) {
+        const balance = await getAccountBalance(entry.accountId, session);
+
+        const newBalance =
+          entry.direction === "IN"
+            ? balance - entry.amount
+            : balance + entry.amount;
+
+        if (newBalance < -0.000001) {
+          throw new Error(
+            "এই Transaction Delete করলে Account Balance ঋণাত্মক হবে"
+          );
+        }
+      }
+
+      await AccountLedger.updateMany(
+        { _id: { $in: entries.map((e) => e._id) } },
+        {
+          $set: {
+            isVoided: true,
+            voidedAt: new Date(),
+            voidReason: String(reason).trim(),
+          },
+        },
+        { session }
+      );
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Transaction deleted successfully",
+    });
+  } catch (error) {
+    console.error("DELETE TRANSACTION ERROR:", error);
+
+    res.status(400).json({
+      success: false,
+      message: error.message || "Failed to delete transaction",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+// ========================================
+// UPDATE ACCOUNT DETAILS + OPENING BALANCE ADJUSTMENT
+// PUT /api/accounts/:id
+// ========================================
+router.put("/:id", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account ID",
+      });
+    }
+
+    const {
+      accountName,
+      bankName,
+      accountNumber,
+      branchName,
+      notes,
+      openingBalance,
+      adjustmentReason,
+    } = req.body;
+
+    if (
+      accountName !== undefined &&
+      (typeof accountName !== "string" || !accountName.trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Account name is required",
+      });
+    }
+
+    const updateData = {};
+
+    if (accountName !== undefined) {
+      updateData.accountName = accountName.trim();
+    }
+
+    if (bankName !== undefined) {
+      updateData.bankName = String(bankName).trim();
+    }
+
+    if (accountNumber !== undefined) {
+      updateData.accountNumber = String(accountNumber).trim();
+    }
+
+    if (branchName !== undefined) {
+      updateData.branchName = String(branchName).trim();
+    }
+
+    if (notes !== undefined) {
+      updateData.notes = String(notes).trim();
+    }
+
+    const balanceProvided = openingBalance !== undefined;
+    let newOpeningBalance;
+
+    if (balanceProvided) {
+      newOpeningBalance = Number(openingBalance);
+
+      if (
+        !Number.isFinite(newOpeningBalance) ||
+        newOpeningBalance < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid opening balance",
+        });
+      }
+    }
+
+    if (Object.keys(updateData).length === 0 && !balanceProvided) {
+      return res.status(400).json({
+        success: false,
+        message: "No account details provided",
+      });
+    }
+
+    let updatedAccount = null;
+    let adjustmentCreated = false;
+
+    await session.withTransaction(async () => {
+      const account = await Account.findById(id).session(session);
+
+      if (!account) {
+        const error = new Error("Account not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      // Prevent concurrent account updates
+      await lockAccount(account, session);
+
+      if (balanceProvided) {
+        const oldOpeningBalance = Number(account.openingBalance || 0);
+
+        const difference =
+          newOpeningBalance - oldOpeningBalance;
+
+        if (difference !== 0) {
+          const reason =
+            typeof adjustmentReason === "string"
+              ? adjustmentReason.trim()
+              : "";
+
+          if (!reason) {
+            throw new Error(
+              "Opening Balance পরিবর্তনের কারণ লিখতে হবে"
+            );
+          }
+
+          const currentBalance = await getAccountBalance(
+            id,
+            session
+          );
+
+          const newCurrentBalance =
+            currentBalance + difference;
+
+          if (newCurrentBalance < 0) {
+            throw new Error(
+              `এই Adjustment করলে Account Balance ঋণাত্মক হবে। বর্তমান Balance: ${currentBalance}`
+            );
+          }
+
+          await AccountLedger.create(
+            [
+              {
+                accountId: account._id,
+                transactionType: "ADJUSTMENT",
+                direction: difference > 0 ? "IN" : "OUT",
+                amount: Math.abs(difference),
+                transactionDate: new Date(),
+                reference: "OPENING-BALANCE-EDIT",
+                description:
+                  `Opening Balance Adjustment: ${reason}`,
+              },
+            ],
+            { session }
+          );
+
+          adjustmentCreated = true;
+        }
+
+        updateData.openingBalance = newOpeningBalance;
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await Account.updateOne(
+          { _id: id },
+          { $set: updateData },
+          {
+            session,
+            runValidators: true,
+          }
+        );
+      }
+
+      updatedAccount = await Account.findById(id)
+        .session(session)
+        .lean();
+    });
+
+    res.status(200).json({
+      success: true,
+      message: adjustmentCreated
+        ? "Account updated and balance adjustment recorded successfully"
+        : "Account updated successfully",
+      data: updatedAccount,
+      adjustmentCreated,
+    });
+  } catch (error) {
+    console.error("ACCOUNT UPDATE ERROR:", error);
+
+    res.status(error.statusCode || 400).json({
+      success: false,
+      message: error.message || "Failed to update account",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+// ========================================
+// DEACTIVATE ACCOUNT (SAFE DELETE)
+// PATCH /api/accounts/:id/deactivate
+// ========================================
+router.patch("/:id/deactivate", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account ID",
+      });
+    }
+
+    let deactivatedAccount = null;
+
+    await session.withTransaction(async () => {
+      const account = await Account.findById(id).session(session);
+
+      if (!account) {
+        const error = new Error("Account not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (!account.isActive) {
+        const error = new Error("Account is already inactive");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      // Lock account to prevent concurrent transactions
+      await lockAccount(account, session);
+
+      // Check current balance from active ledger entries
+      const currentBalance = await getAccountBalance(
+        account._id,
+        session
+      );
+
+      if (Math.abs(currentBalance) > 0.000001) {
+        const error = new Error(
+          `এই Account Deactivate করা যাবে না। বর্তমান Balance: ${currentBalance}`
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      await Account.updateOne(
+        { _id: account._id },
+        { $set: { isActive: false } },
+        { session, runValidators: true }
+      );
+
+      deactivatedAccount = await Account.findById(account._id)
+        .session(session)
+        .lean();
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Account deactivated successfully",
+      data: deactivatedAccount,
+    });
+  } catch (error) {
+    console.error("ACCOUNT DEACTIVATE ERROR:", error);
+
+    res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to deactivate account",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+// ========================================
+// REACTIVATE ACCOUNT
+// PATCH /api/accounts/:id/activate
+// ========================================
+router.patch("/:id/activate", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account ID",
+      });
+    }
+
+    let activatedAccount = null;
+
+    await session.withTransaction(async () => {
+      const account = await Account.findById(id).session(session);
+
+      if (!account) {
+        const error = new Error("Account not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (account.isActive) {
+        const error = new Error("Account is already active");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      // Lock account to prevent concurrent transactions
+      await lockAccount(account, session);
+
+      await Account.updateOne(
+        { _id: account._id },
+        { $set: { isActive: true } },
+        { session, runValidators: true }
+      );
+
+      activatedAccount = await Account.findById(account._id)
+        .session(session)
+        .lean();
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Account reactivated successfully",
+      data: activatedAccount,
+    });
+  } catch (error) {
+    console.error("ACCOUNT REACTIVATE ERROR:", error);
+
+    res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to reactivate account",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+// ========================================
+// ACCOUNT STATEMENT API
+// GET /accounts/statement
+// ========================================
+router.get("/statement", async (req, res) => {
+  try {
+    const { accountId, fromDate, toDate } = req.query;
+
+    if (!accountId || !mongoose.Types.ObjectId.isValid(accountId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid account ID is required",
+      });
+    }
+
+    if (!fromDate || !toDate) {
+      return res.status(400).json({
+        success: false,
+        message: "From Date and To Date are required",
+      });
+    }
+
+    const startDate = new Date(`${fromDate}T00:00:00.000`);
+    const endDate = new Date(`${toDate}T23:59:59.999`);
+
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      startDate > endDate
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date range",
+      });
+    }
+
+    const account = await Account.findById(accountId).lean();
+
+    if (!account) {
+      return res.status(404).json({
+        success: false,
+        message: "Account not found",
+      });
+    }
+
+    const baseFilter = {
+      accountId: new mongoose.Types.ObjectId(accountId),
+      isVoided: { $ne: true },
+    };
+
+    // Transactions before selected period
+    const openingTransactions = await AccountLedger.find({
+      ...baseFilter,
+      transactionDate: { $lt: startDate },
+    })
+      .select("direction amount")
+      .lean();
+
+    const openingBalance = openingTransactions.reduce(
+      (balance, item) =>
+        balance +
+        (item.direction === "IN"
+          ? Number(item.amount || 0)
+          : -Number(item.amount || 0)),
+      0
+    );
+
+    // Transactions inside selected period
+    const transactions = await AccountLedger.find({
+      ...baseFilter,
+      transactionDate: {
+        $gte: startDate,
+        $lte: endDate,
+      },
+    })
+      .populate("accountId", "accountName accountType bankName")
+      .populate("relatedAccountId", "accountName accountType bankName")
+      .sort({ transactionDate: 1, createdAt: 1, _id: 1 })
+      .lean();
+
+    let runningBalance = openingBalance;
+    let totalIn = 0;
+    let totalOut = 0;
+
+    const rows = transactions.map((item) => {
+      const amount = Number(item.amount || 0);
+      const direction = item.direction;
+
+      if (direction === "IN") {
+        totalIn += amount;
+        runningBalance += amount;
+      } else {
+        totalOut += amount;
+        runningBalance -= amount;
+      }
+
+      return {
+        ...item,
+        amount,
+        runningBalance,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        account,
+        fromDate,
+        toDate,
+        openingBalance,
+        totalIn,
+        totalOut,
+        closingBalance: runningBalance,
+        totalTransactions: rows.length,
+        transactions: rows,
+      },
+    });
+  } catch (error) {
+    console.error("ACCOUNT STATEMENT ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to generate account statement",
+    });
+  }
+});
+
+
+// ========================================
+// DAILY ACCOUNT CLOSING PREVIEW
+// GET /api/accounts/daily-closing/preview
+// ========================================
+router.get("/daily-closing/preview", async (req, res) => {
+  try {
+    const { accountId, closingDate } = req.query;
+
+    if (
+      !accountId ||
+      !mongoose.Types.ObjectId.isValid(accountId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid account ID is required",
+      });
+    }
+
+    if (!closingDate || !/^\d{4}-\d{2}-\d{2}$/.test(closingDate)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid closing date is required",
+      });
+    }
+
+    // Bangladesh local day: UTC+6
+    const startDate = new Date(`${closingDate}T00:00:00.000+06:00`);
+    const endDate = new Date(`${closingDate}T23:59:59.999+06:00`);
+
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      startDate > endDate
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid closing date",
+      });
+    }
+
+    const account = await Account.findById(accountId).lean();
+
+    if (!account) {
+      return res.status(404).json({
+        success: false,
+        message: "Account not found",
+      });
+    }
+
+    // Check whether this account is already closed
+    const existingClosing = await DailyAccountClosing.findOne({
+      accountId,
+      closingDate,
+    }).lean();
+
+    // Opening balance before selected day
+    const openingResult = await AccountLedger.aggregate([
+      {
+        $match: {
+          accountId: new mongoose.Types.ObjectId(accountId),
+          isVoided: { $ne: true },
+          transactionDate: { $lt: startDate },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          balance: {
+            $sum: {
+              $cond: [
+                { $eq: ["$direction", "IN"] },
+                "$amount",
+                { $multiply: ["$amount", -1] },
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    const openingBalance = Number(
+      openingResult[0]?.balance || 0
+    );
+
+    // Today's transactions
+    const dailyResult = await AccountLedger.aggregate([
+      {
+        $match: {
+          accountId: new mongoose.Types.ObjectId(accountId),
+          isVoided: { $ne: true },
+          transactionDate: {
+            $gte: startDate,
+            $lte: endDate,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: "$direction",
+          total: { $sum: "$amount" },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const totalIn = Number(
+      dailyResult.find((item) => item._id === "IN")?.total || 0
+    );
+
+    const totalOut = Number(
+      dailyResult.find((item) => item._id === "OUT")?.total || 0
+    );
+
+    const totalTransactions = dailyResult.reduce(
+      (sum, item) => sum + Number(item.count || 0),
+      0
+    );
+
+    const systemClosingBalance =
+      openingBalance + totalIn - totalOut;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        account,
+        closingDate,
+        openingBalance,
+        totalIn,
+        totalOut,
+        systemClosingBalance,
+        totalTransactions,
+        alreadyClosed: Boolean(existingClosing),
+        existingClosing,
+        requiresPhysicalCount: account.accountType === "CASH",
+      },
+    });
+  } catch (error) {
+    console.error("DAILY CLOSING PREVIEW ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to load closing preview",
+    });
+  }
+});
+
+
+ // ========================================
+ // CONFIRM DAILY ACCOUNT CLOSING
+ // POST /api/accounts/daily-closing
+ // ========================================
+router.post("/daily-closing", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { accountId, closingDate, actualClosingBalance, remarks } =
+      req.body;
+
+    if (
+      !accountId ||
+      !mongoose.Types.ObjectId.isValid(accountId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid account ID is required",
+      });
+    }
+
+    if (
+      !closingDate ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(closingDate)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid closing date is required",
+      });
+    }
+
+    const startDate = new Date(
+      `${closingDate}T00:00:00.000+06:00`
+    );
+    const endDate = new Date(
+      `${closingDate}T23:59:59.999+06:00`
+    );
+
+  const dateParts = closingDate.split("-").map(Number);
+
+const calendarDate = new Date(
+  Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2])
+);
+
+if (
+  Number.isNaN(startDate.getTime()) ||
+  Number.isNaN(endDate.getTime()) ||
+  calendarDate.toISOString().slice(0, 10) !== closingDate
+) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid closing date",
+      });
+    }
+
+    const todayBD = new Date(
+      Date.now() + 6 * 60 * 60 * 1000
+    ).toISOString().slice(0, 10);
+
+    if (closingDate > todayBD) {
+      return res.status(400).json({
+        success: false,
+        message: "Future date closing is not allowed",
+      });
+    }
+
+    let savedClosing = null;
+
+    await session.withTransaction(async () => {
+      const account = await Account.findOne({
+        _id: accountId,
+        isActive: true,
+      }).session(session);
+
+      if (!account) {
+        throw new Error("Account not found or inactive");
+      }
+
+      // Prevent simultaneous account transactions
+      await lockAccount(account, session);
+
+      const existing = await DailyAccountClosing.findOne({
+        accountId,
+        closingDate,
+      }).session(session);
+
+      if (existing) {
+        throw new Error(
+          "এই Account-এর এই তারিখের Closing ইতিমধ্যে করা হয়েছে"
+        );
+      }
+
+      // Calculate opening balance
+      const openingResult = await AccountLedger.aggregate([
+        {
+          $match: {
+            accountId: account._id,
+            isVoided: { $ne: true },
+            transactionDate: { $lt: startDate },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            balance: {
+              $sum: {
+                $cond: [
+                  { $eq: ["$direction", "IN"] },
+                  "$amount",
+                  { $multiply: ["$amount", -1] },
+                ],
+              },
+            },
+          },
+        },
+      ]).session(session);
+
+      const openingBalance = Number(
+        openingResult[0]?.balance || 0
+      );
+
+      // Calculate daily IN and OUT
+      const dailyResult = await AccountLedger.aggregate([
+        {
+          $match: {
+            accountId: account._id,
+            isVoided: { $ne: true },
+            transactionDate: {
+              $gte: startDate,
+              $lte: endDate,
+            },
+          },
+        },
+        {
+          $group: {
+            _id: "$direction",
+            total: { $sum: "$amount" },
+          },
+        },
+      ]).session(session);
+
+      const totalIn = Number(
+        dailyResult.find((item) => item._id === "IN")?.total || 0
+      );
+
+      const totalOut = Number(
+        dailyResult.find((item) => item._id === "OUT")?.total || 0
+      );
+
+      const systemClosingBalance =
+        openingBalance + totalIn - totalOut;
+
+      let actualBalance = systemClosingBalance;
+
+      if (account.accountType === "CASH") {
+        actualBalance = Number(actualClosingBalance);
+
+        if (
+          actualClosingBalance === undefined ||
+          actualClosingBalance === null ||
+          actualClosingBalance === "" ||
+          !Number.isFinite(actualBalance) ||
+          actualBalance < 0
+        ) {
+          throw new Error(
+            "হাতে থাকা প্রকৃত Cash Balance লিখুন"
+          );
+        }
+      }
+
+      const difference =
+        actualBalance - systemClosingBalance;
+
+      const closingStatus =
+        difference < -0.000001
+          ? "SHORT"
+          : difference > 0.000001
+          ? "EXCESS"
+          : "MATCHED";
+
+      const created = await DailyAccountClosing.create(
+        [
+          {
+            accountId: account._id,
+            closingDate,
+            openingBalance,
+            totalIn,
+            totalOut,
+            systemClosingBalance,
+            actualClosingBalance: actualBalance,
+            difference,
+            closingStatus,
+            remarks: String(remarks || "").trim(),
+          },
+        ],
+        { session }
+      );
+
+      savedClosing = created[0];
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Daily Account Closing completed successfully",
+      data: savedClosing,
+    });
+  } catch (error) {
+    console.error("DAILY CLOSING SAVE ERROR:", error);
+
+    res.status(
+      error.code === 11000 ? 409 : 400
+    ).json({
+      success: false,
+      message:
+        error.code === 11000
+          ? "এই তারিখের Closing ইতিমধ্যে করা হয়েছে"
+          : error.message || "Failed to save daily closing",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+
+
+ // ========================================
+ // DAILY ACCOUNT CLOSING HISTORY
+ // GET /api/accounts/daily-closing/history
+ // ========================================
+router.get("/daily-closing/history", async (req, res) => {
+  try {
+    const {
+      accountId,
+      fromDate,
+      toDate,
+      page = 1,
+      limit = 20,
+    } = req.query;
+
+    const filter = {};
+
+    if (accountId) {
+      if (!mongoose.Types.ObjectId.isValid(accountId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account ID",
+        });
+      }
+
+      filter.accountId = accountId;
+    }
+
+    if (fromDate || toDate) {
+      filter.closingDate = {};
+
+      if (fromDate) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid From Date",
+          });
+        }
+
+        filter.closingDate.$gte = fromDate;
+      }
+
+      if (toDate) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid To Date",
+          });
+        }
+
+        filter.closingDate.$lte = toDate;
+      }
+
+      if (
+        fromDate &&
+        toDate &&
+        fromDate > toDate
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "From Date cannot be after To Date",
+        });
+      }
+    }
+
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageLimit = Math.min(
+      100,
+      Math.max(1, Number(limit) || 20)
+    );
+
+    const skip = (currentPage - 1) * pageLimit;
+
+    const [history, total] = await Promise.all([
+      DailyAccountClosing.find(filter)
+        .populate("accountId", "accountName accountType bankName")
+        .sort({ closingDate: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(pageLimit)
+        .lean(),
+
+      DailyAccountClosing.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: history,
+      pagination: {
+        currentPage,
+        totalPages: Math.ceil(total / pageLimit),
+        totalRecords: total,
+        limit: pageLimit,
+      },
+    });
+  } catch (error) {
+    console.error("DAILY CLOSING HISTORY ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to load closing history",
+    });
+  }
+});
+
+export default router;
+
+
+
+========== server\models\AccountLedger.js ==========
+
+
+import mongoose from "mongoose";
+
+const accountLedgerSchema = new mongoose.Schema(
+  {
+    accountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Account",
+      required: true,
+      index: true,
+    },
+    // Linked Customer Payment
+    customerPaymentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "CustomerLedger",
+      default: null,
+      index: true,
+    },
+
+    // Linked Supplier Payment
+supplierPaymentId: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "SupplierLedger",
+  default: null,
+  index: true,
+},
+source: {
+  type: String,
+  enum: [
+    "MANUAL",
+    "SALES",
+    "CUSTOMER_PAYMENT",
+    "SUPPLIER_PAYMENT",
+    "OTHER"
+  ],
+  default: "OTHER",
+  index: true,
+},
+   transactionType: {
+  type: String,
+  enum: [
+    "OPENING_BALANCE",
+    "DEPOSIT",
+    "WITHDRAWAL",
+    "EXPENSE",
+    "TRANSFER_IN",
+    "TRANSFER_OUT",
+    "ADJUSTMENT",
+  ],
+  required: true,
+},
+
+    // IN = টাকা এসেছে
+    // OUT = টাকা বের হয়েছে
+    direction: {
+      type: String,
+      enum: ["IN", "OUT"],
+      required: true,
+    },
+
+    amount: {
+      type: Number,
+      required: true,
+      min: 0.01,
+    },
+
+    relatedAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Account",
+      default: null,
+    },
+
+    reference: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    transactionId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    description: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    transactionDate: {
+      type: Date,
+      default: Date.now,
+    },
+
+    createdBy: {
+      adminId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Admin",
+        default: null,
+      },
+      name: {
+        type: String,
+        default: "",
+      },
+      username: {
+        type: String,
+        default: "",
+      },
+    },
+
+    isVoided: {
+      type: Boolean,
+      default: false,
+    },
+
+    voidedAt: {
+      type: Date,
+      default: null,
+    },
+
+    voidReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+accountLedgerSchema.index({
+  accountId: 1,
+  transactionDate: 1,
+});
+
+accountLedgerSchema.index({
+  transactionType: 1,
+  transactionDate: 1,
+});
+
+const AccountLedger = mongoose.model(
+  "AccountLedger",
+  accountLedgerSchema
+);
+
+export default AccountLedger;
+
+
+
+========== server\models\Account.js ==========
+
+
+import mongoose from "mongoose";
+
+const accountSchema = new mongoose.Schema(
+  {
+    accountName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    accountType: {
+      type: String,
+      enum: ["CASH", "BANK", "BKASH"],
+      required: true,
+    },
+
+    bankName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    accountNumber: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    branchName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    openingBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    openingBalanceDate: {
+      type: Date,
+      default: Date.now,
+    },
+
+    notes: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  {
+    timestamps: true,
+    optimisticConcurrency: true,
+  }
+);
+
+accountSchema.index({ accountName: 1 });
+accountSchema.index({ accountType: 1, isActive: 1 });
+
+const Account = mongoose.model("Account", accountSchema);
+
+export default Account;
+
+
+
+========== client\src\components\FinancialSummary.jsx ==========
+
+import React, { useEffect, useState } from "react";
+
+const API = "http://localhost:5000/api";
+
+const money = (value) =>
+  `? ${Number(value || 0).toLocaleString("en-BD", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const today = new Date();
+const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+const dateValue = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+export default function FinancialSummary() {
+  const [from, setFrom] = useState(dateValue(firstDay));
+  const [to, setTo] = useState(dateValue(today));
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadSummary = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch(
+        `${API}/financial-summary?from=${from}&to=${to}`,
+        { credentials: "include" }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || result.success === false) {
+        throw new Error(result.message || "Financial Summary ??? ??? ?????");
+      }
+
+      setData(result.data);
+    } catch (err) {
+      setError(err.message || "???? ??? ???? ?????? ?????");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSummary();
+  }, []);
+
+  const pl = data?.profitLoss || {};
+  const position = data?.position || {};
+
+  const cards = [
+    { label: "OWN Product Gross Profit", value: pl.ownGrossProfit, color: "#15803d" },
+    { label: "Sale Commission Income", value: pl.saleCommissionIncome, color: "#2563eb" },
+    { label: "Supplier Commission Income", value: pl.supplierCommissionIncome, color: "#7c3aed" },
+    { label: "Sale Labour Income", value: pl.saleLabourIncome, color: "#0891b2" },
+    { label: "Sales Discount", value: pl.salesDiscount, color: "#ea580c" },
+    { label: "Commission Invoice Costs", value: pl.commissionInvoiceCosts, color: "#dc2626" },
+    { label: "Operating Expenses", value: pl.operatingExpenses, color: "#dc2626" },
+    { label: "Loan Interest Expense", value: pl.loanInterestExpense, color: "#dc2626" },
+  ];
+
+  const positionCards = [
+    { label: "Cash & Bank", value: position.cashAndBank },
+    { label: "Customer Receivable", value: position.customerReceivable },
+    { label: "Supplier Payable", value: position.supplierPayable },
+    { label: "Loan Outstanding", value: position.loanOutstanding },
+    { label: "OWN Inventory Value", value: position.ownInventoryValue },
+    { label: "Commission Stock (KG)", value: position.commissionInventoryKg, isKg: true },
+  ];
+
+  const cardStyle = {
+    background: "#fff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 10,
+    padding: 16,
+    minWidth: 0,
+  };
+
+  const headingStyle = {
+    fontSize: 17,
+    fontWeight: 700,
+    color: "#1e293b",
+    margin: "0 0 14px",
+  };
+
+  return (
+    <div style={{ padding: 16, maxWidth: 1500, margin: "0 auto" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
+        <div>
+          <h2 style={{ margin: 0, color: "#0f172a", fontSize: 23 }}>Financial Summary</h2>
+          <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 13 }}>
+            ??????? ??, ????, ???-????? ? ?????? ??????? ??????????
+          </p>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ padding: 9, border: "1px solid #cbd5e1", borderRadius: 7 }} />
+          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ padding: 9, border: "1px solid #cbd5e1", borderRadius: 7 }} />
+          <button onClick={loadSummary} disabled={loading} style={{ padding: "10px 18px", background: "#f97316", color: "#fff", border: 0, borderRadius: 7, cursor: "pointer", fontWeight: 700 }}>
+            {loading ? "??? ?????..." : "??????? ?????"}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div style={{ padding: 13, background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca", borderRadius: 8, marginBottom: 15 }}>
+          {error}
+        </div>
+      )}
+
+      {loading && !data && <p style={{ color: "#64748b" }}>Financial Summary ??? ?????...</p>}
+
+      {data && (
+        <>
+          <div style={{ ...cardStyle, marginBottom: 18, background: "#fff7ed", borderColor: "#fed7aa" }}>
+            <div style={{ color: "#9a3412", fontSize: 13, fontWeight: 600 }}>NET PROFIT / LOSS</div>
+            <div style={{ fontSize: 30, fontWeight: 800, color: Number(pl.netProfit) >= 0 ? "#15803d" : "#dc2626", marginTop: 5 }}>
+              {money(pl.netProfit)}
+            </div>
+            <div style={{ color: "#64748b", fontSize: 12, marginTop: 5 }}>
+              ????????? ????? ????? ???????
+            </div>
+          </div>
+
+          <section style={{ marginBottom: 22 }}>
+            <h3 style={headingStyle}>Profit & Loss � ?? ? ????</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+              {cards.map((item) => (
+                <div key={item.label} style={cardStyle}>
+                  <div style={{ fontSize: 12, color: "#64748b", marginBottom: 9 }}>{item.label}</div>
+                  <div style={{ fontSize: 19, fontWeight: 750, color: item.color }}>{money(item.value)}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section style={{ marginBottom: 22 }}>
+            <h3 style={headingStyle}>Other Cost Payable</h3>
+            <div style={cardStyle}>
+              <div style={{ fontSize: 12, color: "#64748b" }}>????????? ???? Sales Invoice-? ??? ???? Other Cost</div>
+              <div style={{ fontSize: 22, fontWeight: 750, color: "#c2410c", marginTop: 8 }}>
+                {money(pl.otherCostPayable)}
+              </div>
+              <p style={{ fontSize: 12, color: "#64748b", margin: "8px 0 0" }}>
+                ??? ??????? ?? ?? ??? Net Profit-? ??? ??? ????? Supplier ???????? ? ???????? ????? ?????? ?? ????? ??? ?????? ????? ????????? ??; ???? ?? ???? ??? ???? ??? ???????
+              </p>
+            </div>
+          </section>
+
+          <section style={{ marginBottom: 22 }}>
+            <h3 style={headingStyle}>Financial Position</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+              {positionCards.map((item) => (
+                <div key={item.label} style={cardStyle}>
+                  <div style={{ fontSize: 12, color: "#64748b", marginBottom: 9 }}>{item.label}</div>
+                  <div style={{ fontSize: 19, fontWeight: 750, color: "#334155" }}>
+                    {item.isKg ? `${Number(item.value || 0).toLocaleString("en-BD")} KG` : money(item.value)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section style={{ marginBottom: 22 }}>
+            <h3 style={headingStyle}>Account-wise Balance</h3>
+            <div style={{ ...cardStyle, overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 450 }}>
+                <thead>
+                  <tr style={{ background: "#f8fafc", textAlign: "left" }}>
+                    {["Account Name", "Account Type", "Balance"].map((heading) => (
+                      <th key={heading} style={{ padding: 11, borderBottom: "1px solid #e2e8f0", fontSize: 12, color: "#475569" }}>{heading}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(position.accountSummary || []).map((account) => (
+                    <tr key={account.accountId}>
+                      <td style={{ padding: 11, borderBottom: "1px solid #f1f5f9" }}>{account.accountName}</td>
+                      <td style={{ padding: 11, borderBottom: "1px solid #f1f5f9" }}>{account.accountType}</td>
+                      <td style={{ padding: 11, borderBottom: "1px solid #f1f5f9", fontWeight: 700 }}>{money(account.balance)}</td>
+                    </tr>
+                  ))}
+                  {(!position.accountSummary || position.accountSummary.length === 0) && (
+                    <tr><td colSpan="3" style={{ padding: 15, textAlign: "center", color: "#64748b" }}>???? Account Data ????? ?????</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section style={{ ...cardStyle, marginBottom: 20 }}>
+            <h3 style={headingStyle}>Report Information</h3>
+            <div style={{ display: "flex", gap: 25, flexWrap: "wrap", color: "#475569", fontSize: 13 }}>
+              <span>Total Sales: <strong>{pl.salesCount || 0}</strong></span>
+              <span>Total Returns: <strong>{pl.returnsCount || 0}</strong></span>
+              <span>Commission Invoices: <strong>{pl.commissionInvoiceCount || 0}</strong></span>
+              <span>Stock Out: <strong>{data.notes?.stockOutCount || 0}</strong></span>
+            </div>
+            <p style={{ fontSize: 12, color: "#64748b", marginBottom: 0 }}>
+              {data.notes?.stockOutTreatment || ""}
+            </p>
+            <p style={{ fontSize: 12, color: "#64748b", marginBottom: 0 }}>
+              {data.notes?.ownerCapitalTreatment || ""}
+            </p>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+

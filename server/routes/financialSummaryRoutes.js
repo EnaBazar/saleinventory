@@ -47,8 +47,10 @@ const getDhakaDateString = (date = new Date()) => {
   return `${values.year}-${values.month}-${values.day}`;
 };
 
+
 const calculateOwnSale = (sale) => {
   const allItems = sale.items || [];
+
   const ownItems = allItems.filter(
     (item) => item.stockType === "OWN"
   );
@@ -95,8 +97,10 @@ const calculateOwnSale = (sale) => {
 
   const ownSales = ownProductTotal + ownLabourTotal;
 
+  // OWN Profit: Labour Cost বাদ দেওয়া হয়েছে
   const ownProfit =
     ownSales -
+    ownLabourTotal -
     ownCostTotal -
     ownOtherCost -
     ownDiscount;
@@ -132,6 +136,7 @@ const calculateOwnSale = (sale) => {
     ratio: ownRatio,
   };
 };
+
 
 const calculateOwnReturn = (returnDoc) => {
   const allItems = returnDoc.items || [];
