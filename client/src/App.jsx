@@ -51,6 +51,7 @@ const navigation = [
     title: "MAIN MENU",
     items: [
       { label: "Dashboard", icon: LayoutDashboard },
+      { label: "Business Overview", icon: BarChart3 },
       { label: "Products", icon: Package },
       { label: "Categories", icon: Tags },
      
@@ -253,6 +254,36 @@ function App() {
   const [dashboardLiveData, setDashboardLiveData] = useState(null);
   const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
   const [dashboardLiveError, setDashboardLiveError] = useState("");
+
+  const getBusinessBDDate = () => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
+  const [businessOverview, setBusinessOverview] = useState(null);
+  const [businessOverviewLoading, setBusinessOverviewLoading] = useState(false);
+  const [businessOverviewError, setBusinessOverviewError] = useState("");
+  const [businessOverviewEndDate, setBusinessOverviewEndDate] = useState(getBusinessBDDate);
+  const [businessOverviewStartDate, setBusinessOverviewStartDate] = useState(() => getBusinessBDDate().slice(0, 7) + "-01");
+  const [businessOverviewSearch, setBusinessOverviewSearch] = useState("");
+  const [businessOverviewSearchInput, setBusinessOverviewSearchInput] = useState("");
+
+  async function loadBusinessOverview(startDate = businessOverviewStartDate, endDate = businessOverviewEndDate, search = businessOverviewSearch) {
+    setBusinessOverviewLoading(true);
+    setBusinessOverviewError("");
+    try {
+      const params = new URLSearchParams({ startDate, endDate });
+      if (search.trim()) params.set("search", search.trim());
+      const result = await apiRequest(`/business-overview?${params.toString()}`);
+      setBusinessOverview(result.data || null);
+    } catch (error) {
+      setBusinessOverviewError(error.message || "Business Overview load করা যায়নি");
+    } finally {
+      setBusinessOverviewLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activePage === "Business Overview") loadBusinessOverview();
+  }, [activePage]);
 
   useEffect(() => {
     if (activePage !== "Dashboard") return;
@@ -11932,6 +11963,140 @@ const filteredCustomers = customers.filter((item) =>
     Suppliers: "Manage your suppliers and supplier information.",
     Categories: "Manage product categories and subcategories",
   };
+
+  function renderBusinessOverview() {
+    const data = businessOverview || {};
+    const activity = data.activity || {};
+    const position = data.position || {};
+    const money = (value) => "৳ " + Number(value || 0).toLocaleString("en-BD", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const dateText = (value) => value ? new Date(value).toLocaleDateString("en-GB") : "—";
+    const card = (title, value, note, color = "#f47b20", onClick) => (
+      <button key={title} type="button" onClick={onClick} style={{ textAlign: "left", background: "#fff", border: "1px solid #e7eaf0", borderRadius: 13, padding: 17, minWidth: 0, cursor: onClick ? "pointer" : "default", boxShadow: "0 2px 8px rgba(15,23,42,.035)" }}>
+        <div style={{ color: "#64748b", fontSize: 12, fontWeight: 650 }}>{title}</div>
+        <div style={{ color, fontSize: 22, fontWeight: 800, margin: "8px 0 4px", overflowWrap: "anywhere" }}>{value}</div>
+        <div style={{ color: "#94a3b8", fontSize: 11 }}>{note}</div>
+      </button>
+    );
+    const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
+    const th = { textAlign: "left", padding: "10px 9px", color: "#64748b", background: "#f8fafc", borderBottom: "1px solid #e8edf3", whiteSpace: "nowrap" };
+    const td = { padding: "10px 9px", borderBottom: "1px solid #eef1f5", color: "#334155" };
+    const panel = { background: "#fff", border: "1px solid #e7eaf0", borderRadius: 13, padding: 16, minWidth: 0 };
+    const sectionTitle = { margin: "0 0 12px", fontSize: 15, fontWeight: 750, color: "#1e293b" };
+    const quickRange = (type) => {
+      const end = getBusinessBDDate();
+      let start = end;
+      if (type === "month") start = end.slice(0, 7) + "-01";
+      if (type === "year") start = end.slice(0, 4) + "-01-01";
+      if (type === "all") start = "2000-01-01";
+      setBusinessOverviewStartDate(start);
+      setBusinessOverviewEndDate(end);
+      loadBusinessOverview(start, end, businessOverviewSearch);
+    };
+    const searchNow = () => {
+      setBusinessOverviewSearch(businessOverviewSearchInput);
+      loadBusinessOverview(businessOverviewStartDate, businessOverviewEndDate, businessOverviewSearchInput);
+    };
+    const resultRows = data.searchResults || [];
+    const recentRows = [
+      ...(data.recent?.sales || []), ...(data.recent?.purchases || []), ...(data.recent?.expenses || [])
+    ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 12);
+
+    return (
+      <div style={{ display: "grid", gap: 16 }}>
+        <div className="page-heading" style={{ alignItems: "flex-start" }}>
+          <div><h2 style={{ margin: 0 }}>Business Overview</h2><p style={{ margin: "6px 0 0", color: "#64748b" }}>এক পেজে ব্যবসার কেনাকাটা, বিক্রি, লাভ-লোকসান ও আর্থিক অবস্থান</p></div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="secondary-button" onClick={() => window.print()}>Print Report</button>
+            <button className="primary-button" onClick={() => loadBusinessOverview()} disabled={businessOverviewLoading}>{businessOverviewLoading ? "Loading..." : "Refresh"}</button>
+          </div>
+        </div>
+
+        <section style={{ ...panel, display: "grid", gap: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <strong style={{ color: "#1e293b" }}>Report Filter</strong>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {[ ["Today", "today"], ["This Month", "month"], ["This Year", "year"], ["All Time", "all"] ].map(([label, key]) => <button key={key} type="button" className="secondary-button" onClick={() => quickRange(key)}>{label}</button>)}
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, alignItems: "end" }}>
+            <label style={fieldStyle}><span>From Date</span><input type="date" value={businessOverviewStartDate} max={businessOverviewEndDate} onChange={(e) => setBusinessOverviewStartDate(e.target.value)} style={inputStyle} /></label>
+            <label style={fieldStyle}><span>To Date</span><input type="date" value={businessOverviewEndDate} min={businessOverviewStartDate} onChange={(e) => setBusinessOverviewEndDate(e.target.value)} style={inputStyle} /></label>
+            <button className="primary-button" onClick={() => loadBusinessOverview(businessOverviewStartDate, businessOverviewEndDate, businessOverviewSearch)} disabled={businessOverviewLoading}>Apply Date Filter</button>
+          </div>
+          <div style={{ color: "#64748b", fontSize: 12 }}>সময়কাল: {businessOverviewStartDate} থেকে {businessOverviewEndDate} | হিসাব বাংলাদেশ সময় অনুযায়ী</div>
+        </section>
+
+        {businessOverviewError && <div className="panel" style={{ padding: 14, color: "#b91c1c" }}>{businessOverviewError}</div>}
+        {businessOverviewLoading && !businessOverview && <div className="panel" style={{ padding: 24 }}>Business report loading...</div>}
+
+        {businessOverview && <>
+          <div><h3 style={{ margin: "0 0 10px", fontSize: 16 }}>নির্বাচিত সময়ের ব্যবসার হিসাব</h3>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12 }}>
+              {card("মোট মাল ঢুকেছে / কেনাকাটা", money(activity.purchaseNet), `রিটার্ন বাদে • ${activity.purchaseCount || 0} লট`, "#2563eb", () => setActivePage("Purchases"))}
+              {card("মোট বিক্রি", money(activity.grossSales), `${activity.salesCount || 0} টি সম্পন্ন ইনভয়েস`, "#0f766e", () => setActivePage("Sales Invoice History"))}
+              {card("বিক্রির রিটার্ন", money(activity.salesReturns), "গ্রাহককে ফেরত / সমন্বয়", "#d97706", () => setActivePage("Sales Invoice History"))}
+              {card("নিট বিক্রি", money(activity.netSales), "বিক্রি − রিটার্ন", "#0f766e")}
+              {card("OWN ব্যবসার লাভ", money(activity.ownProfit), "রিটার্ন সমন্বয়ের পর", activity.ownProfit >= 0 ? "#15803d" : "#dc2626", () => setActivePage("OWN Profit / Loss"))}
+              {card("কমিশন আয়", money(activity.commissionIncome), "কমিশন স্টকের আয়", "#7c3aed", () => setActivePage("Commission Reports"))}
+              {card("মোট খরচ", money(activity.expenses), "Expense Register অনুযায়ী", "#d97706", () => setActivePage("Date-wise Expense Report"))}
+              {card(activity.netProfit >= 0 ? "নিট লাভ" : "নিট লোকসান", money(Math.abs(activity.netProfit)), "OWN লাভ + কমিশন − খরচ", activity.netProfit >= 0 ? "#15803d" : "#dc2626")}
+            </section>
+          </div>
+
+          <div><h3 style={{ margin: "0 0 10px", fontSize: 16 }}>বর্তমান আর্থিক অবস্থা</h3>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12 }}>
+              {card("ক্যাশ হাতে", money(position.cash), "সব CASH অ্যাকাউন্ট", "#0f766e", () => setActivePage("Account Statement & Reports"))}
+              {card("ব্যাংকে", money(position.bank), "সব BANK অ্যাকাউন্ট", "#2563eb", () => setActivePage("Account Statement & Reports"))}
+              {card("মোবাইল ব্যাংকিং", money(position.mobileBanking), "bKash / BKASH অ্যাকাউন্ট", "#7c3aed", () => setActivePage("Account Statement & Reports"))}
+              {card("কাস্টমারের কাছে পাবেন", money(position.customerReceivable), "বর্তমান মোট পাওনা", "#15803d", () => setActivePage("Customer Due Summary"))}
+              {card("সাপ্লায়ারকে দিতে হবে", money(position.supplierPayable), "বর্তমান মোট দেনা", "#dc2626", () => setActivePage("Supplier Report"))}
+              {card("ঋণ / লোন বাকি", money(position.loanPayable), "ব্যাংক ও ব্যক্তিগত ঋণ", "#dc2626", () => setActivePage("Loan Reports"))}
+              {card("বর্তমান স্টকের মূল্য", money(position.stockValue), "OWN স্টক • ক্রয়মূল্যে", "#2563eb", () => setActivePage("Current Stock Report"))}
+              {card("মোট সম্পদ", money(position.totalAssets), "ক্যাশ + ব্যাংক + পাওনা + স্টক", "#0f766e")}
+            </section>
+          </div>
+
+          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(270px,1fr))", gap: 12 }}>
+            <div style={panel}><h3 style={sectionTitle}>অ্যাকাউন্ট অনুযায়ী ব্যালেন্স</h3>
+              <div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>অ্যাকাউন্ট</th><th style={th}>ধরন</th><th style={{ ...th, textAlign: "right" }}>ব্যালেন্স</th></tr></thead><tbody>
+                {(data.accounts || []).map((a) => <tr key={a.id}><td style={td}>{a.name}{a.bankName ? ` (${a.bankName})` : ""}</td><td style={td}>{a.type}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{money(a.balance)}</td></tr>)}
+                {!data.accounts?.length && <tr><td style={td} colSpan="3">কোনো অ্যাকাউন্ট পাওয়া যায়নি</td></tr>}
+              </tbody></table></div>
+            </div>
+            <div style={panel}><h3 style={sectionTitle}>যাদের কাছ থেকে টাকা পাবেন</h3>
+              <div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>কাস্টমার</th><th style={th}>মোবাইল</th><th style={{ ...th, textAlign: "right" }}>পাওনা</th></tr></thead><tbody>
+                {(data.customerDues || []).map((x) => <tr key={x.id}><td style={td}>{x.name}</td><td style={td}>{x.mobile || "—"}</td><td style={{ ...td, textAlign: "right", color: "#15803d", fontWeight: 700 }}>{money(x.due)}</td></tr>)}
+                {!data.customerDues?.length && <tr><td style={td} colSpan="3">কোনো বকেয়া পাওনা নেই</td></tr>}
+              </tbody></table></div>
+              <button className="text-button" onClick={() => setActivePage("Customer Due Summary")}>সব কাস্টমার পাওনা দেখুন →</button>
+            </div>
+            <div style={panel}><h3 style={sectionTitle}>যাদের টাকা দিতে হবে</h3>
+              <div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>সাপ্লায়ার</th><th style={th}>মোবাইল</th><th style={{ ...th, textAlign: "right" }}>দেনা</th></tr></thead><tbody>
+                {(data.supplierDues || []).map((x) => <tr key={x.id}><td style={td}>{x.name}</td><td style={td}>{x.mobile || "—"}</td><td style={{ ...td, textAlign: "right", color: "#dc2626", fontWeight: 700 }}>{money(x.due)}</td></tr>)}
+                {!data.supplierDues?.length && <tr><td style={td} colSpan="3">কোনো সাপ্লায়ার দেনা নেই</td></tr>}
+              </tbody></table></div>
+              <button className="text-button" onClick={() => setActivePage("Supplier Report")}>সব সাপ্লায়ার দেনা দেখুন →</button>
+            </div>
+          </section>
+
+          <section style={panel}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}><h3 style={{ ...sectionTitle, margin: 0 }}>ব্যবসার সব তথ্য খুঁজুন</h3><span style={{ color: "#64748b", fontSize: 12 }}>ইনভয়েস, পণ্য/লট, কাস্টমার, সাপ্লায়ার, খরচ</span></div>
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}><input value={businessOverviewSearchInput} onChange={(e) => setBusinessOverviewSearchInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && searchNow()} placeholder="নাম, মোবাইল, ইনভয়েস, লট নম্বর বা খরচ লিখুন..." style={{ ...inputStyle, flex: 1 }} /><button className="primary-button" onClick={searchNow} disabled={businessOverviewLoading}>Search</button><button className="secondary-button" onClick={() => { setBusinessOverviewSearchInput(""); setBusinessOverviewSearch(""); loadBusinessOverview(businessOverviewStartDate, businessOverviewEndDate, ""); }}>Clear</button></div>
+            {businessOverviewSearch && <div style={{ marginTop: 10, color: "#64748b", fontSize: 12 }}>Search: {businessOverviewSearch}</div>}
+            {businessOverviewSearch && <div style={{ overflowX: "auto", marginTop: 8 }}><table style={tableStyle}><thead><tr><th style={th}>ধরন</th><th style={th}>নাম / নম্বর</th><th style={th}>বিস্তারিত</th><th style={th}>তারিখ</th><th style={{ ...th, textAlign: "right" }}>টাকা</th></tr></thead><tbody>
+              {resultRows.map((x, i) => <tr key={`${x.type}-${x.title}-${i}`}><td style={td}>{x.type}</td><td style={td}>{x.title}</td><td style={td}>{x.subtitle || "—"}</td><td style={td}>{dateText(x.date)}</td><td style={{ ...td, textAlign: "right" }}>{x.amount ? money(x.amount) : "—"}</td></tr>)}
+              {!resultRows.length && <tr><td style={td} colSpan="5">কোনো তথ্য পাওয়া যায়নি</td></tr>}
+            </tbody></table></div>}
+          </section>
+
+          <section style={panel}><h3 style={sectionTitle}>সাম্প্রতিক লেনদেন</h3><div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>ধরন</th><th style={th}>নম্বর / বিবরণ</th><th style={th}>পণ্য / পার্টি</th><th style={th}>তারিখ</th><th style={{ ...th, textAlign: "right" }}>পরিমাণ</th></tr></thead><tbody>
+            {recentRows.map((x, i) => <tr key={`${x.type}-${x.title}-${i}`}><td style={td}>{x.type}</td><td style={td}>{x.title}</td><td style={td}>{x.party || "—"}</td><td style={td}>{dateText(x.date)}</td><td style={{ ...td, textAlign: "right", fontWeight: 650 }}>{money(x.amount)}</td></tr>)}
+            {!recentRows.length && <tr><td style={td} colSpan="5">এই সময়ের কোনো লেনদেন নেই</td></tr>}
+          </tbody></table></div></section>
+        </>}
+      </div>
+    );
+  }
 
   function renderDashboard() {
     const live = dashboardLiveData || {};
@@ -35644,6 +35809,7 @@ async function handleAdminLogout() {
 
 <div key={activePage} className="dashboard-content page-transition">
   {activePage === "Dashboard" && renderDashboard()}
+  {activePage === "Business Overview" && renderBusinessOverview()}
   {activePage === "Inventory Dashboard" && renderInventoryDashboard()}
   {activePage === "Products" && renderProducts()}
 {activePage === "Add Account" && renderAccounts()}
@@ -35734,6 +35900,7 @@ async function handleAdminLogout() {
 
   {![
     "Dashboard",
+    "Business Overview",
     "Products",
     "Suppliers",
     "Customer List",
