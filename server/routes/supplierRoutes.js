@@ -7,6 +7,7 @@ import ActivityLog from "../models/ActivityLog.js";
 import Lot from "../models/Lot.js";
 import Account from "../models/Account.js";
 import AccountLedger from "../models/AccountLedger.js";
+import requirePermission from "../middleware/requirePermission.js";
 
 const router = express.Router();
 
@@ -94,7 +95,7 @@ const PAYMENT_METHODS = [
 // ADD SUPPLIER
 // POST /api/suppliers
 // ======================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("suppliers", "create"), async (req, res) => {
   try {
     const {
       supplierName,
@@ -144,7 +145,7 @@ router.post("/", async (req, res) => {
 // ======================================
 
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("suppliers", "view"), async (req, res) => {
   try {
     const suppliers = await Supplier.find().sort({
       createdAt: -1,
@@ -231,7 +232,7 @@ router.get("/", async (req, res) => {
 // GET /api/suppliers/:id/statement
 // ======================================
 
-router.get("/:id/statement", async (req, res) => {
+router.get("/:id/statement", requirePermission("suppliers", "statement"), async (req, res) => {
   try {
     const { id } = req.params;
     const { startDate, endDate } = req.query;
@@ -478,7 +479,7 @@ router.get("/:id/statement", async (req, res) => {
 
 
 
-router.post("/:id/payments", async (req, res) => {
+router.post("/:id/payments", requirePermission("suppliers", "payments"), async (req, res) => {
   let createdPayment = null;
   let createdAccountLedger = null;
 
@@ -757,7 +758,7 @@ router.post("/:id/payments", async (req, res) => {
 // ======================================
 
 
-router.put("/:id/payments/:paymentId", async (req, res) => {
+router.put("/:id/payments/:paymentId", requirePermission("suppliers", "editPayment"), async (req, res) => {
   let payment = null;
   let accountLedgers = [];
   let originalPayment = null;
@@ -1192,7 +1193,7 @@ router.put("/:id/payments/:paymentId", async (req, res) => {
 // PATCH /api/suppliers/:id/payments/:paymentId/void
 // ======================================
 
-router.patch("/:id/payments/:paymentId/void", async (req, res) => {
+router.patch("/:id/payments/:paymentId/void", requirePermission("suppliers", "voidPayment"), async (req, res) => {
   try {
     const { id, paymentId } = req.params;
     const { reason } = req.body;
@@ -1332,7 +1333,7 @@ router.patch("/:id/payments/:paymentId/void", async (req, res) => {
 // ======================================
 
 
-router.get("/:id/ledger", async (req, res) => {
+router.get("/:id/ledger", requirePermission("suppliers", "ledger"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -1676,7 +1677,7 @@ router.get("/:id/ledger", async (req, res) => {
 // GET /api/suppliers/all-report
 // ======================================
 
-router.get("/all-report", async (req, res) => {
+router.get("/all-report", requirePermission("suppliers", "allReport"), async (req, res) => {
   try {
     const {
       startDate,
@@ -2051,7 +2052,7 @@ const isVoided =
 // GET SINGLE SUPPLIER
 // GET /api/suppliers/:id
 // ======================================
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("suppliers", "view"), async (req, res) => {
   try {
     const supplier = await Supplier.findById(req.params.id);
 
@@ -2078,7 +2079,7 @@ router.get("/:id", async (req, res) => {
 // UPDATE SUPPLIER
 // PUT /api/suppliers/:id
 // ======================================
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("suppliers", "edit"), async (req, res) => {
   try {
     const supplier = await Supplier.findByIdAndUpdate(
       req.params.id,
@@ -2112,7 +2113,7 @@ router.put("/:id", async (req, res) => {
 // ======================================
 // DELETE SUPPLIER
 // ======================================
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("suppliers", "delete"), async (req, res) => {
   try {
     const supplier = await Supplier.findById(req.params.id);
 

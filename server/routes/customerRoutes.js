@@ -5,6 +5,7 @@ import Customer from "../models/Customer.js";
 import CustomerLedger from "../models/CustomerLedger.js";
 import ActivityLog from "../models/ActivityLog.js";
 import requireAdmin from "../middleware/requireAdmin.js";
+import requirePermission from "../middleware/requirePermission.js";
 import Account from "../models/Account.js";
 import AccountLedger from "../models/AccountLedger.js";
 
@@ -88,7 +89,7 @@ async function recalculateCustomerLedgerBalances(customerId) {
 // ADD NEW CUSTOMER
 // ========================================
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("customers", "create"), async (req, res) => {
   try {
     const {
       customerName,
@@ -164,7 +165,7 @@ router.post("/", async (req, res) => {
 // GET ALL CUSTOMERS
 // ========================================
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("customers", "view"), async (req, res) => {
   try {
     const customers = await Customer.find()
       .sort({ createdAt: -1 })
@@ -243,7 +244,7 @@ router.get("/", async (req, res) => {
 // ALL CUSTOMER REPORT
 // ========================================
 
-router.get("/all-report", async (req, res) => {
+router.get("/all-report", requirePermission("customers", "allReport"), async (req, res) => {
   try {
   
     const {
@@ -493,7 +494,7 @@ match.isVoided = { $ne: true };
 // CUSTOMER DUE SUMMARY
 // ========================================
 
-router.get("/due-summary", async (req, res) => {
+router.get("/due-summary", requirePermission("customers", "dueSummary"), async (req, res) => {
   try {
     const { startDate, endDate, search, address } = req.query;
 
@@ -691,7 +692,7 @@ router.get("/due-summary", async (req, res) => {
 // GET SINGLE CUSTOMER
 // ========================================
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("customers", "view"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -764,7 +765,7 @@ const summary = await CustomerLedger.aggregate([
 // UPDATE CUSTOMER
 // ========================================
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("customers", "edit"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -884,7 +885,7 @@ router.put("/:id", async (req, res) => {
 // DELETE CUSTOMER
 // ========================================
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("customers", "delete"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -937,7 +938,7 @@ router.delete("/:id", async (req, res) => {
 // ========================================
 
 
-router.post("/:id/payments", async (req, res) => {
+router.post("/:id/payments", requirePermission("customers", "payments"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -1098,7 +1099,7 @@ if (accountId) {
 // EDIT CUSTOMER PAYMENT
 // ========================================
 
-router.put("/:id/payments/:paymentId", requireAdmin, async (req, res) => {
+router.put("/:id/payments/:paymentId", requireAdmin, requirePermission("customers", "editPayment"), async (req, res) => {
   try {
     const { id, paymentId } = req.params;
 
@@ -1376,7 +1377,7 @@ if (accountId !== undefined) {
 // VOID CUSTOMER PAYMENT
 // ========================================
 
-router.patch("/:id/payments/:paymentId/void", requireAdmin, async (req, res) => {
+router.patch("/:id/payments/:paymentId/void", requireAdmin, requirePermission("customers", "voidPayment"), async (req, res) => {
   try {
     const { id, paymentId } = req.params;
     const { reason } = req.body;
@@ -1500,7 +1501,7 @@ router.patch("/:id/payments/:paymentId/void", requireAdmin, async (req, res) => 
 // ========================================
 
 
-router.get("/:id/statement", async (req, res) => {
+router.get("/:id/statement", requirePermission("customers", "statement"), async (req, res) => {
   try {
     const { id } = req.params;
     const { startDate, endDate } = req.query;
@@ -1710,7 +1711,7 @@ router.get("/:id/statement", async (req, res) => {
 // CUSTOMER LEDGER WITH FILTERS
 // ========================================
 
-router.get("/:id/ledger", async (req, res) => {
+router.get("/:id/ledger", requirePermission("customers", "ledger"), async (req, res) => {
   try {
     const { id } = req.params;
 

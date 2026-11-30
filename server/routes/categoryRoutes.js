@@ -1,11 +1,12 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import Category from "../models/Category.js";
 
 const router = express.Router();
 
 // GET: সব Category দেখাবে
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("categories", "view"), async (req, res) => {
   try {
     const categories = await Category.find({ isActive: true })
       .sort({ productName: 1, categoryName: 1 });
@@ -23,7 +24,7 @@ router.get("/", async (req, res) => {
 });
 
 // GET: নির্দিষ্ট Product-এর Category দেখাবে
-router.get("/product/:productName", async (req, res) => {
+router.get("/product/:productName", requirePermission("categories", "view"), async (req, res) => {
   try {
     const categories = await Category.find({
       productName: {
@@ -46,7 +47,7 @@ router.get("/product/:productName", async (req, res) => {
 });
 
 // POST: নতুন Category তৈরি
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("categories", "create"), async (req, res) => {
   try {
     const { productName, categoryName } = req.body;
 
@@ -79,7 +80,7 @@ router.post("/", async (req, res) => {
 });
 
 // POST: Category-এর মধ্যে Subcategory তৈরি
-router.post("/:id/subcategories", async (req, res) => {
+router.post("/:id/subcategories", requirePermission("categories", "create"), async (req, res) => {
   try {
     const { name } = req.body;
 
@@ -132,7 +133,7 @@ router.post("/:id/subcategories", async (req, res) => {
 });
 
 // PUT: Category Edit
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("categories", "edit"), async (req, res) => {
   try {
     const { productName, categoryName } = req.body;
 
@@ -166,7 +167,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // PUT: Subcategory Edit
-router.put("/:id/subcategories/:subId", async (req, res) => {
+router.put("/:id/subcategories/:subId", requirePermission("categories", "edit"), async (req, res) => {
   try {
     const { name } = req.body;
 
@@ -212,7 +213,7 @@ router.put("/:id/subcategories/:subId", async (req, res) => {
 });
 
 // DELETE: Category deactivate
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("categories", "delete"), async (req, res) => {
   try {
     const category = await Category.findByIdAndUpdate(
       req.params.id,
@@ -240,7 +241,7 @@ router.delete("/:id", async (req, res) => {
 });
 
 // DELETE: Subcategory deactivate
-router.delete("/:id/subcategories/:subId", async (req, res) => {
+router.delete("/:id/subcategories/:subId", requirePermission("categories", "delete"), async (req, res) => {
   try {
     const category = await Category.findById(req.params.id);
 

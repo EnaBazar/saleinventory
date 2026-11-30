@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 
 import Lot from "../models/Lot.js";
@@ -92,7 +93,7 @@ async function recalculateSupplierLedgerBalances(
 // GET /api/commission/pending
 // ========================================
 
-router.get("/pending", async (req, res) => {
+router.get("/pending", requirePermission("commission", "view"), async (req, res) => {
   try {
     const invoicedLots = await CommissionInvoice.find({
       status: { $ne: "CANCELLED" },
@@ -128,7 +129,7 @@ router.get("/pending", async (req, res) => {
 // POST /api/commission
 // ========================================
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("commission", "create"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -394,7 +395,7 @@ router.post("/", async (req, res) => {
 // PATCH /api/commission/:invoiceId/cancel
 // ========================================
 
-router.patch("/:invoiceId/cancel", async (req, res) => {
+router.patch("/:invoiceId/cancel", requirePermission("commission", "cancel"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -491,7 +492,7 @@ router.patch("/:invoiceId/cancel", async (req, res) => {
 // GET /api/commission
 // ========================================
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("commission", "view"), async (req, res) => {
   try {
     const invoices = await CommissionInvoice.find()
       .populate("supplierId", "supplierName mobile")
@@ -520,7 +521,7 @@ router.get("/", async (req, res) => {
 // PATCH /api/commission/:invoiceId
 // ========================================
 
-router.patch("/:invoiceId", async (req, res) => {
+router.patch("/:invoiceId", requirePermission("commission", "edit"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -849,7 +850,7 @@ router.patch("/:invoiceId", async (req, res) => {
 // GET /api/commission/reports
 // ========================================
 
-router.get("/reports", async (req, res) => {
+router.get("/reports", requirePermission("commission", "reports"), async (req, res) => {
   try {
     const {
       startDate,

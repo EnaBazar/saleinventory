@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 
 import SalesReturn from "../models/SalesReturn.js";
@@ -66,7 +67,7 @@ async function recalculateCustomerLedgerBalances(customerId, session) {
 // GET SALE INVOICE FOR RETURN
 // GET /api/sales-returns/sales/:saleId
 // ========================================
-router.get("/sales/:saleId", async (req, res) => {
+router.get("/sales/:saleId", requirePermission("sales", "returns"), async (req, res) => {
   try {
     const { saleId } = req.params;
 
@@ -215,7 +216,7 @@ router.get("/sales/:saleId", async (req, res) => {
 // CREATE SALES RETURN
 // POST /api/sales-returns
 // ========================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("sales", "returns"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -861,7 +862,7 @@ if (refundAmount > 0 && selectedRefundAccount) {
 // GET ALL SALES RETURNS
 // GET /api/sales-returns
 // ========================================
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("sales", "returns"), async (req, res) => {
   try {
     const { search, from, to } = req.query;
 
@@ -939,7 +940,7 @@ router.get("/", async (req, res) => {
 // GET SINGLE SALES RETURN
 // GET /api/sales-returns/:id
 // ========================================
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("sales", "returns"), async (req, res) => {
   try {
     const { id } = req.params;
 

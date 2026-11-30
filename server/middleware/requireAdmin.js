@@ -36,6 +36,7 @@ export default async function requireAdmin(req, res, next) {
       name: admin.name,
       username: admin.username,
       role: admin.role,
+      permissions: admin.permissions || {},
     };
 
     next();

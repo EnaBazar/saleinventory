@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import Account from "../models/Account.js";
 import AccountLedger from "../models/AccountLedger.js";
@@ -72,7 +73,7 @@ async function lockAccount(account, session) {
 // ========================================
 // GET ALL ACCOUNTS WITH CURRENT BALANCE
 // ========================================
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("accounts", "view"), async (req, res) => {
   try {
     const accounts = await Account.find()
       .sort({ accountType: 1, accountName: 1 })
@@ -124,7 +125,7 @@ router.get("/", async (req, res) => {
 // ========================================
 // CREATE NEW ACCOUNT
 // ========================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("accounts", "create"), async (req, res) => {
   try {
     const {
       accountName,
@@ -215,7 +216,7 @@ router.post("/", async (req, res) => {
 // GET ACCOUNT TRANSACTION HISTORY
 // GET /api/accounts/transactions
 // ========================================
-router.get("/transactions", async (req, res) => {
+router.get("/transactions", requirePermission("accounts", "transactions"), async (req, res) => {
   try {
     const {
       accountId,
@@ -331,7 +332,7 @@ if (status === "ACTIVE") {
 // DEPOSIT / WITHDRAW / TRANSFER
 // POST /api/accounts/transactions
 // ========================================
-router.post("/transactions", async (req, res) => {
+router.post("/transactions", requirePermission("accounts", "transactions"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -527,7 +528,7 @@ await lockAccount(destinationAccount, session);
 // EDIT MANUAL ACCOUNT TRANSACTION
 // PATCH /api/accounts/transactions/:id
 // ========================================
-router.patch("/transactions/:id", async (req, res) => {
+router.patch("/transactions/:id", requirePermission("accounts", "editTransaction"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -653,7 +654,7 @@ router.patch("/transactions/:id", async (req, res) => {
 // DELETE (VOID) MANUAL ACCOUNT TRANSACTION
 // PATCH /api/accounts/transactions/:id/void
 // ========================================
-router.patch("/transactions/:id/void", async (req, res) => {
+router.patch("/transactions/:id/void", requirePermission("accounts", "voidTransaction"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -779,7 +780,7 @@ router.patch("/transactions/:id/void", async (req, res) => {
 // UPDATE ACCOUNT DETAILS + OPENING BALANCE ADJUSTMENT
 // PUT /api/accounts/:id
 // ========================================
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("accounts", "edit"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -968,7 +969,7 @@ router.put("/:id", async (req, res) => {
 // DEACTIVATE ACCOUNT (SAFE DELETE)
 // PATCH /api/accounts/:id/deactivate
 // ========================================
-router.patch("/:id/deactivate", async (req, res) => {
+router.patch("/:id/deactivate", requirePermission("accounts", "edit"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -1048,7 +1049,7 @@ router.patch("/:id/deactivate", async (req, res) => {
 // REACTIVATE ACCOUNT
 // PATCH /api/accounts/:id/activate
 // ========================================
-router.patch("/:id/activate", async (req, res) => {
+router.patch("/:id/activate", requirePermission("accounts", "edit"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -1114,7 +1115,7 @@ router.patch("/:id/activate", async (req, res) => {
 // ACCOUNT STATEMENT API
 // GET /accounts/statement
 // ========================================
-router.get("/statement", async (req, res) => {
+router.get("/statement", requirePermission("accounts", "statement"), async (req, res) => {
   try {
     const { accountId, fromDate, toDate } = req.query;
 
@@ -1242,7 +1243,7 @@ router.get("/statement", async (req, res) => {
 // DAILY ACCOUNT CLOSING PREVIEW
 // GET /api/accounts/daily-closing/preview
 // ========================================
-router.get("/daily-closing/preview", async (req, res) => {
+router.get("/daily-closing/preview", requirePermission("accounts", "dailyClosing"), async (req, res) => {
   try {
     const { accountId, closingDate } = req.query;
 
@@ -1389,7 +1390,7 @@ router.get("/daily-closing/preview", async (req, res) => {
  // CONFIRM DAILY ACCOUNT CLOSING
  // POST /api/accounts/daily-closing
  // ========================================
-router.post("/daily-closing", async (req, res) => {
+router.post("/daily-closing", requirePermission("accounts", "dailyClosing"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -1614,7 +1615,7 @@ if (
  // DAILY ACCOUNT CLOSING HISTORY
  // GET /api/accounts/daily-closing/history
  // ========================================
-router.get("/daily-closing/history", async (req, res) => {
+router.get("/daily-closing/history", requirePermission("accounts", "dailyClosing"), async (req, res) => {
   try {
     const {
       accountId,

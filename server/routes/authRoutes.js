@@ -86,6 +86,7 @@ router.post("/login", async (req, res) => {
           username: admin.username,
           email: admin.email,
           role: admin.role,
+          permissions: admin.permissions || {},
         },
       },
     });

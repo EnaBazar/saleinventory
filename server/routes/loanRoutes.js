@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 
 import LoanProvider from "../models/LoanProvider.js";
@@ -68,7 +69,7 @@ async function lockDocument(Model, document, session, label) {
 // LOAN SUMMARY
 // GET /api/loans/:providerId/summary
 // ========================================
-router.get("/:providerId/summary", async (req, res) => {
+router.get("/:providerId/summary", requirePermission("loanManagement", "view"), async (req, res) => {
   try {
     const { providerId } = req.params;
 
@@ -153,7 +154,7 @@ router.get("/:providerId/summary", async (req, res) => {
 // LOAN TRANSACTION HISTORY
 // GET /api/loans/:providerId/transactions
 // ========================================
-router.get("/:providerId/transactions", async (req, res) => {
+router.get("/:providerId/transactions", requirePermission("loanManagement", "view"), async (req, res) => {
   try {
     const { providerId } = req.params;
     const {
@@ -259,7 +260,7 @@ router.get("/:providerId/transactions", async (req, res) => {
 // LOAN RECEIVED
 // POST /api/loans/received
 // ========================================
-router.post("/received", async (req, res) => {
+router.post("/received", requirePermission("loanManagement", "received"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -390,7 +391,7 @@ await lockDocument(
 // LOAN REPAYMENT
 // POST /api/loans/repayment
 // ========================================
-router.post("/repayment", async (req, res) => {
+router.post("/repayment", requirePermission("loanManagement", "repayment"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -595,7 +596,7 @@ await lockDocument(
 // LOAN DIRECT EDIT / ADJUSTMENT
 // PUT /api/loans/adjust/:transactionId
 // ========================================
-router.put("/adjust/:transactionId", async (req, res) => {
+router.put("/adjust/:transactionId", requirePermission("loanManagement", "adjustment"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -1081,7 +1082,7 @@ if (
 // LOAN REVERSE + NEW ENTRY
 // POST /api/loans/reverse/:transactionId
 // ========================================
-router.post("/reverse/:transactionId", async (req, res) => {
+router.post("/reverse/:transactionId", requirePermission("loanManagement", "adjustment"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {

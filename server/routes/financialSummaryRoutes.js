@@ -1,4 +1,5 @@
-﻿import express from "express";
+import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 
 import Sale from "../models/Sale.js";
 import SalesReturn from "../models/SalesReturn.js";
@@ -261,7 +262,7 @@ const getLedgerBalance = (rows, openingBalance = 0) => {
   return money(num(openingBalance) + debit - credit);
 };
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("dailyCashBook", "financialSummary"), async (req, res) => {
   try {
     const todayString = getDhakaDateString();
 

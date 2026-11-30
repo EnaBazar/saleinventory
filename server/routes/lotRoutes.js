@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import Lot from "../models/Lot.js";
 import Product from "../models/Product.js";
@@ -55,7 +56,7 @@ async function recalculateSupplierLedgerBalances(supplierId) {
 // CREATE PURCHASE - UPDATE EXISTING PENDING LOT
 // POST /api/lots
 // ========================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("inventory", "stockIn"), async (req, res) => {
   let updatedLot = null;
   let stockUpdated = false;
 let createdPurchaseLedger = null;
@@ -415,7 +416,7 @@ if (createdPurchaseLedger) {
 // PUT /api/lots/:id
 // ========================================
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("inventory", "editStock"), async (req, res) => {
   let productStockUpdated = false;
   let stockDeltaKg = 0;
   let stockDeltaBags = 0;
@@ -873,7 +874,7 @@ await ActivityLog.create({
 // POST /api/lots/:id/returns
 // Only unsold stock can be returned
 // ========================================
-router.post("/:id/returns", async (req, res) => {
+router.post("/:id/returns", requirePermission("inventory", "stockReturn"), async (req, res) => {
   let lot = null;
   let createdReturnLedger = null;
   let productStockUpdated = false;
@@ -1181,7 +1182,7 @@ return res.status(201).json({
 
 // GET /api/lots
 // ========================================
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("inventory", "view"), async (req, res) => {
   try {
     const { productId, supplierId, status, stockType } = req.query;
 
@@ -1216,7 +1217,7 @@ router.get("/", async (req, res) => {
 // GET ACTIVE LOTS OF ONE PRODUCT
 // GET /api/lots/product/:productId
 // ========================================
-router.get("/product/:productId", async (req, res) => {
+router.get("/product/:productId", requirePermission("inventory", "view"), async (req, res) => {
   try {
     const { productId } = req.params;
 
@@ -1254,7 +1255,7 @@ router.get("/product/:productId", async (req, res) => {
 // GET ONE LOT
 // GET /api/lots/:id
 // ========================================
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("inventory", "view"), async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({

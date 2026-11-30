@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 
 import fs from "node:fs";
@@ -85,7 +86,7 @@ function escapeHtml(value) {
 // PDF ROUTE
 // ========================================
 
-router.get("/:providerId/statement.pdf", async (req, res) => {
+router.get("/:providerId/statement.pdf", requirePermission("loanManagement", "view"), async (req, res) => {
   let browser = null;
 
   try {

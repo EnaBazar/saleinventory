@@ -169,10 +169,100 @@ const navigation = [
 },
       { label: "Reports", icon: BarChart3 },
       { label: "Activity Log", icon: ClipboardList },
-      { label: "Settings", icon: Settings },
+      { label: "Settings", icon: Settings, children: [{ label: "Manager Management", icon: Users }] },
     ],
   },
-];
+ ];
+
+const MANAGER_MODULE_KEYS = {
+  "Dashboard": "dashboard",
+  "Business Overview": "businessOverview",
+  "Products": "products",
+  "Categories": "categories",
+  "Sales": "sales",
+  "Daily Cash Book": "dailyCashBook",
+  "Purchases": "purchases",
+  "Customers": "customers",
+  "Suppliers": "suppliers",
+  "Inventory": "inventory",
+  "Commission": "commission",
+  "Accounts": "accounts",
+  "Expenses": "expenses",
+  "Loan Management": "loanManagement",
+  "Reports": "reports",
+  "Activity Log": "activityLog",
+};
+
+const MANAGER_FEATURES = {
+  
+  customers: [
+    ["create", "Create Customer"], ["view", "View Customer"],
+    ["edit", "Edit Customer"], ["delete", "Delete Customer"],
+    ["allReport", "All Customer Report"], ["dueSummary", "Due Summary"],
+    ["payments", "Add Payment"], ["editPayment", "Edit Payment"],
+    ["voidPayment", "Void Payment"], ["statement", "Statement"], ["ledger", "Ledger"],
+  ],
+  suppliers: [
+    ["create", "Create Supplier"], ["view", "View Supplier"],
+    ["edit", "Edit Supplier"], ["delete", "Delete Supplier"],
+    ["allReport", "All Supplier Report"], ["payments", "Add Payment"],
+    ["editPayment", "Edit Payment"], ["voidPayment", "Void Payment"],
+    ["statement", "Statement"], ["ledger", "Ledger"],
+  ],
+  products: [["create", "Create Product"], ["view", "View Products"], ["edit", "Edit Product"], ["delete", "Delete Product"]],
+  categories: [["view", "View Categories"], ["create", "Create Category"], ["edit", "Edit Category"], ["delete", "Delete Category"]],
+  sales: [["view", "View Sales"], ["create", "Create Invoice"], ["edit", "Edit Invoice"], ["cancel", "Cancel Invoice"], ["collections", "Sales Collections"], ["returns", "Sales Returns"]],
+  inventory: [["view", "View Stock"], ["stockIn", "Stock In"], ["stockOut", "Stock Out"], ["editStock", "Edit Stock"], ["stockReturn", "Stock Return"]],
+  commission: [["view", "View Commission"], ["create", "Create Commission Invoice"], ["edit", "Edit Commission Invoice"], ["cancel", "Cancel Commission Invoice"], ["reports", "Commission Reports"]],
+  accounts: [["view", "View Accounts"], ["create", "Create Account"], ["edit", "Edit Account"], ["transactions", "Account Transactions"], ["editTransaction", "Edit Transaction"], ["voidTransaction", "Void Transaction"], ["statement", "Account Statement"], ["dailyClosing", "Daily Closing"], ["ownerCapital", "Owner Capital"]],
+  dailyCashBook: [["financialSummary", "Financial Summary"]],
+  expenses: [["view", "View Expenses"], ["create", "Create Expense"], ["edit", "Edit Expense"], ["reports", "Expense Reports"], ["categories", "Expense Categories"]],
+  loanManagement: [["view", "View Loan Data"], ["providers", "Manage Providers"], ["received", "Loan Received"], ["repayment", "Loan Repayment"], ["adjustment", "Loan Adjustment"]],
+  reports: [["ownSales", "Own Sales Reports"], ["inventory", "Inventory Reports"], ["dailyStockCheck", "Daily Stock Checking"]],
+  activityLog: [["view", "View Activity Log"]],
+  businessOverview: [["view", "View Business Overview"]],
+};
+
+const MANAGER_PERMISSION_MODULES = navigation.flatMap((group) =>
+  group.items
+    .filter((item) => MANAGER_MODULE_KEYS[item.label])
+    .map((item) => ({
+      key: MANAGER_MODULE_KEYS[item.label],
+      label: item.label,
+      pages: item.children ? item.children.map((child) => child.label) : [item.label],
+    }))
+);
+
+function createEmptyManagerPermissions() {
+  return Object.fromEntries(MANAGER_PERMISSION_MODULES.map((module) => [
+    module.key, {
+      enabled: false,
+      pages: Object.fromEntries(module.pages.map((page) => [page, false])),
+      features: Object.fromEntries((MANAGER_FEATURES[module.key] || []).map(([key]) => [key, false])),
+    },
+  ]));
+}
+
+function getNavigationForUser(user) {
+  const role = String(user?.role || "").toUpperCase();
+  if (role === "ADMIN" || role === "SUPER_ADMIN") return navigation;
+  const permissions = user?.permissions || {};
+  return navigation.map((group) => ({
+    ...group,
+    items: group.items.flatMap((item) => {
+      if (item.label === "Settings") return [];
+      const moduleKey = MANAGER_MODULE_KEYS[item.label];
+      if (!moduleKey) return [];
+      const permission = permissions[moduleKey];
+      if (!permission?.enabled) return [];
+      if (item.children) {
+        const children = item.children.filter((child) => permission.pages?.[child.label] === true);
+        return children.length ? [{ ...item, children }] : [];
+      }
+      return permission.pages?.[item.label] === true ? [item] : [];
+    }),
+  })).filter((group) => group.items.length > 0);
+}
 
 
 const chartData = [
@@ -806,6 +896,19 @@ useEffect(() => {
 const [adminUser, setAdminUser] = useState(null);
 const [authChecking, setAuthChecking] = useState(true);
 
+// MANAGER MANAGEMENT
+const [managers, setManagers] = useState([]);
+const [managerLoading, setManagerLoading] = useState(false);
+const [managerSaving, setManagerSaving] = useState(false);
+const [managerEditingId, setManagerEditingId] = useState("");
+const [managerForm, setManagerForm] = useState({
+  name: "", username: "", email: "", password: "",
+  permissions: createEmptyManagerPermissions(),
+});
+const [managerPasswordId, setManagerPasswordId] = useState("");
+const [managerNewPassword, setManagerNewPassword] = useState("");
+const isAdminRole = ["ADMIN", "SUPER_ADMIN"].includes(String(adminUser?.role || "").toUpperCase());
+
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
 
@@ -962,6 +1065,123 @@ useEffect(() => {
     isMounted = false;
   };
 }, []);
+// MANAGER MANAGEMENT API + PERMISSION HELPERS
+async function loadManagers() {
+  if (!isAdminRole) return;
+  setManagerLoading(true);
+  try {
+    const result = await apiRequest("/managers");
+    setManagers(Array.isArray(result.managers) ? result.managers : []);
+  } catch (error) {
+    console.error("Load Managers Error:", error);
+    setManagers([]);
+  } finally {
+    setManagerLoading(false);
+  }
+}
+
+useEffect(() => {
+  if (adminUser && isAdminRole && activePage === "Manager Management") loadManagers();
+}, [adminUser, activePage]);
+
+useEffect(() => {
+  if (!adminUser || isAdminRole) return;
+  const visible = getNavigationForUser(adminUser);
+  const allowed = visible.some((group) => group.items.some((item) =>
+    item.label === activePage || item.children?.some((child) => child.label === activePage)
+  ));
+  if (!allowed) {
+    const first = visible[0]?.items[0];
+    setActivePage(first?.children?.[0]?.label || first?.label || "");
+  }
+}, [adminUser, activePage]);
+
+function resetManagerForm() {
+  setManagerEditingId("");
+  setManagerForm({ name: "", username: "", email: "", password: "", permissions: createEmptyManagerPermissions() });
+}
+
+function updateManagerModule(moduleKey, enabled) {
+  setManagerForm((prev) => {
+    const current = prev.permissions[moduleKey] || { pages: {}, features: {} };
+    const pages = { ...(current.pages || {}) };
+    const features = { ...(current.features || {}) };
+    if (!enabled) {
+      Object.keys(pages).forEach((key) => { pages[key] = false; });
+      Object.keys(features).forEach((key) => { features[key] = false; });
+    }
+    return { ...prev, permissions: { ...prev.permissions, [moduleKey]: { ...current, enabled, pages, features } } };
+  });
+}
+
+function updateManagerPage(moduleKey, page, checked) {
+  setManagerForm((prev) => {
+    const current = prev.permissions[moduleKey] || { enabled: false, pages: {}, features: {} };
+    return { ...prev, permissions: { ...prev.permissions, [moduleKey]: { ...current, enabled: checked ? true : current.enabled, pages: { ...(current.pages || {}), [page]: checked } } } };
+  });
+}
+
+function updateManagerFeature(moduleKey, feature, checked) {
+  setManagerForm((prev) => {
+    const current = prev.permissions[moduleKey] || { enabled: false, pages: {}, features: {} };
+    return { ...prev, permissions: { ...prev.permissions, [moduleKey]: { ...current, enabled: checked ? true : current.enabled, features: { ...(current.features || {}), [feature]: checked } } } };
+  });
+}
+
+async function saveManager(event) {
+  event?.preventDefault?.();
+  if (!managerForm.name.trim() || !managerForm.username.trim() || (!managerEditingId && !managerForm.password)) {
+    toast.error("Name, username এবং password দিন");
+    return;
+  }
+  setManagerSaving(true);
+  try {
+    const payload = { name: managerForm.name.trim(), username: managerForm.username.trim(), email: managerForm.email.trim(), permissions: managerForm.permissions };
+    if (!managerEditingId) payload.password = managerForm.password;
+    await apiRequest(managerEditingId ? `/managers/${managerEditingId}` : "/managers", {
+      method: managerEditingId ? "PUT" : "POST", body: JSON.stringify(payload),
+    });
+    toast.success(managerEditingId ? "Manager update হয়েছে" : "Manager তৈরি হয়েছে");
+    resetManagerForm();
+    await loadManagers();
+  } catch (error) {
+    toast.error(error.message || "Manager save করা যায়নি");
+  } finally { setManagerSaving(false); }
+}
+
+function editManager(manager) {
+  const defaults = createEmptyManagerPermissions();
+  const permissions = { ...defaults, ...(manager.permissions || {}) };
+  MANAGER_PERMISSION_MODULES.forEach((module) => {
+    const old = permissions[module.key] || {};
+    permissions[module.key] = {
+      enabled: old.enabled === true,
+      pages: { ...defaults[module.key].pages, ...(old.pages || {}) },
+      features: { ...defaults[module.key].features, ...(old.features || {}) },
+    };
+  });
+  setManagerEditingId(manager.id || manager._id);
+  setManagerForm({ name: manager.name || "", username: manager.username || "", email: manager.email || "", password: "", permissions });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function toggleManagerStatus(manager) {
+  try {
+    await apiRequest(`/managers/${manager.id || manager._id}/status`, { method: "PATCH", body: JSON.stringify({ isActive: !manager.isActive }) });
+    toast.success(manager.isActive ? "Manager deactivate হয়েছে" : "Manager activate হয়েছে");
+    await loadManagers();
+  } catch (error) { toast.error(error.message || "Status update করা যায়নি"); }
+}
+
+async function changeManagerPassword(managerId) {
+  if (!managerNewPassword || managerNewPassword.length < 6) { toast.error("নতুন password কমপক্ষে ৬ অক্ষরের দিন"); return; }
+  try {
+    await apiRequest(`/managers/${managerId}/password`, { method: "PATCH", body: JSON.stringify({ password: managerNewPassword }) });
+    toast.success("Password পরিবর্তন হয়েছে");
+    setManagerPasswordId(""); setManagerNewPassword("");
+  } catch (error) { toast.error(error.message || "Password পরিবর্তন করা যায়নি"); }
+}
+
 // LOAD ACCOUNTS FOR SALES PAYMENT
 useEffect(() => {
   if (!adminUser) {
@@ -35593,6 +35813,307 @@ function renderCustomerModal() {
 
 
 
+function renderManagerManagement() {
+  if (!isAdminRole) return null;
+  const cardStyle = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 14 };
+  const checkStyle = { display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: "#334155", margin: "7px 0" };
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ marginBottom: 18 }}>
+        <h2 style={{ margin: 0, color: "#172554" }}>Manager Management</h2>
+        <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: 13 }}>Manager account তৈরি করুন এবং module/page অনুযায়ী access নিয়ন্ত্রণ করুন।</p>
+      </div>
+      <form onSubmit={saveManager} style={cardStyle}>
+       
+<h3 className="manager-form-title">
+  {managerEditingId ? "Edit Manager" : "Create New Manager"}
+</h3>
+
+<div className="manager-form-grid">
+  <label className="manager-form-field">
+    Name
+    <input
+      className="manager-form-input"
+      value={managerForm.name}
+      onChange={(e) =>
+        setManagerForm((p) => ({ ...p, name: e.target.value }))
+      }
+    />
+  </label>
+
+  <label className="manager-form-field">
+    Username
+    <input
+      className="manager-form-input"
+      autoComplete="off"
+      value={managerForm.username}
+      onChange={(e) =>
+        setManagerForm((p) => ({ ...p, username: e.target.value }))
+      }
+    />
+  </label>
+
+  <label className="manager-form-field">
+    Email (optional)
+    <input
+      className="manager-form-input"
+      type="email"
+      value={managerForm.email}
+      onChange={(e) =>
+        setManagerForm((p) => ({ ...p, email: e.target.value }))
+      }
+    />
+  </label>
+
+  {!managerEditingId && (
+    <label className="manager-form-field">
+      Password
+      <input
+        className="manager-form-input"
+        type="password"
+        minLength={6}
+        autoComplete="new-password"
+        value={managerForm.password}
+        onChange={(e) =>
+          setManagerForm((p) => ({ ...p, password: e.target.value }))
+        }
+      />
+    </label>
+  )}
+</div>
+
+
+
+       
+<div className="manager-permissions-section">
+  <div className="manager-permissions-heading">
+    <div>
+      <h3>Module & Page Permissions</h3>
+      <p>Control which modules, pages and actions this manager can access.</p>
+    </div>
+  </div>
+
+  <div className="manager-permissions-grid">
+    {MANAGER_PERMISSION_MODULES.map((module) => {
+      const permission = managerForm.permissions[module.key] || {};
+
+      return (
+        <div className="manager-permission-card" key={module.key}>
+          <div className="manager-permission-card-header">
+            <div>
+              <h4>{module.label}</h4>
+              <span>Module Access</span>
+            </div>
+
+            <label className="manager-permission-switch">
+              <input
+                type="checkbox"
+                checked={permission.enabled === true}
+                onChange={(e) =>
+                  updateManagerModule(module.key, e.target.checked)
+                }
+              />
+              <span className="manager-switch-slider"></span>
+            </label>
+          </div>
+
+          <div className="manager-permission-card-body">
+            <div className="manager-permission-group">
+              <div className="manager-permission-group-title">
+                Page Permissions
+              </div>
+
+              <div className="manager-permission-options">
+                {module.pages.map((page) => (
+                  <label className="manager-permission-option" key={page}>
+                    <input
+                      type="checkbox"
+                      disabled={!permission.enabled}
+                      checked={permission.pages?.[page] === true}
+                      onChange={(e) =>
+                        updateManagerPage(module.key, page, e.target.checked)
+                      }
+                    />
+                    <span>{page}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {(MANAGER_FEATURES[module.key] || []).length > 0 && (
+              <div className="manager-permission-group manager-feature-group">
+                <div className="manager-permission-group-title">
+                  Feature Permissions
+                </div>
+
+                <div className="manager-permission-options">
+                  {(MANAGER_FEATURES[module.key] || []).map(
+                    ([feature, label]) => (
+                      <label
+                        className="manager-permission-option"
+                        key={feature}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!permission.enabled}
+                          checked={permission.features?.[feature] === true}
+                          onChange={(e) =>
+                            updateManagerFeature(
+                              module.key,
+                              feature,
+                              e.target.checked
+                            )
+                          }
+                        />
+                        <span>{label}</span>
+                      </label>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+</div>
+
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16 }}>
+          {managerEditingId && <button type="button" className="date-button" onClick={resetManagerForm}>Cancel Edit</button>}
+          <button type="submit" className="primary-button" disabled={managerSaving}>{managerSaving ? "Saving..." : managerEditingId ? "Update Manager" : "Create Manager"}</button>
+        </div>
+      </form>
+      
+<div className="manager-list-card">
+  <div className="manager-list-header">
+    <div>
+      <h3>Manager Accounts</h3>
+      <p>Manage and monitor all manager accounts.</p>
+    </div>
+
+    <span className="manager-total-badge">
+      Total: {managers.length}
+    </span>
+  </div>
+
+  {managerLoading ? (
+    <div className="manager-empty-state">
+      Loading managers...
+    </div>
+  ) : managers.length === 0 ? (
+    <div className="manager-empty-state">
+      এখনো কোনো Manager তৈরি করা হয়নি।
+    </div>
+  ) : (
+    <div className="manager-table-wrapper">
+      <table className="manager-table">
+        <thead>
+          <tr>
+            {["Name", "Username", "Status", "Last Login", "Actions"].map(
+              (x) => (
+                <th key={x}>{x}</th>
+              )
+            )}
+          </tr>
+        </thead>
+
+        <tbody>
+          {managers.map((manager) => (
+            <tr key={manager.id || manager._id}>
+              <td className="manager-name-cell">
+                {manager.name}
+              </td>
+
+              <td className="manager-username-cell">
+                @{manager.username}
+              </td>
+
+              <td>
+                <span
+                  className={
+                    manager.isActive
+                      ? "manager-status active"
+                      : "manager-status inactive"
+                  }
+                >
+                  {manager.isActive ? "Active" : "Inactive"}
+                </span>
+              </td>
+
+              <td className="manager-login-cell">
+                {manager.lastLogin
+                  ? new Date(manager.lastLogin).toLocaleString()
+                  : "Never"}
+              </td>
+
+              <td>
+                <div className="manager-action-buttons">
+                  <button
+                    type="button"
+                    className="manager-action-btn edit"
+                    onClick={() => editManager(manager)}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    className="manager-action-btn status"
+                    onClick={() => toggleManagerStatus(manager)}
+                  >
+                    {manager.isActive ? "Deactivate" : "Activate"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="manager-action-btn password"
+                    onClick={() => {
+                      setManagerPasswordId(manager.id || manager._id);
+                      setManagerNewPassword("");
+                    }}
+                  >
+                    Password
+                  </button>
+                </div>
+
+                {managerPasswordId === (manager.id || manager._id) && (
+                  <div className="manager-password-box">
+                    <input
+                      className="manager-form-input"
+                      type="password"
+                      placeholder="New password"
+                      value={managerNewPassword}
+                      onChange={(e) =>
+                        setManagerNewPassword(e.target.value)
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() =>
+                        changeManagerPassword(managerPasswordId)
+                      }
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</div>
+
+    </div>
+  );
+}
+
 if (authChecking) {
   return <div>Checking Admin Login...</div>;
 }
@@ -35651,7 +36172,7 @@ async function handleAdminLogout() {
         </div>
 
         <nav className="navigation">
-       {navigation.map((group) => (
+       {getNavigationForUser(adminUser).map((group) => (
   <div className="nav-group" key={group.title}>
     <p className="nav-heading">{group.title}</p>
 
@@ -35897,6 +36418,7 @@ async function handleAdminLogout() {
   {activePage === "Commission History" && renderCommissionHistory()}
   {activePage === "Commission Reports" && renderCommissionReports()}
   {activePage === "Activity Log" && renderActivityLog()}
+  {activePage === "Manager Management" && isAdminRole && renderManagerManagement()}
 
   {![
     "Dashboard",
@@ -35914,6 +36436,7 @@ async function handleAdminLogout() {
     "Commission History",
     "Commission Reports",
     "Activity Log",
+    "Manager Management",
     "Financial Summary",
 
     "Sales",

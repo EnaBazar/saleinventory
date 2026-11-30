@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { randomBytes } from "node:crypto";
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import Sale from "../models/Sale.js";
 import SalesReturn from "../models/SalesReturn.js";
 import Lot from "../models/Lot.js";
@@ -381,7 +382,7 @@ function getGroupInfo(item, type) {
 // MAIN OWN SALES REPORT
 // ========================================
 
-router.get("/own-sales", async (req, res) => {
+router.get("/own-sales", requirePermission("reports", "ownSales"), async (req, res) => {
   try {
     const allowedTypes = [
       "daily",
@@ -1047,7 +1048,7 @@ const returnProfit =
 // OWN SALES REGISTER (INVOICE WISE)
 // ========================================
 
-router.get("/own-sales-register", async (req, res) => {
+router.get("/own-sales-register", requirePermission("reports", "ownSales"), async (req, res) => {
   try {
     const { from, to } = req.query;
 
@@ -1440,7 +1441,7 @@ const invoiceProfit =
 // ========================================
 
 
-router.get("/inventory-summary", async (req, res) => {
+router.get("/inventory-summary", requirePermission("reports", "inventory"), async (req, res) => {
   try {
     // 1. FETCH ALL ACTIVE AND COMPLETED LOTS
     const lots = await Lot.find({
@@ -1763,7 +1764,7 @@ router.get("/inventory-summary", async (req, res) => {
 // CURRENT STOCK REPORT
 // ========================================
 
-router.get("/current-stock-report", async (req, res) => {
+router.get("/current-stock-report", requirePermission("reports", "inventory"), async (req, res) => {
   try {
     const lots = await Lot.find({
       status: { $in: ["ACTIVE", "COMPLETED"] },
@@ -1850,7 +1851,7 @@ router.get("/current-stock-report", async (req, res) => {
 // STOCK TRANSACTION HISTORY
 // ========================================
 
-router.get("/stock-transaction-history", async (req, res) => {
+router.get("/stock-transaction-history", requirePermission("reports", "inventory"), async (req, res) => {
   try {
     const { from, to, type, productId, stockType } = req.query;
 
@@ -2161,7 +2162,7 @@ else if (item.type === "STOCK_ADJUSTMENT_IN") {
 
 
 
-router.get("/daily-stock-check", async (req, res) => {
+router.get("/daily-stock-check", requirePermission("reports", "dailyStockCheck"), async (req, res) => {
   try {
     const { date } = req.query;
     const dateKey = date || getDateKey(new Date());
@@ -2334,7 +2335,7 @@ router.get("/daily-stock-check", async (req, res) => {
 
 
 
-router.post("/daily-stock-check", async (req, res) => {
+router.post("/daily-stock-check", requirePermission("reports", "dailyStockCheck"), async (req, res) => {
   try {
     const { date, rows, notes } = req.body;
 
@@ -2546,7 +2547,7 @@ router.post("/daily-stock-check", async (req, res) => {
 
 
 
-router.post("/daily-stock-check/:date/confirm", async (req, res) => {
+router.post("/daily-stock-check/:date/confirm", requirePermission("reports", "dailyStockCheck"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {

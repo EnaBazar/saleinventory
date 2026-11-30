@@ -1,4 +1,5 @@
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import Sale from "../models/Sale.js";
 import SalesReturn from "../models/SalesReturn.js";
 import Lot from "../models/Lot.js";
@@ -49,7 +50,7 @@ function ownSaleParts(sale) {
   };
 }
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("businessOverview", "view"), async (req, res) => {
   try {
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",

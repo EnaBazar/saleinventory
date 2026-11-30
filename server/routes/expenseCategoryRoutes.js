@@ -1,12 +1,13 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import ExpenseCategory from "../models/ExpenseCategory.js";
 
 const router = express.Router();
 
 // GET: সব Expense Category
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("expenses", "categories"), async (req, res) => {
   try {
     const filter = {};
 
@@ -33,7 +34,7 @@ router.get("/", async (req, res) => {
 });
 
 // POST: নতুন Expense Category
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("expenses", "categories"), async (req, res) => {
   try {
     const { name, description = "" } = req.body;
 
@@ -86,7 +87,7 @@ router.post("/", async (req, res) => {
 });
 
 // PUT: Expense Category Edit
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("expenses", "categories"), async (req, res) => {
   try {
     const { name, description } = req.body;
 
@@ -156,7 +157,7 @@ router.put("/:id", async (req, res) => {
 });
 
 // PATCH: Category Active / Inactive
-router.patch("/:id/status", async (req, res) => {
+router.patch("/:id/status", requirePermission("expenses", "categories"), async (req, res) => {
   try {
     const { isActive } = req.body;
 

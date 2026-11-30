@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
 import Supplier from "../models/Supplier.js";
@@ -74,7 +75,7 @@ function getProductValues(product) {
 // ======================================
 // ADD PRODUCT + AUTOMATICALLY CREATE PENDING LOT
 // ======================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("products", "create"), async (req, res) => {
   let createdProduct = null;
   let createdLot = null;
 
@@ -200,7 +201,7 @@ router.post("/", async (req, res) => {
 // ======================================
 // GET ALL PRODUCTS WITH PURCHASE STATUS
 // ======================================
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("products", "view"), async (req, res) => {
   try {
     const products = await Product.find()
       .populate("supplier", "supplierName mobile")
@@ -266,7 +267,7 @@ router.get("/", async (req, res) => {
 // ======================================
 // GET SINGLE PRODUCT
 // ======================================
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("products", "view"), async (req, res) => {
   try {
     const product = await Product.findById(req.params.id)
       .populate("supplier", "supplierName mobile");
@@ -293,7 +294,7 @@ router.get("/:id", async (req, res) => {
 // ======================================
 // UPDATE PRODUCT
 // ======================================
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("products", "edit"), async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({
@@ -425,7 +426,7 @@ router.put("/:id", async (req, res) => {
 // ======================================
 // DELETE / DEACTIVATE PRODUCT
 // ======================================
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requirePermission("products", "delete"), async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({

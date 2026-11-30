@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import LoanProvider from "../models/LoanProvider.js";
 import LoanTransaction from "../models/LoanTransaction.js";
@@ -10,7 +11,7 @@ const router = express.Router();
 // GET ALL LOAN PROVIDERS
 // GET /api/loans/providers
 // ========================================
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("loanManagement", "providers"), async (req, res) => {
   try {
     const { search = "", providerType, status = "ACTIVE" } = req.query;
 
@@ -58,7 +59,7 @@ router.get("/", async (req, res) => {
 // GET SINGLE LOAN PROVIDER
 // GET /api/loans/providers/:id
 // ========================================
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("loanManagement", "providers"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -96,7 +97,7 @@ router.get("/:id", async (req, res) => {
 // CREATE LOAN PROVIDER
 // POST /api/loans/providers
 // ========================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("loanManagement", "providers"), async (req, res) => {
   try {
     const {
       providerName,
@@ -184,7 +185,7 @@ router.post("/", async (req, res) => {
 // UPDATE LOAN PROVIDER
 // PUT /api/loans/providers/:id
 // ========================================
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("loanManagement", "providers"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -343,7 +344,7 @@ router.put("/:id", async (req, res) => {
 // ACTIVATE / DEACTIVATE LOAN PROVIDER
 // PATCH /api/loans/providers/:id/status
 // ========================================
-router.patch("/:id/status", async (req, res) => {
+router.patch("/:id/status", requirePermission("loanManagement", "providers"), async (req, res) => {
   try {
     const { id } = req.params;
     const { isActive } = req.body;

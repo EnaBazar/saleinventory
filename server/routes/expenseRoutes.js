@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import fs from "node:fs";
 import path from "node:path";
@@ -200,7 +201,7 @@ async function lockAccount(account, session) {
 // CREATE NEW EXPENSE
 // POST /api/expenses
 // ========================================
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("expenses", "create"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -365,7 +366,7 @@ router.post("/", async (req, res) => {
 // GET EXPENSE HISTORY
 // GET /api/expenses
 // ========================================
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("expenses", "view"), async (req, res) => {
   try {
     const {
       fromDate,
@@ -493,7 +494,7 @@ router.get("/", async (req, res) => {
 // GET /expenses/date-wise-report
 // ==========================================
 
-router.get("/date-wise-report", async (req, res) => {
+router.get("/date-wise-report", requirePermission("expenses", "reports"), async (req, res) => {
   try {
     const {
       fromDate,
@@ -656,7 +657,7 @@ router.get("/date-wise-report", async (req, res) => {
 // GET /expenses/category-wise-report
 // ==========================================
 
-router.get("/category-wise-report", async (req, res) => {
+router.get("/category-wise-report", requirePermission("expenses", "reports"), async (req, res) => {
   try {
     const { fromDate, toDate, accountId } = req.query;
 
@@ -1081,7 +1082,7 @@ function buildExpenseReportMatch(query, includeCategory = false) {
 // GET /api/expenses/date-wise-report/pdf
 // ========================================
 
-router.get("/date-wise-report/pdf", async (req, res) => {
+router.get("/date-wise-report/pdf", requirePermission("expenses", "reports"), async (req, res) => {
   try {
     const match = buildExpenseReportMatch(req.query, true);
 
@@ -1252,7 +1253,7 @@ router.get("/date-wise-report/pdf", async (req, res) => {
 // GET /api/expenses/category-wise-report/pdf
 // ========================================
 
-router.get("/category-wise-report/pdf", async (req, res) => {
+router.get("/category-wise-report/pdf", requirePermission("expenses", "reports"), async (req, res) => {
   try {
     const match = buildExpenseReportMatch(req.query, false);
 
@@ -1382,7 +1383,7 @@ router.get("/category-wise-report/pdf", async (req, res) => {
 // EDIT EXPENSE WITH CORRECTION HISTORY
 // PUT /api/expenses/:id
 // ========================================
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("expenses", "edit"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -1654,7 +1655,7 @@ router.put("/:id", async (req, res) => {
  // GET EXPENSE CORRECTION HISTORY
  // GET /api/expenses/:id/correction-history
  // ========================================
-router.get("/:id/correction-history", async (req, res) => {
+router.get("/:id/correction-history", requirePermission("expenses", "view"), async (req, res) => {
   try {
     const { id } = req.params;
 

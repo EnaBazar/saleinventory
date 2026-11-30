@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import { randomInt } from "node:crypto";
 
@@ -37,7 +38,7 @@ async function generateStockOutNumber() {
 // POST /api/stock-outs
 // ========================================
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("inventory", "stockOut"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -335,7 +336,7 @@ router.post("/", async (req, res) => {
 // GET /api/stock-outs
 // ========================================
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("inventory", "view"), async (req, res) => {
   try {
     const {
       from,
@@ -427,7 +428,7 @@ router.get("/", async (req, res) => {
 // GET /api/stock-outs/:id
 // ========================================
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("inventory", "view"), async (req, res) => {
   try {
     const { id } = req.params;
 

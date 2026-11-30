@@ -34,8 +34,13 @@ const adminSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["SUPER_ADMIN", "ADMIN", "STAFF"],
+      enum: ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF"],
       default: "ADMIN",
+    },
+
+    permissions: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
 
     isActive: {

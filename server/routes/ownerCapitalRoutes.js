@@ -1,4 +1,5 @@
-﻿import express from "express";
+import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 
 import OwnerCapitalLedger from "../models/OwnerCapitalLedger.js";
@@ -44,7 +45,7 @@ const validDate = (value) => {
 };
 
 // GET /api/owner-capital
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("accounts", "ownerCapital"), async (req, res) => {
   try {
     const filter = {};
 
@@ -97,7 +98,7 @@ router.get("/", async (req, res) => {
 });
 
 // POST /api/owner-capital
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("accounts", "ownerCapital"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -280,7 +281,7 @@ router.post("/", async (req, res) => {
 });
 
 // PATCH /api/owner-capital/:id/void
-router.patch("/:id/void", async (req, res) => {
+router.patch("/:id/void", requirePermission("accounts", "ownerCapital"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {

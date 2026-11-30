@@ -3812,3 +3812,414 @@ body,
   .account-statement-print strong {
     color: #000 !important;
   }
+
+/* =====================================
+   MANAGER MANAGEMENT - FORM DESIGN
+===================================== */
+
+.manager-form-title {
+  margin: 0 0 22px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e8edf4;
+  color: #172554;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.manager-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.manager-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.manager-form-input {
+  width: 100%;
+  height: 45px;
+  padding: 0 13px;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 13px;
+  outline: none;
+  transition: .2s ease;
+}
+
+.manager-form-input:hover {
+  border-color: #b8c5d6;
+}
+
+.manager-form-input:focus {
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, .12);
+}
+
+@media (max-width: 600px) {
+  .manager-form-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .manager-form-title {
+    font-size: 17px;
+  }
+}
+
+/* MANAGER PERMISSIONS DESIGN */
+
+.manager-permissions-section {
+  margin-top: 28px;
+}
+
+.manager-permissions-heading {
+  margin-bottom: 18px;
+}
+
+.manager-permissions-heading h3 {
+  margin: 0 0 5px;
+  color: #172554;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.manager-permissions-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.manager-permissions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+}
+
+.manager-permission-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.manager-permission-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.07);
+}
+
+.manager-permission-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.manager-permission-card-header h4 {
+  margin: 0 0 4px;
+  color: #172554;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.manager-permission-card-header span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.manager-permission-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 42px;
+  height: 23px;
+  cursor: pointer;
+}
+
+.manager-permission-switch input {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.manager-switch-slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: #cbd5e1;
+  transition: .2s ease;
+}
+
+.manager-switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: .2s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2);
+}
+
+.manager-permission-switch input:checked + .manager-switch-slider {
+  background: #ea580c;
+}
+
+.manager-permission-switch input:checked + .manager-switch-slider::before {
+  transform: translateX(19px);
+}
+
+.manager-permission-card-body {
+  padding: 14px;
+}
+
+.manager-permission-group-title {
+  margin-bottom: 11px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.manager-permission-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.manager-permission-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #334155;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.manager-permission-option input {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  accent-color: #ea580c;
+  cursor: pointer;
+}
+
+.manager-permission-option input:disabled {
+  cursor: not-allowed;
+}
+
+.manager-permission-option:has(input:disabled) {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.manager-feature-group {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+@media (max-width: 600px) {
+  .manager-permissions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-permission-options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* MANAGER ACCOUNTS TABLE */
+
+.manager-list-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+}
+
+.manager-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.manager-list-header h3 {
+  margin: 0;
+  color: #172554;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.manager-list-header p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.manager-total-badge {
+  padding: 8px 13px;
+  border-radius: 20px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.manager-empty-state {
+  padding: 35px 15px;
+  text-align: center;
+  background: #f8fafc;
+  border-radius: 10px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.manager-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.manager-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.manager-table th {
+  padding: 13px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.manager-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.manager-table tbody tr:hover {
+  background: #fafbff;
+}
+
+.manager-name-cell {
+  color: #172554 !important;
+  font-weight: 700;
+}
+
+.manager-username-cell {
+  color: #64748b !important;
+}
+
+.manager-login-cell {
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+
+.manager-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.manager-status.active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.manager-status.inactive {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.manager-action-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.manager-action-btn {
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.manager-action-btn.edit {
+  color: #1d4ed8;
+}
+
+.manager-action-btn.status {
+  color: #c2410c;
+}
+
+.manager-action-btn.password {
+  color: #475569;
+}
+
+.manager-action-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.manager-password-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.manager-password-box .manager-form-input {
+  max-width: 190px;
+  height: 38px;
+}
+
+@media (max-width: 600px) {
+  .manager-list-card {
+    padding: 14px;
+  }
+
+  .manager-list-header h3 {
+    font-size: 16px;
+  }
+}

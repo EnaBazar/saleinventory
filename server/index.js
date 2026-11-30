@@ -11,6 +11,8 @@ import categoryRoutes from "./routes/categoryRoutes.js";
 import lotRoutes from "./routes/lotRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import requireAdmin from "./middleware/requireAdmin.js";
+import requirePermission from "./middleware/requirePermission.js";
+import managerRoutes from "./routes/managerRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
 import salesRoutes from "./routes/salesRoutes.js";
 import salesReturnRoutes from "./routes/salesReturnRoutes.js";
@@ -53,33 +55,37 @@ app.use(cookieParser());
 // Authentication Routes
 app.use("/api/auth", authRoutes);
 
-// Existing API Routes
-app.use("/api/customers", requireAdmin, customerRoutes);
-app.use("/api/suppliers", requireAdmin, supplierRoutes);
-app.use("/api/products", requireAdmin, productRoutes);
-app.use("/api/categories", requireAdmin, categoryRoutes);
-app.use("/api/lots", requireAdmin, lotRoutes);
-app.use("/api/activities", requireAdmin, activityRoutes);
-app.use("/api/sales", requireAdmin, salesRoutes);
-app.use("/api/sales-returns", requireAdmin, salesReturnRoutes);
-app.use("/api/commission", requireAdmin, commissionRoutes);
-app.use("/api/reports", requireAdmin, reportRoutes);
-app.use("/api/business-overview", requireAdmin, businessOverviewRoutes);
-app.use("/api/stock-outs", requireAdmin, stockOutRoutes);
-app.use("/api/loans/providers", requireAdmin, loanProviderRoutes);
-app.use("/api/loans", requireAdmin, loanRoutes);
-app.use("/api/loans", requireAdmin, loanStatementRoutes);
-app.use("/api/expense-categories", requireAdmin, expenseCategoryRoutes);
-app.use("/api/expenses", requireAdmin, expenseRoutes);
+// Manager Management (Admin / Super Admin only)
+app.use("/api/managers", requireAdmin, managerRoutes);
+
+// Existing API Routes with backend module permission checks
+app.use("/api/customers", requireAdmin, requirePermission("customers"), customerRoutes);
+app.use("/api/suppliers", requireAdmin, requirePermission("suppliers"), supplierRoutes);
+app.use("/api/products", requireAdmin, requirePermission("products"), productRoutes);
+app.use("/api/categories", requireAdmin, requirePermission("categories"), categoryRoutes);
+app.use("/api/lots", requireAdmin, requirePermission("inventory"), lotRoutes);
+app.use("/api/activities", requireAdmin, requirePermission("activityLog"), activityRoutes);
+app.use("/api/sales", requireAdmin, requirePermission("sales"), salesRoutes);
+app.use("/api/sales-returns", requireAdmin, requirePermission("sales"), salesReturnRoutes);
+app.use("/api/commission", requireAdmin, requirePermission("commission"), commissionRoutes);
+app.use("/api/reports", requireAdmin, requirePermission("reports"), reportRoutes);
+app.use("/api/business-overview", requireAdmin, requirePermission("businessOverview"), businessOverviewRoutes);
+app.use("/api/stock-outs", requireAdmin, requirePermission("inventory"), stockOutRoutes);
+app.use("/api/loans/providers", requireAdmin, requirePermission("loanManagement"), loanProviderRoutes);
+app.use("/api/loans", requireAdmin, requirePermission("loanManagement"), loanRoutes);
+app.use("/api/loans", requireAdmin, requirePermission("loanManagement"), loanStatementRoutes);
+app.use("/api/expense-categories", requireAdmin, requirePermission("expenses"), expenseCategoryRoutes);
+app.use("/api/expenses", requireAdmin, requirePermission("expenses"), expenseRoutes);
 app.use(
   "/api/financial-summary",
   requireAdmin,
+  requirePermission("dailyCashBook"),
   financialSummaryRoutes
 );
 
-app.use("/api/owner-capital", requireAdmin, ownerCapitalRoutes);
+app.use("/api/owner-capital", requireAdmin, requirePermission("accounts"), ownerCapitalRoutes);
 // Accounting Routes
-app.use("/api/accounts", requireAdmin, accountRoutes);
+app.use("/api/accounts", requireAdmin, requirePermission("accounts"), accountRoutes);
 
 app.get("/", (req, res) => {
   res.status(200).json({

@@ -1,5 +1,6 @@
 
 import express from "express";
+import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
 import Sale from "../models/Sale.js";
 import Lot from "../models/Lot.js";
@@ -68,7 +69,7 @@ async function recalculateCustomerLedgerBalances(customerId, session) {
 // GET /api/sales/customers/search?q=
 // ========================================
 
-router.get("/customers/search", async (req, res) => {
+router.get("/customers/search", requirePermission("sales", "view"), async (req, res) => {
   try {
     const q = String(req.query.q || "").trim();
 
@@ -154,7 +155,7 @@ router.get("/customers/search", async (req, res) => {
 // PRODUCT SEARCH
 // GET /api/sales/products/search?q=
 // ========================================
-router.get("/products/search", async (req, res) => {
+router.get("/products/search", requirePermission("sales", "view"), async (req, res) => {
   try {
     const q = String(req.query.q || "").trim();
 
@@ -192,7 +193,7 @@ router.get("/products/search", async (req, res) => {
 // ACTIVE LOT SEARCH BY PRODUCT
 // GET /api/sales/lots/:productId
 // ========================================
-router.get("/lots/:productId", async (req, res) => {
+router.get("/lots/:productId", requirePermission("sales", "view"), async (req, res) => {
   try {
     const { productId } = req.params;
 
@@ -231,7 +232,7 @@ router.get("/lots/:productId", async (req, res) => {
 // POST /api/sales
 // ========================================
 
-router.post("/", async (req, res) => {
+router.post("/", requirePermission("sales", "create"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -825,7 +826,7 @@ const sale = new Sale({
 // ========================================
 
 
-router.get("/dashboard/summary", async (req, res) => {
+router.get("/dashboard/summary", requirePermission("sales", "view"), async (req, res) => {
   try {
     const { period = "7", from, to } = req.query;
 
@@ -1530,7 +1531,7 @@ const calculateOwnSale = (sale) => {
 // GET /api/sales
 // ========================================
 
-router.get("/", async (req, res) => {
+router.get("/", requirePermission("sales", "view"), async (req, res) => {
   try {
     const { search, status, from, to } = req.query;
 
@@ -1723,7 +1724,7 @@ if (from || to) {
 // SALES COLLECTION - RECEIVE CUSTOMER PAYMENT
 // ========================================
 
-router.post("/collections", async (req, res) => {
+router.post("/collections", requirePermission("sales", "collections"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -1860,7 +1861,7 @@ router.post("/collections", async (req, res) => {
 // SALES COLLECTION HISTORY
 // ========================================
 
-router.get("/collections", async (req, res) => {
+router.get("/collections", requirePermission("sales", "collections"), async (req, res) => {
   try {
     const {
       customerId,
@@ -1938,7 +1939,7 @@ router.get("/collections", async (req, res) => {
 // GET /api/sales/:id
 // ========================================
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requirePermission("sales", "view"), async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -2039,7 +2040,7 @@ router.get("/:id", async (req, res) => {
 // ========================================
 
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requirePermission("sales", "edit"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
@@ -2672,7 +2673,7 @@ const dueAmount = Number(
 // PATCH /api/sales/:id/cancel
 // ========================================
 
-router.patch("/:id/cancel", async (req, res) => {
+router.patch("/:id/cancel", requirePermission("sales", "cancel"), async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
