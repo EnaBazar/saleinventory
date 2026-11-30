@@ -29,20 +29,35 @@ import autoTable from "jspdf-autotable";
 const API = "/api";
 
 // Keep numeric inputs English-digit only without affecting Bangla text fields.
+
 function handleEnglishNumericInput(event) {
   const input = event.currentTarget;
-  const raw = String(input.value ?? '');
-  if (input.dataset.numericKind === 'digits') {
-    input.value = raw.replace(/[^0-9]/g, '');
-    return;
+  const raw = String(input.value ?? "");
+
+  const banglaDigits = "০১২৩৪৫৬৭৮৯";
+  const englishDigits = "0123456789";
+
+  let value = raw.replace(/[০-৯]/g, (digit) =>
+    englishDigits[banglaDigits.indexOf(digit)]
+  );
+
+  if (input.dataset.numericKind === "digits") {
+    value = value.replace(/[^0-9]/g, "");
+  } else {
+    value = value.replace(/[^0-9.-]/g, "");
+
+    const negative = value.startsWith("-");
+    value = value.replace(/-/g, "");
+
+    const parts = value.split(".");
+    value = parts.shift() + (parts.length ? "." + parts.join("") : "");
+
+    value = (negative ? "-" : "") + value;
   }
-  let value = raw.replace(/[^0-9.\-]/g, '');
-  const negative = value.startsWith('-');
-  value = value.replace(/-/g, '');
-  const parts = value.split('.');
-  value = parts.shift() + (parts.length ? '.' + parts.join('') : '');
-  input.value = (negative ? '-' : '') + value;
+
+  input.value = value;
 }
+
 
 
 
@@ -34653,7 +34668,6 @@ function renderSuppliers() {
             <thead>
               <tr>
                 <th>SUPPLIER NAME</th>
-                <th>COMPANY</th>
                 <th>MOBILE</th>
                 <th>CONTACT PERSON</th>
                 <th>OPENING BALANCE</th>
@@ -34674,7 +34688,7 @@ function renderSuppliers() {
                       <strong>{s.supplierName}</strong>
                     </td>
 
-                    <td>{s.companyName || "-"}</td>
+                 
                     <td>{s.mobile || "-"}</td>
                     <td>{s.contactPerson || "-"}</td>
 
@@ -34895,7 +34909,7 @@ function renderCustomers() {
             <thead>
               <tr>
                 <th>CUSTOMER NAME</th>
-                <th>COMPANY</th>
+           
                 <th>MOBILE</th>
                 <th>CONTACT PERSON</th>
                 <th>CUSTOMER TYPE</th>
@@ -34914,7 +34928,7 @@ function renderCustomers() {
                 .map((c) => (
                   <tr key={c._id}>
                     <td><strong>{c.customerName}</strong></td>
-                    <td>{c.companyName || "-"}</td>
+                    
                     <td>{c.mobile || "-"}</td>
                     <td>{c.contactPerson || "-"}</td>
                     <td>{c.customerType || "REGULAR"}</td>
@@ -35591,62 +35605,119 @@ function renderProductModal() {
   );
 }
 
+
 function renderSupplierModal() {
-    return (
-      <div style={modalOverlayStyle}>
-        <div style={modalStyle}>
-          <div style={modalHeaderStyle}>
-            <h2 style={{ margin: 0 }}>{editingId ? "Edit Supplier" : "Add New Supplier"}</h2>
-            <button style={closeButtonStyle} onClick={() => setShowForm(false)}><X /></button>
+  return (
+    <div style={modalOverlayStyle}>
+      <div style={modalStyle}>
+        <div style={modalHeaderStyle}>
+          <h2 style={{ margin: 0 }}>
+            {editingId ? "Edit Supplier" : "Add New Supplier"}
+          </h2>
+          <button
+            type="button"
+            style={closeButtonStyle}
+            onClick={() => setShowForm(false)}
+          >
+            <X />
+          </button>
+        </div>
+
+        <form onSubmit={saveSupplier}>
+          <div style={formGridStyle}>
+            <Field label="Supplier Name *">
+              <input
+                style={inputStyle}
+                required
+                value={supplierForm.supplierName || ""}
+                onChange={(e) =>
+                  setSupplierForm((prev) => ({
+                    ...prev,
+                    supplierName: e.target.value,
+                  }))
+                }
+              />
+            </Field>
+
+            <Field label="Contact Person">
+              <input
+                style={inputStyle}
+                value={supplierForm.contactPerson || ""}
+                onChange={(e) =>
+                  setSupplierForm((prev) => ({
+                    ...prev,
+                    contactPerson: e.target.value,
+                  }))
+                }
+              />
+            </Field>
+
+            <Field label="Mobile">
+              <input onChangeCapture={handleEnglishNumericInput}
+data-numeric-kind="digits"
+                style={inputStyle}
+                type="tel"
+                inputMode="numeric"
+                value={supplierForm.mobile || ""}
+                onChange={(e) =>
+                  setSupplierForm((prev) => ({
+                    ...prev,
+                    mobile: e.target.value.replace(/[^0-9]/g, ""),
+                  }))
+                }
+              />
+            </Field>
+
+            <Field label="Opening Balance (৳)">
+              <input  onChangeCapture={handleEnglishNumericInput}
+data-numeric-kind="digits"
+                style={inputStyle}
+                type="number"
+                step="0.01"
+                inputMode="decimal"
+                value={supplierForm.openingBalance ?? ""}
+                onChange={(e) =>
+                  setSupplierForm((prev) => ({
+                    ...prev,
+                    openingBalance: e.target.value,
+                  }))
+                }
+              />
+            </Field>
           </div>
 
-          <form onSubmit={saveSupplier}>
-            <div style={formGridStyle}>
-              <Field label="Supplier Name *">
-                <input style={inputStyle} required value={supplierForm.supplierName}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, supplierName: e.target.value })} />
-              </Field>
-              <Field label="Company Name">
-                <input style={inputStyle} value={supplierForm.companyName}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, companyName: e.target.value })} />
-              </Field>
-              <Field label="Contact Person">
-                <input style={inputStyle} value={supplierForm.contactPerson}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, contactPerson: e.target.value })} />
-              </Field>
-              <Field label="Mobile">
-                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric" style={inputStyle} value={supplierForm.mobile}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, mobile: e.target.value })} />
-              </Field>
-              <Field label="Alternate Mobile">
-                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric" style={inputStyle} value={supplierForm.alternateMobile}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, alternateMobile: e.target.value })} />
-              </Field>
-              <Field label="Opening Balance (৳)">
-                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal" style={inputStyle} type="number" step="0.01"
-                  value={supplierForm.openingBalance}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, openingBalance: e.target.value })} />
-              </Field>
-            </div>
+          <Field label="Address">
+            <textarea
+              style={{ ...inputStyle, minHeight: 70 }}
+              value={supplierForm.address || ""}
+              onChange={(e) =>
+                setSupplierForm((prev) => ({
+                  ...prev,
+                  address: e.target.value,
+                }))
+              }
+            />
+          </Field>
 
-            <Field label="Address">
-              <textarea style={{ ...inputStyle, minHeight: 70 }} value={supplierForm.address}
-                onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })} />
-            </Field>
-            <Field label="Notes">
-              <textarea style={{ ...inputStyle, minHeight: 70 }} value={supplierForm.notes}
-                onChange={(e) => setSupplierForm({ ...supplierForm, notes: e.target.value })} />
-            </Field>
-
-            <div style={modalFooterStyle}>
-              <button type="button" className="date-button" onClick={() => setShowForm(false)}>Cancel</button>
-              <button type="submit" className="primary-button">{editingId ? "Update Supplier" : "Save Supplier"}</button>
-            </div>
-          </form>
-        </div>
+          <div style={modalFooterStyle}>
+            <button
+              type="button"
+              className="date-button"
+              onClick={() => setShowForm(false)}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="primary-button">
+              {editingId ? "Update Supplier" : "Save Supplier"}
+            </button>
+          </div>
+        </form>
       </div>
-    );
-  }
+    </div>
+  );
+}
+
+
 
 function renderCustomerModal() {
   return (
@@ -35658,6 +35729,7 @@ function renderCustomerModal() {
           </h2>
 
           <button
+            type="button"
             style={closeButtonStyle}
             onClick={() => setShowCustomerForm(false)}
           >
@@ -35671,25 +35743,12 @@ function renderCustomerModal() {
               <input
                 style={inputStyle}
                 required
-                value={customerForm.customerName}
+                value={customerForm.customerName || ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     customerName: e.target.value,
-                  })
-                }
-              />
-            </Field>
-
-            <Field label="Company Name">
-              <input
-                style={inputStyle}
-                value={customerForm.companyName}
-                onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
-                    companyName: e.target.value,
-                  })
+                  }))
                 }
               />
             </Field>
@@ -35697,38 +35756,28 @@ function renderCustomerModal() {
             <Field label="Contact Person">
               <input
                 style={inputStyle}
-                value={customerForm.contactPerson}
+                value={customerForm.contactPerson || ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     contactPerson: e.target.value,
-                  })
+                  }))
                 }
               />
             </Field>
 
             <Field label="Mobile">
-              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric"
+              <input onChangeCapture={handleEnglishNumericInput}
+data-numeric-kind="digits"
                 style={inputStyle}
-                value={customerForm.mobile}
+                type="tel"
+                inputMode="numeric"
+                value={customerForm.mobile || ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
-                    mobile: e.target.value,
-                  })
-                }
-              />
-            </Field>
-
-            <Field label="Alternate Mobile">
-              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric"
-                style={inputStyle}
-                value={customerForm.alternateMobile}
-                onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
-                    alternateMobile: e.target.value,
-                  })
+                  setCustomerForm((prev) => ({
+                    ...prev,
+                    mobile: e.target.value.replace(/[^0-9]/g, ""),
+                  }))
                 }
               />
             </Field>
@@ -35736,12 +35785,12 @@ function renderCustomerModal() {
             <Field label="Customer Type">
               <select
                 style={inputStyle}
-                value={customerForm.customerType}
+                value={customerForm.customerType || "REGULAR"}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     customerType: e.target.value,
-                  })
+                  }))
                 }
               >
                 <option value="REGULAR">Regular</option>
@@ -35751,16 +35800,18 @@ function renderCustomerModal() {
             </Field>
 
             <Field label="Opening Balance (৳)">
-              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
+              <input onChangeCapture={handleEnglishNumericInput}
+data-numeric-kind="digits"
                 style={inputStyle}
                 type="number"
                 step="0.01"
-                value={customerForm.openingBalance}
+                inputMode="decimal"
+                value={customerForm.openingBalance ?? ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     openingBalance: e.target.value,
-                  })
+                  }))
                 }
               />
             </Field>
@@ -35769,25 +35820,12 @@ function renderCustomerModal() {
           <Field label="Address">
             <textarea
               style={{ ...inputStyle, minHeight: 70 }}
-              value={customerForm.address}
+              value={customerForm.address || ""}
               onChange={(e) =>
-                setCustomerForm({
-                  ...customerForm,
+                setCustomerForm((prev) => ({
+                  ...prev,
                   address: e.target.value,
-                })
-              }
-            />
-          </Field>
-
-          <Field label="Notes">
-            <textarea
-              style={{ ...inputStyle, minHeight: 70 }}
-              value={customerForm.notes}
-              onChange={(e) =>
-                setCustomerForm({
-                  ...customerForm,
-                  notes: e.target.value,
-                })
+                }))
               }
             />
           </Field>
@@ -35810,6 +35848,7 @@ function renderCustomerModal() {
     </div>
   );
 }
+
 
 
 
