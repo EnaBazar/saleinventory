@@ -187,7 +187,7 @@ const calculateOwnReturn = (returnDoc) => {
   return {
     amount: money(ownReturnAmount),
     costTotal: money(ownCostTotal),
-    profit: money(ownReturnAmount - ownCostTotal),
+profit: money(ownProductTotal - ownCostTotal),
     bags: money(ownBags),
     weightKg: money(ownWeightKg),
     amountAdjusted: money(

@@ -13,6 +13,9 @@ import SupplierLedger from "../models/SupplierLedger.js";
 import Product from "../models/Product.js";
 import LoanProvider from "../models/LoanProvider.js";
 import LoanTransaction from "../models/LoanTransaction.js";
+import CommissionInvoice from "../models/CommissionInvoice.js";
+
+
 
 const router = express.Router();
 const BD = "+06:00";
@@ -41,12 +44,13 @@ function ownSaleParts(sale) {
   const ownProduct = own.reduce((s, x) => s + n(x.productTotal), 0);
   const ownLabour = own.reduce((s, x) => s + n(x.labourTotal), 0);
   const ownCost = own.reduce((s, x) => s + n(x.costTotal), 0);
+  const ownCom = own.reduce((s, x) => s + n(x.commissionTotal), 0);
   const ratio = allProduct > 0 ? ownProduct / allProduct : 0;
   return {
     ownSales: ownProduct + ownLabour,
     ownCost,
-    ownProfit: ownProduct + ownLabour - ownCost - n(sale.otherCost) * ratio - n(sale.discount) * ratio,
-    commissionIncome: items.filter((x) => x.stockType === "COMMISSION").reduce((s, x) => s + n(x.commissionTotal), 0),
+    ownProfit: ownProduct - ownCost + ownCom - n(sale.otherCost) * ratio - n(sale.discount) * ratio,
+    commissionIncome: items.filter((x) => x.stockType === "COMMISSION").reduce((s, x) => s + n(x.commissionCost), 0),
   };
 }
 
@@ -66,9 +70,11 @@ router.get("/", requirePermission("businessOverview", "view"), async (req, res) 
     const range = dateRange(startDate, endDate);
     const [sales, returns, purchases, expenses, accounts, accountBalances,
       customers, customerLedgers, suppliers, supplierLedgers, stockLots,
-      loanProviders, loanTransactions, productCount] = await Promise.all([
-      Sale.find({ status: "COMPLETED", invoiceDate: range }).select("invoiceNumber customerName customerMobile invoiceDate grandTotal paidAmount dueAmount otherCost discount items").sort({ invoiceDate: -1 }).lean(),
-      SalesReturn.find({ status: "COMPLETED", returnDate: range }).select("returnNumber invoiceNumber customerName returnDate returnAmount refundAmount items").sort({ returnDate: -1 }).lean(),
+      loanProviders, loanTransactions, productCount,commissionInvoices,] = await Promise.all([
+     
+        Sale.find({ status: "COMPLETED", invoiceDate: range }).select("invoiceNumber customerName customerMobile invoiceDate grandTotal paidAmount dueAmount otherCost discount items").sort({ invoiceDate: -1 }).lean(),
+SalesReturn.find({ status: "COMPLETED", returnDate: range })
+  .select("saleId returnNumber invoiceNumber customerName returnDate returnAmount refundAmount items"),
       Lot.find({ lotType: "PURCHASE", $or: [{ purchaseDate: range }, { "returnHistory.returnDate": range }] }).select("lotCode productName supplierId stockType purchaseDate bagsReceived totalWeightKg totalPurchaseAmount returnHistory").sort({ purchaseDate: -1 }).lean(),
       Expense.find({ expenseDate: range }).select("voucherNumber categoryName accountName amount expenseDate description").sort({ expenseDate: -1 }).lean(),
       Account.find({ isActive: { $ne: false } }).lean(),
@@ -90,18 +96,207 @@ router.get("/", requirePermission("businessOverview", "view"), async (req, res) 
       LoanProvider.find({ isActive: { $ne: false } }).select("providerName providerType openingBalance").lean(),
       LoanTransaction.find({ isVoided: { $ne: true } }).select("providerId transactionType principalAmount transactionDate").lean(),
       Product.countDocuments({ isActive: { $ne: false } }),
+      CommissionInvoice.find({
+  status: "COMPLETED",
+  invoiceDate: range,
+}).lean(),
     ]);
 
+    // ========================================
+// ORIGINAL SALES FOR RETURN PROFIT ADJUSTMENT
+// ========================================
+
+const returnSaleIds = [
+  ...new Set(
+    returns
+      .map((ret) => String(ret.saleId || ""))
+      .filter(Boolean)
+  ),
+];
+
+const originalReturnSales = returnSaleIds.length
+  ? await Sale.find({
+      _id: { $in: returnSaleIds },
+      status: "COMPLETED",
+    })
+      .select("otherCost discount items")
+      .lean()
+  : [];
+
+const originalReturnSaleMap = new Map(
+  originalReturnSales.map((sale) => [
+    String(sale._id),
+    sale,
+  ])
+);
     const grossSales = sales.reduce((s, x) => s + n(x.grandTotal), 0);
+   // ========================================
+// COMMISSION LOT PROFIT
+// Same calculation as Commission Reports
+// ========================================
+
+const commissionLotIds = commissionInvoices.map(
+  (invoice) => invoice.lotId
+);
+
+const commissionSales = commissionLotIds.length
+  ? await Sale.find({
+      status: "COMPLETED",
+      "items.lotId": { $in: commissionLotIds },
+    })
+      .select("grandTotal items")
+      .lean()
+  : [];
+
+const commissionLotSaleMap = new Map();
+
+const commissionLotIdSet = new Set(
+  commissionLotIds.map((id) => String(id))
+);
+
+for (const sale of commissionSales) {
+  const saleItems = sale.items || [];
+
+  const invoiceLineTotal = saleItems.reduce(
+    (sum, item) => sum + n(item.lineTotal),
+    0
+  );
+
+  if (invoiceLineTotal <= 0) continue;
+
+  const grandTotal = n(sale.grandTotal);
+
+  for (const item of saleItems) {
+    const currentLotId = String(item.lotId);
+
+    if (!commissionLotIdSet.has(currentLotId)) {
+      continue;
+    }
+
+    const lineTotal = n(item.lineTotal);
+    const labourTotal = n(item.labourTotal);
+
+    const allocatedSaleAmount =
+      (grandTotal * lineTotal) / invoiceLineTotal;
+
+    if (!commissionLotSaleMap.has(currentLotId)) {
+      commissionLotSaleMap.set(currentLotId, {
+        saleAmount: 0,
+        saleLabour: 0,
+      });
+    }
+
+    const lotData = commissionLotSaleMap.get(currentLotId);
+
+    lotData.saleAmount += allocatedSaleAmount;
+    lotData.saleLabour += labourTotal;
+  }
+}
+
+const commissionLotProfit = r2(
+  commissionInvoices.reduce((total, invoice) => {
+    const lotSale =
+      commissionLotSaleMap.get(String(invoice.lotId)) || {
+        saleAmount: 0,
+        saleLabour: 0,
+      };
+
+    const profit =
+      lotSale.saleAmount -
+      lotSale.saleLabour -
+      n(invoice.grossAmount) +
+      n(invoice.commissionCost);
+
+    return total + profit;
+  }, 0)
+);
+   
     const ownProfitBeforeReturns = sales.reduce((s, x) => s + ownSaleParts(x).ownProfit, 0);
     const commissionIncome = sales.reduce((s, x) => s + ownSaleParts(x).commissionIncome, 0);
     const returnAmount = returns.reduce((s, x) => s + n(x.returnAmount), 0);
-    const returnProfitAdjustment = returns.reduce((sum, ret) => sum + (ret.items || []).filter((x) => x.stockType === "OWN").reduce((s, x) => s + n(x.productTotal) + n(x.labourTotal) - n(x.costTotal), 0), 0);
+// ========================================
+// RETURN PROFIT ADJUSTMENT
+// SAME FORMULA AS ORIGINAL OWN SALE PROFIT
+// ========================================
+
+const returnProfitAdjustment = returns.reduce(
+  (total, ret) => {
+    const originalSale = originalReturnSaleMap.get(
+      String(ret.saleId)
+    );
+
+    if (!originalSale) return total;
+
+    const originalItems = originalSale.items || [];
+
+    const allProductTotal = originalItems.reduce(
+      (sum, item) => sum + n(item.productTotal),
+      0
+    );
+
+    let returnAdjustment = 0;
+
+    for (const returnedItem of ret.items || []) {
+      if (returnedItem.stockType !== "OWN") continue;
+
+      const originalItem = originalItems.find(
+        (item) =>
+          String(item._id) ===
+          String(returnedItem.originalSaleItemId)
+      );
+
+      if (!originalItem) continue;
+
+      const originalWeight = n(originalItem.weightKg);
+
+      const returnRatio =
+        originalWeight > 0
+          ? Math.min(
+              1,
+              n(returnedItem.weightKg) / originalWeight
+            )
+          : 0;
+
+      // Original sale's allocated other cost + discount
+      const allocatedOtherCost =
+        allProductTotal > 0
+          ? n(originalSale.otherCost) *
+            (n(originalItem.productTotal) / allProductTotal) *
+            returnRatio
+          : 0;
+
+      const allocatedDiscount =
+        allProductTotal > 0
+          ? n(originalSale.discount) *
+            (n(originalItem.productTotal) / allProductTotal) *
+            returnRatio
+          : 0;
+
+      returnAdjustment +=
+        n(returnedItem.productTotal) -
+        n(returnedItem.costTotal) +
+        n(returnedItem.commissionTotal) -
+        allocatedOtherCost -
+        allocatedDiscount;
+    }
+
+    return total + returnAdjustment;
+  },
+  0
+);
     const returnedCommission = returns.reduce((s, ret) => s + (ret.items || []).filter((x) => x.stockType === "COMMISSION").reduce((a, x) => a + n(x.commissionTotal), 0), 0);
     const totalExpense = expenses.reduce((s, x) => s + n(x.amount), 0);
     const netSales = grossSales - returnAmount;
-    const netProfitBeforeExpense = ownProfitBeforeReturns - returnProfitAdjustment + commissionIncome - returnedCommission;
-    const netProfit = netProfitBeforeExpense - totalExpense;
+
+const netProfitBeforeExpense =
+  ownProfitBeforeReturns -
+  returnProfitAdjustment +
+  commissionIncome -
+  returnedCommission +
+  commissionLotProfit;
+
+const netProfit = netProfitBeforeExpense - totalExpense;
+
     const isInSelectedRange = (value) => value && new Date(value) >= range.$gte && new Date(value) < range.$lt;
     const purchaseRows = purchases.filter((x) => isInSelectedRange(x.purchaseDate));
     const purchaseGross = purchaseRows.reduce((s, x) => s + n(x.totalPurchaseAmount), 0);
@@ -163,6 +358,7 @@ router.get("/", requirePermission("businessOverview", "view"), async (req, res) 
           grossSales: r2(grossSales), salesReturns: r2(returnAmount), netSales: r2(netSales), salesCount: sales.length,
           ownProfit: r2(ownProfitBeforeReturns - returnProfitAdjustment), commissionIncome: r2(commissionIncome - returnedCommission),
           expenses: r2(totalExpense), netProfit: r2(netProfit), netLoss: r2(Math.max(0, -netProfit)),
+          commissionLotProfit: commissionLotProfit,
         },
         position: {
           cash: r2(cashBalance), bank: r2(bankBalance), mobileBanking: r2(mobileBankBalance), cashAndBank: r2(cashBalance + bankBalance + mobileBankBalance),

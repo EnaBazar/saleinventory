@@ -100,6 +100,29 @@ router.get("/sales/:saleId", requirePermission("sales", "returns"), async (req, 
       });
     }
 
+    // ========================================
+// SALES RETURN TIME LIMIT - 72 HOURS
+// ========================================
+const invoiceDate = new Date(
+  sale.invoiceDate || sale.createdAt
+);
+
+if (Number.isNaN(invoiceDate.getTime())) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid invoice date. Sales Return is not allowed.",
+  });
+}
+
+const returnDeadline =
+  invoiceDate.getTime() + 72 * 60 * 60 * 1000;
+
+if (Date.now() > returnDeadline) {
+  return res.status(400).json({
+    success: false,
+    message: "Sales Return period expired. Return is allowed only within 72 hours of the invoice.",
+  });
+}
     const customer = sale.customerId;
 
     if (!customer) {

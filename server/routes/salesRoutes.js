@@ -166,14 +166,21 @@ router.get("/products/search", requirePermission("sales", "view"), async (req, r
       });
     }
 
-    const products = await Product.find({
-      isActive: true,
-      productName: { $regex: q, $options: "i" },
-    })
-      .select(
-        "productName category subcategory brand stockType currentStockKg currentStockBags"
-      )
-      .limit(20);
+  const availableProductIds = await Lot.distinct("productId", {
+  status: "ACTIVE",
+  remainingBags: { $gt: 0 },
+});
+
+const products = await Product.find({
+  _id: { $in: availableProductIds },
+  isActive: true,
+  productName: { $regex: q, $options: "i" },
+})
+  .select(
+    "productName category subcategory brand stockType currentStockKg currentStockBags"
+  )
+  .limit(20);
+      
 
     return res.json({
       success: true,
@@ -930,6 +937,8 @@ const calculateOwnSale = (sale) => {
     (sum, item) => sum + num(item.labourTotal),
     0
   );
+  
+const ownSales = ownProductTotal + ownLabourTotal;
 
   const ownCostTotal = ownItems.reduce(
     (sum, item) => sum + num(item.costTotal),
@@ -946,15 +955,14 @@ const calculateOwnSale = (sale) => {
     0
   );
 
-  // Total commission income from invoice
-  const itemCommissionTotal = allItems.reduce(
-    (sum, item) => sum + num(item.commissionTotal),
-    0
-  );
 
-  const commissionIncome =
-    num(sale.totalCommission) || itemCommissionTotal;
+  // OWN items commission income only
+const ownCommissionTotal = ownItems.reduce(
+  (sum, item) => sum + num(item.commissionTotal),
+  0
+);
 
+const commissionIncome = ownCommissionTotal;
   // OWN share of invoice-level other cost and discount
   const ownRatio =
     totalProductValue > 0
@@ -965,7 +973,6 @@ const calculateOwnSale = (sale) => {
   const ownDiscount = num(sale.discount) * ownRatio;
 
   // OWN sales include labour charged to customer
-  const ownSales = ownProductTotal + ownLabourTotal;
 
   // Profit = Sale - Labour Cost - Purchase Cost
   //          - Other Cost - Discount + Commission
@@ -993,7 +1000,7 @@ const calculateOwnSale = (sale) => {
   const ownDue = Math.max(0, ownInvoiceValue - ownPaid);
 
   return {
-    sales: ownSales,
+ sales: ownSales,
     productTotal: ownProductTotal,
     labourTotal: ownLabourTotal,
     costTotal: ownCostTotal,
@@ -1011,77 +1018,108 @@ const calculateOwnSale = (sale) => {
     // ========================================
     // OWN SALES RETURN CALCULATION
     // ========================================
+const calculateOwnReturn = (returnDoc, salesById) => {
+  const allItems = returnDoc.items || [];
 
-    const calculateOwnReturn = (returnDoc) => {
-      const allItems = returnDoc.items || [];
+  const ownItems = allItems.filter(
+    (item) => item.stockType === "OWN"
+  );
 
-      const ownItems = allItems.filter(
-        (item) => item.stockType === "OWN"
-      );
+  if (!ownItems.length) {
+    return null;
+  }
 
-      if (!ownItems.length) {
-        return null;
-      }
+  const originalSale = salesById.get(
+    String(returnDoc.saleId)
+  );
 
-      const allReturnAmount = allItems.reduce(
-        (sum, item) => sum + num(item.returnAmount),
-        0
-      );
+  if (!originalSale) {
+    return null;
+  }
 
-      const ownProductTotal = ownItems.reduce(
-        (sum, item) => sum + num(item.productTotal),
-        0
-      );
+  const totalProductValue = (originalSale.items || []).reduce(
+    (sum, item) => sum + num(item.productTotal),
+    0
+  );
 
-      const ownLabourTotal = ownItems.reduce(
-        (sum, item) => sum + num(item.labourTotal),
-        0
-      );
+  let returnProfit = 0;
 
-      const ownCostTotal = ownItems.reduce(
-        (sum, item) => sum + num(item.costTotal),
-        0
-      );
+  for (const returnItem of ownItems) {
+    const originalItem = originalSale.items.find(
+      (item) =>
+        String(item._id) ===
+        String(returnItem.originalSaleItemId)
+    );
 
-      const ownBags = ownItems.reduce(
-        (sum, item) => sum + num(item.bags),
-        0
-      );
+    if (!originalItem) continue;
 
-      const ownWeightKg = ownItems.reduce(
-        (sum, item) => sum + num(item.weightKg),
-        0
-      );
+    const originalWeight = num(originalItem.weightKg);
 
-      const ownReturnAmount =
-        ownProductTotal + ownLabourTotal;
+    if (originalWeight <= 0) continue;
 
-      const ownRatio =
-        allReturnAmount > 0
-          ? ownReturnAmount / allReturnAmount
-          : 0;
+    const returnRatio = Math.min(
+      1,
+      num(returnItem.weightKg) / originalWeight
+    );
 
-      return {
-        amount: ownReturnAmount,
-        costTotal: ownCostTotal,
+    const itemRatio =
+      totalProductValue > 0
+        ? num(originalItem.productTotal) / totalProductValue
+        : 0;
 
-        // Return profit adjustment includes returned labour amount
-        profit: ownReturnAmount - ownCostTotal,
+    const itemProfit =
+      num(originalItem.productTotal) -
+      num(originalItem.costTotal) +
+      num(originalItem.commissionTotal) -
+      num(originalSale.otherCost) * itemRatio -
+      num(originalSale.discount) * itemRatio;
 
-        bags: ownBags,
-        weightKg: ownWeightKg,
+    returnProfit += itemProfit * returnRatio;
+  }
 
-        // Customer ledger adjustment/refund allocated proportionally
-        amountAdjusted: num(returnDoc.amountAdjusted) * ownRatio,
-        refundAmount: num(returnDoc.refundAmount) * ownRatio,
-      };
-    };
+  const ownReturnAmount = ownItems.reduce(
+    (sum, item) =>
+      sum + num(item.productTotal) + num(item.labourTotal),
+    0
+  );
 
+  const ownCostTotal = ownItems.reduce(
+    (sum, item) => sum + num(item.costTotal),
+    0
+  );
+
+  const ownBags = ownItems.reduce(
+    (sum, item) => sum + num(item.bags),
+    0
+  );
+
+  const ownWeightKg = ownItems.reduce(
+    (sum, item) => sum + num(item.weightKg),
+    0
+  );
+
+  const ownRatio =
+    num(returnDoc.returnAmount) > 0
+      ? ownReturnAmount / num(returnDoc.returnAmount)
+      : 0;
+
+  return {
+    amount: ownReturnAmount,
+    costTotal: ownCostTotal,
+    profit: returnProfit,
+    bags: ownBags,
+    weightKg: ownWeightKg,
+    amountAdjusted: num(returnDoc.amountAdjusted) * ownRatio,
+    refundAmount: num(returnDoc.refundAmount) * ownRatio,
+  };
+};
+  
     // ========================================
     // LOAD COMPLETED SALES AND RETURNS
     // ========================================
 
     const [sales, returns] = await Promise.all([
+      
       Sale.find({ status: "COMPLETED" })
         .select(
           "invoiceDate grandTotal paidAmount otherCost discount items"
@@ -1089,12 +1127,14 @@ const calculateOwnSale = (sale) => {
         .lean(),
 
       SalesReturn.find({ status: "COMPLETED" })
-        .select(
-          "returnDate returnAmount amountAdjusted refundAmount items"
-        )
-        .lean(),
+  .select(
+    "saleId returnDate returnAmount amountAdjusted refundAmount items"
+  )
+  .lean(),
     ]);
-
+const salesById = new Map(
+  sales.map((sale) => [String(sale._id), sale])
+);
     // ========================================
     // ALL-TIME OWN SALES SUMMARY
     // ========================================
@@ -1130,7 +1170,7 @@ const calculateOwnSale = (sale) => {
     let totalRefundAmount = 0;
 
     for (const returnDoc of returns) {
-      const own = calculateOwnReturn(returnDoc);
+    const own = calculateOwnReturn(returnDoc, salesById);
 
       if (!own) continue;
 
@@ -1192,7 +1232,7 @@ const calculateOwnSale = (sale) => {
         continue;
       }
 
-      const own = calculateOwnReturn(returnDoc);
+const own = calculateOwnReturn(returnDoc, salesById);
 
       if (!own) continue;
 
@@ -1350,7 +1390,7 @@ const calculateOwnSale = (sale) => {
         continue;
       }
 
-      const own = calculateOwnReturn(returnDoc);
+const own = calculateOwnReturn(returnDoc, salesById);
 
       if (!own) continue;
 
@@ -1533,9 +1573,26 @@ const calculateOwnSale = (sale) => {
 
 router.get("/", requirePermission("sales", "view"), async (req, res) => {
   try {
-    const { search, status, from, to } = req.query;
+  const { search, status, from, to } = req.query;
 
-    const filter = {};
+const filter = {};
+
+// Bangladesh Today (UTC+6)
+if (!from && !to && !search) {
+  const now = new Date();
+
+  const bdDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+
+  filter.invoiceDate = {
+    $gte: new Date(`${bdDate}T00:00:00.000+06:00`),
+    $lte: new Date(`${bdDate}T23:59:59.999+06:00`),
+  };
+}
 
     if (status) {
       filter.status = status;

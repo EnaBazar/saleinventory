@@ -503,7 +503,7 @@ const [loanProviderForm, setLoanProviderForm] = useState({
   accountNumber: "",
   branchName: "",
   openingBalance: "0",
-  openingBalanceDate: new Date().toISOString().slice(0, 10),
+  openingBalanceDate: getLocalDate(),
   notes: "",
 });
 
@@ -591,8 +591,7 @@ const [accountForm, setAccountForm] = useState({
   accountNumber: "",
   branchName: "",
   openingBalance: "0",
-  openingBalanceDate: new Date().toISOString().slice(0, 10),
-  notes: "",
+  openingBalanceDate: getLocalDate(),
 });
 
 // ========================================
@@ -893,6 +892,15 @@ useEffect(() => {
 useEffect(() => {
   if (activePage === "Loan Adjustment & Correction") {
     loadLoanReportData();
+  }
+}, [activePage]);
+
+useEffect(() => {
+  if (
+    activePage === "Sales" ||
+    activePage === "Sales Invoice History"
+  ) {
+    loadSalesInvoices();
   }
 }, [activePage]);
 
@@ -1262,7 +1270,7 @@ const [customerPaymentForm, setCustomerPaymentForm] = useState({
   paymentMethod: "CASH",
   accountId: "",
   transactionId: "",
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: getLocalDate(),
   notes: "",
 });
 
@@ -1281,7 +1289,7 @@ const [paymentForm, setPaymentForm] = useState({
   paymentMethod: "CASH",
   accountId: "",
   transactionId: "",
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: getLocalDate(),
   notes: "",
 });
 
@@ -1450,7 +1458,7 @@ const [showPurchaseForm, setShowPurchaseForm] = useState(false);
 const [purchaseForm, setPurchaseForm] = useState({
   supplierId: "",
   productId: "",
-  purchaseDate: new Date().toISOString().split("T")[0],
+ purchaseDate: getLocalDate(),
   bagsReceived: "",
   totalWeightKg: "",
   purchasePricePerKg: "",
@@ -1492,7 +1500,7 @@ const [returnLoading, setReturnLoading] = useState(false);
 const [returnForm, setReturnForm] = useState({
   bagsReturned: "0",
   weightReturnedKg: "",
-  returnDate: new Date().toISOString().split("T")[0],
+  returnDate: getLocalDate(),
   notes: "",
 });
 
@@ -1614,7 +1622,15 @@ const [salesItems, setSalesItems] = useState([]);
 
 // Invoice Additional Information
 const [salesForm, setSalesForm] = useState({
-  invoiceDate: new Date().toISOString().split("T")[0],
+  invoiceDate: (() => {
+    const today = new Date();
+
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  })(),
   otherCost: "0",
   discount: "0",
   paidAmount: "0",
@@ -2603,6 +2619,16 @@ async function loadAccountTransactions(page = 1) {
   }
 }
 
+
+function getLocalDate() {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
 // ========================================
 // LOAD DAILY CASH BOOK
 // ========================================
@@ -3034,7 +3060,10 @@ async function loadSalesInvoices(overrides = {}) {
       if (startDate) params.append("from", startDate);
       if (endDate) params.append("to", endDate);
     }
-
+console.log("SALES API URL:", `/sales?${params.toString()}`);
+console.log("TODAY BD:", new Date().toLocaleString("en-GB", {
+  timeZone: "Asia/Dhaka"
+}));
     const result = await apiRequest(`/sales?${params.toString()}`);
 
     setSalesInvoices(result.data || []);
@@ -3776,7 +3805,13 @@ function resetSalesForm() {
   setSalesItems([]);
 
   setSalesForm({
-    invoiceDate: new Date().toISOString().split("T")[0],
+  invoiceDate: (() => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+})(),
     otherCost: "0",
     discount: "0",
     paidAmount: "0",
@@ -5524,7 +5559,7 @@ async function submitPurchase(e) {
     setPurchaseForm({
       supplierId: "",
       productId: "",
-      purchaseDate: new Date().toISOString().split("T")[0],
+      purchaseDate: getLocalDate(),
       bagsReceived: "",
       totalWeightKg: "",
       purchasePricePerKg: "",
@@ -5553,7 +5588,7 @@ function openPurchaseReturn(lot) {
   setReturnForm({
     bagsReturned: "0",
     weightReturnedKg: "",
-    returnDate: new Date().toISOString().split("T")[0],
+    returnDate: getLocalDate(),
     notes: "",
   });
 
@@ -5633,7 +5668,7 @@ function openLotEdit(lot) {
       lot.supplierId?._id || lot.supplierId || "",
     purchaseDate: lot.purchaseDate
       ? new Date(lot.purchaseDate).toISOString().split("T")[0]
-      : new Date().toISOString().split("T")[0],
+      : getLocalDate(),
     bagsReceived: String(lot.bagsReceived ?? 0),
     totalWeightKg: String(lot.totalWeightKg ?? ""),
     purchasePricePerKg: String(lot.purchasePricePerKg ?? ""),
@@ -6052,7 +6087,7 @@ function openSupplierPayment(supplier) {
     paymentMethod: "CASH",
     accountId: "",
     transactionId: "",
-    transactionDate: new Date().toISOString().split("T")[0],
+    transactionDate: getLocalDate(),
     notes: "",
   });
 
@@ -6098,7 +6133,7 @@ function openCustomerPayment(customer) {
     paymentMethod: "CASH",
     accountId: "",
     transactionId: "",
-    transactionDate: new Date().toISOString().split("T")[0],
+    transactionDate: getLocalDate(),
     notes: "",
   });
 
@@ -6152,7 +6187,7 @@ setPaymentForm({
   paymentMethod: "CASH",
   accountId: "",
   transactionId: "",
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: getLocalDate(),
   notes: "",
 });
 
@@ -6218,7 +6253,7 @@ async function submitCustomerPayment(e) {
       paymentMethod: "CASH",
       accountId: "",
       transactionId: "",
-      transactionDate: new Date().toISOString().split("T")[0],
+      transactionDate: getLocalDate(),
       notes: "",
     });
 
@@ -12272,7 +12307,7 @@ const filteredCustomers = customers.filter((item) =>
               {card("বিক্রির রিটার্ন", money(activity.salesReturns), "গ্রাহককে ফেরত / সমন্বয়", "#d97706", () => setActivePage("Sales Invoice History"))}
               {card("নিট বিক্রি", money(activity.netSales), "বিক্রি − রিটার্ন", "#0f766e")}
               {card("OWN ব্যবসার লাভ", money(activity.ownProfit), "রিটার্ন সমন্বয়ের পর", activity.ownProfit >= 0 ? "#15803d" : "#dc2626", () => setActivePage("OWN Profit / Loss"))}
-              {card("কমিশন আয়", money(activity.commissionIncome), "কমিশন স্টকের আয়", "#7c3aed", () => setActivePage("Commission Reports"))}
+              {card("কমিশন আয়", money(activity.commissionLotProfit), "কমিশন স্টকের আয়", "#7c3aed", () => setActivePage("Commission Reports"))}
               {card("মোট খরচ", money(activity.expenses), "Expense Register অনুযায়ী", "#d97706", () => setActivePage("Date-wise Expense Report"))}
               {card(activity.netProfit >= 0 ? "নিট লাভ" : "নিট লোকসান", money(Math.abs(activity.netProfit)), "OWN লাভ + কমিশন − খরচ", activity.netProfit >= 0 ? "#15803d" : "#dc2626")}
             </section>
@@ -18970,39 +19005,23 @@ return (
   <>
     <div className="panel" style={{ padding: 16, background: "#f8fafc" }}>
       {/* PAGE HEADER */}
-      <div style={{
-        marginTop: 8,
-        marginBottom: 16,
-        padding: "16px 20px",
-        background: "#172554",
-        borderRadius: 10,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-        flexWrap: "wrap",
-        color: "#fff",
-        boxShadow: "0 3px 10px rgba(15,23,42,.12)",
-      }}>
-        <div>
-          <h2 style={{ margin: 0,  color: "#fff", fontSize: 21, fontWeight: 800 }}>
-            Sales Management
-          </h2>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#cbd5e1" }}>
-            Sales invoice management and customer transactions
-          </p>
-        </div>
+      <div>
+      
 
      {activePage !== "Sales Collection" &&
   activePage !== "Customer Payment" && (
-  <button
-    type="button"
-    className="primary-button"
-    onClick={openSalesForm}
-    style={{ background: "#f97316", borderColor: "#f97316" }}
-  >
-    <Plus size={17} /> New Sales Invoice
-  </button>
+<button
+  type="button"
+  className="primary-button"
+  onClick={openSalesForm}
+  style={{
+    background: "#f97316",
+    borderColor: "#f97316",
+    marginLeft: "auto",
+  }}
+>
+  <Plus size={17} /> New Sales Invoice
+</button>
 )}
 
 {(activePage === "Sales Collection" ||
@@ -20764,25 +20783,51 @@ const invoiceProfit = (invoice.items || []).reduce(
             />
           </div>
 
-          <div>
-            <label style={fieldLabel}>Start Date</label>
-            <input
-              type="date"
-              style={compactInput}
-              value={salesStartDate}
-              onChange={(e) => setSalesStartDate(e.target.value)}
-            />
-          </div>
+         <div>
+  <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
+    Start Date
+  </label>
+  <input
+    type="date"
+    value={salesStartDate}
+    onChange={(e) => setSalesStartDate(e.target.value)}
+    style={{
+      width: "100%",
+      height: 38,
+      padding: "6px 10px",
+      border: "1px solid #cbd5e1",
+      borderRadius: 6,
+      background: "#fff",
+      color: "#000",
+      fontSize: 13,
+      boxSizing: "border-box",
+      colorScheme: "light",
+    }}
+  />
+</div>
 
-          <div>
-            <label style={fieldLabel}>End Date</label>
-            <input
-              type="date"
-              style={compactInput}
-              value={salesEndDate}
-              onChange={(e) => setSalesEndDate(e.target.value)}
-            />
-          </div>
+<div>
+  <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
+    End Date
+  </label>
+  <input
+    type="date"
+    value={salesEndDate}
+    onChange={(e) => setSalesEndDate(e.target.value)}
+    style={{
+      width: "100%",
+      height: 38,
+      padding: "6px 10px",
+      border: "1px solid #cbd5e1",
+      borderRadius: 6,
+      background: "#fff",
+      color: "#000",
+      fontSize: 13,
+      boxSizing: "border-box",
+      colorScheme: "light",
+    }}
+  />
+</div>
 
           <div>
             <label style={fieldLabel}>Status</label>
@@ -21022,24 +21067,44 @@ const invoiceProfit = (invoice.items || []).reduce(
                 <FileText size={13} /> View
               </button>
 
-              {/* RETURN */}
-              {invoice.status === "COMPLETED" && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => loadSalesReturnDetails(invoice._id)}
-                  style={{
-                    padding: "5px 8px",
-                    fontSize: 11,
-                    background: "#ea580c",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 5,
-                  }}
-                >
-                  Return
-                </button>
-              )}
+             {/* RETURN */}
+{invoice.status === "COMPLETED" && (() => {
+  const invoiceDate = new Date(
+    invoice.invoiceDate || invoice.createdAt
+  );
+
+  const returnDeadline =
+    invoiceDate.getTime() + 72 * 60 * 60 * 1000;
+
+  const returnExpired =
+    Number.isNaN(invoiceDate.getTime()) ||
+    Date.now() > returnDeadline;
+
+  return (
+    <button
+      type="button"
+      disabled={returnExpired}
+      onClick={() => loadSalesReturnDetails(invoice._id)}
+      title={
+        returnExpired
+          ? "Sales Return period expired (72 hours)"
+          : "Return within 72 hours"
+      }
+      style={{
+        padding: "5px 8px",
+        fontSize: 11,
+        background: returnExpired ? "#9ca3af" : "#ea580c",
+        color: "#fff",
+        border: "none",
+        borderRadius: 5,
+        cursor: returnExpired ? "not-allowed" : "pointer",
+        opacity: returnExpired ? 0.7 : 1,
+      }}
+    >
+      {returnExpired ? "Return Period Expired" : "Return"}
+    </button>
+  );
+})()}
 
               {/* CANCEL */}
               {invoice.status === "COMPLETED" && (
@@ -22636,7 +22701,7 @@ async function saveAccount() {
       accountNumber: "",
       branchName: "",
       openingBalance: "0",
-      openingBalanceDate: new Date().toISOString().slice(0, 10),
+      openingBalanceDate: getLocalDate(),
       notes: "",
     });
 
@@ -22713,7 +22778,7 @@ body: JSON.stringify({
       accountNumber: "",
       branchName: "",
       openingBalance: "0",
-      openingBalanceDate: new Date().toISOString().slice(0, 10),
+      openingBalanceDate: getLocalDate(),
       notes: "",
     });
 setAccountAdjustmentReason("");
@@ -23600,7 +23665,7 @@ setAccountAdjustmentReason("");
     openingBalance: String(account.openingBalance || 0),
     openingBalanceDate: account.openingBalanceDate
       ? new Date(account.openingBalanceDate).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      :getLocalDate(),
     notes: account.notes || "",
   });
 

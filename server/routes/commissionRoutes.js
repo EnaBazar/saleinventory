@@ -999,9 +999,9 @@ for (const invoice of completedCommissionInvoices) {
   const lotProfit =
     lotSale.saleAmount -
     lotSale.saleLabour -
-    Number(invoice.grossAmount || 0) -
-    Number(invoice.transportCost || 0) -
-    Number(invoice.labourCost || 0);
+    Number(invoice.grossAmount || 0) +
+  
+    Number(invoice.commissionCost || 0);
 
   pocketLotProfit += lotProfit;
 }
@@ -1097,9 +1097,9 @@ data: invoices.map((invoice) => {
   const profit =
     lotSale.saleAmount -
     lotSale.saleLabour -
-    Number(invoice.grossAmount || 0) -
-    Number(invoice.transportCost || 0) -
-    Number(invoice.labourCost || 0);
+    Number(invoice.grossAmount || 0) +
+   
+    Number(invoice.commissionCost || 0);
 
   return {
     ...invoice.toObject(),
