@@ -12369,20 +12369,50 @@ const filteredCustomers = customers.filter((item) =>
   }
 
   function renderDashboard() {
-    const live = dashboardLiveData || {};
-    const overall = live.salesSummary?.overall || {};
-    const profitLoss = live.financialSummary?.profitLoss || {};
-    const position = live.financialSummary?.position || {};
+ const live = dashboardLiveData || {};
+const overall = live.salesSummary?.overall || {};
+const today = live.salesSummary?.today || {};
+const profitLoss = live.financialSummary?.profitLoss || {};
+const position = live.financialSummary?.position || {};
 
-    const money = (value) =>
-      "৳ " + Number(value || 0).toLocaleString("en-BD", { maximumFractionDigits: 2 });
+const totalSales = Number(today.totalSale || 0);
 
-    const stats = [
-      { title: "Total Sales", value: money(overall.netSales ?? overall.totalSales), icon: ShoppingCart, color: "orange", change: "Live data" },
-      { title: "Own Sales Profit", value: money(overall.ownProfit), icon: TrendingUp, color: "green", change: "Live data" },
-      { title: "Total Products", value: Number(live.products?.length || 0).toLocaleString("en-BD"), icon: Package, color: "blue", change: "Active records" },
-      { title: "Total Customers", value: Number(live.customers?.length || 0).toLocaleString("en-BD"), icon: Users, color: "purple", change: "Customer records" }
-    ];
+const money = (value) =>
+  "৳ " + Number(value || 0).toLocaleString("en-BD", {
+    maximumFractionDigits: 2,
+  });
+
+
+const stats = [
+  {
+    title: "Total Sales",
+    value: money(totalSales),
+    icon: ShoppingCart,
+    color: "orange",
+    change: "Today's Net Sales"
+  },
+  {
+    title: "Own Sales Profit",
+    value: money(overall.ownProfit),
+    icon: TrendingUp,
+    color: "green",
+    change: "Live data"
+  },
+  {
+    title: "Total Products",
+    value: Number(live.products?.length || 0).toLocaleString("en-BD"),
+    icon: Package,
+    color: "blue",
+    change: "Active records"
+  },
+  {
+    title: "Total Customers",
+    value: Number(live.customers?.length || 0).toLocaleString("en-BD"),
+    icon: Users,
+    color: "purple",
+    change: "Customer records"
+  }
+];
 
     const lowStockProducts = (live.products || []).filter((product) =>
       product.isActive !== false &&
@@ -12440,30 +12470,73 @@ const filteredCustomers = customers.filter((item) =>
         </section>
 
         <section className="analytics-grid">
-          <div className="panel chart-panel">
-            <div className="panel-header">
-              <div><h3>Monthly Sales Analytics</h3><p>Net sales for the last 12 months</p></div>
-              <span className="date-button">Last 12 Months</span>
-            </div>
-            <div className="chart-legend"><span><i className="legend-sales" /> Net Sales</span></div>
-            <div className="chart-container">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={live.monthlySales || []}>
-                  <defs>
-                    <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#f47b20" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="#f47b20" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf0f4" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#8993a4", fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#8993a4", fontSize: 12 }} />
-                  <Tooltip formatter={(value) => money(value)} />
-                  <Area type="monotone" dataKey="sales" name="Net Sales" stroke="#f47b20" strokeWidth={2.5} fill="url(#salesFill)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+        
+
+<div className="panel chart-panel dashboard-summary-panel">
+  <div className="panel-header">
+    <div>
+      <h3>Today's Business Summary</h3>
+      <p>Combined OWN & COMMISSION overview</p>
+    </div>
+    <span className="date-button">Today</span>
+  </div>
+
+  <div className="dashboard-summary-cards">
+  <div className="summary-mini-card">
+    <span>Total Sale</span>
+    <strong>{money(today.totalSale || 0)}</strong>
+  </div>
+
+  <div className="summary-mini-card">
+    <span>Cash Sale</span>
+    <strong>{money(today.cashSale || 0)}</strong>
+  </div>
+
+  <div className="summary-mini-card">
+    <span>Due Sale</span>
+    <strong>{money(today.dueSale || 0)}</strong>
+  </div>
+
+  <div className="summary-mini-card">
+    <span>Labour Payable</span>
+    <strong>{money(today.labourPayable || 0)}</strong>
+  </div>
+</div>
+
+<div className="dashboard-summary-columns">
+  <div className="summary-list-section">
+    <h4>Product-wise Sold</h4>
+
+    {today.productSales?.length > 0 ? (
+      today.productSales.map((item) => (
+        <div className="summary-product-row" key={item.productId}>
+          <strong>{item.productName}</strong>
+          <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
+          <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
+        </div>
+      ))
+    ) : (
+      <p className="summary-empty">No product sold today</p>
+    )}
+  </div>
+
+  <div className="summary-list-section">
+    <h4>Current Stock</h4>
+
+    {today.currentProductStock?.length > 0 ? (
+      today.currentProductStock.map((item) => (
+        <div className="summary-product-row" key={item.productId}>
+          <strong>{item.productName}</strong>
+          <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
+          <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
+        </div>
+      ))
+    ) : (
+      <p className="summary-empty">No current stock</p>
+    )}
+  </div>
+</div>
+</div>
 
           <div className="panel summary-panel">
             <div className="panel-header">

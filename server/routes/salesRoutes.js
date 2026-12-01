@@ -1121,9 +1121,9 @@ const calculateOwnReturn = (returnDoc, salesById) => {
     const [sales, returns] = await Promise.all([
       
       Sale.find({ status: "COMPLETED" })
-        .select(
-          "invoiceDate grandTotal paidAmount otherCost discount items"
-        )
+.select(
+  "invoiceDate grandTotal paidAmount dueAmount paymentMethod otherCost discount items"
+)
         .lean(),
 
       SalesReturn.find({ status: "COMPLETED" })
@@ -1135,28 +1135,36 @@ const calculateOwnReturn = (returnDoc, salesById) => {
 const salesById = new Map(
   sales.map((sale) => [String(sale._id), sale])
 );
-    // ========================================
-    // ALL-TIME OWN SALES SUMMARY
-    // ========================================
 
-    let totalInvoices = 0;
-    let totalSales = 0;
-    let totalBags = 0;
-    let totalWeightKg = 0;
-    let totalOwnSaleProfit = 0;
+// ========================================
+// ALL-TIME OWN SALES SUMMARY
+// ========================================
 
-    for (const sale of sales) {
-      const own = calculateOwnSale(sale);
+let totalInvoices = 0;
+let totalSales = 0;
+let totalBags = 0;
+let totalWeightKg = 0;
+let totalOwnSaleProfit = 0;
 
-      if (!own) continue;
+for (const sale of sales) {
+  const own = calculateOwnSale(sale);
 
-      totalInvoices++;
-      totalSales += own.sales;
-      totalBags += own.bags;
-      totalWeightKg += own.weightKg;
-      totalOwnSaleProfit += own.profit;
-    }
+  totalInvoices++;
 
+  // OWN + COMMISSION product sales
+  totalSales += (sale.items || []).reduce(
+    (sum, item) =>
+      sum + num(item.productTotal) + num(item.labourTotal),
+    0
+  );
+
+  // নিচের হিসাবগুলো OWN-এর জন্যই থাকবে
+  if (!own) continue;
+
+  totalBags += own.bags;
+  totalWeightKg += own.weightKg;
+  totalOwnSaleProfit += own.profit;
+}
     // ========================================
     // ALL-TIME OWN RETURN SUMMARY
     // ========================================
@@ -1240,6 +1248,148 @@ const own = calculateOwnReturn(returnDoc, salesById);
       todayReturnAmount += own.amount;
       todayOwnReturnProfit += own.profit;
     }
+
+
+    // ========================================
+    // COMBINED DAILY SALES, PRODUCT & LABOUR
+    // OWN + COMMISSION
+    // ========================================
+
+    let todayCashSale = 0;
+    let todayDueSale = 0;
+    let todayLabourPayable = 0;
+let totalTodaySale = 0;
+let totalTodayReturn = 0;
+let todayCashRefund = 0;
+let todayDueAdjusted = 0;
+    const productSalesMap = new Map();
+
+    // Today's completed sales
+    for (const sale of sales) {
+      if (
+        !sale.invoiceDate ||
+        sale.invoiceDate < rangeStart ||
+        sale.invoiceDate >= rangeEndExclusive
+        
+      ) {
+        continue;
+      }
+      totalTodaySale += num(sale.grandTotal);
+      if (sale.paymentMethod === "CASH") {
+        todayCashSale += num(sale.paidAmount);
+      }
+
+      todayDueSale += num(sale.dueAmount);
+
+      for (const item of sale.items || []) {
+        const productId = String(item.productId);
+
+        const existing = productSalesMap.get(productId) || {
+          productId,
+          productName: item.productName || "Unknown Product",
+          bags: 0,
+          weightKg: 0,
+        };
+
+        existing.bags += num(item.bags);
+        existing.weightKg += num(item.weightKg);
+
+        productSalesMap.set(productId, existing);
+      }
+
+      todayLabourPayable += (sale.items || []).reduce(
+        (sum, item) => sum + num(item.labourTotal),
+        0
+      );
+    }
+
+    // Subtract today's sales returns
+    for (const returnDoc of returns) {
+      if (
+        !returnDoc.returnDate ||
+        returnDoc.returnDate < rangeStart ||
+        returnDoc.returnDate >= rangeEndExclusive
+      ) {
+        continue;
+      }
+totalTodayReturn += num(returnDoc.returnAmount);
+todayDueAdjusted += num(returnDoc.amountAdjusted);
+if (returnDoc.refundMethod === "CASH") {
+  todayCashRefund += num(returnDoc.refundAmount);
+}
+      for (const item of returnDoc.items || []) {
+        const productId = String(item.productId);
+
+        const existing = productSalesMap.get(productId) || {
+          productId,
+          productName: item.productName || "Unknown Product",
+          bags: 0,
+          weightKg: 0,
+        };
+
+        existing.bags -= num(item.bags);
+        existing.weightKg -= num(item.weightKg);
+
+        productSalesMap.set(productId, existing);
+      }
+
+      todayLabourPayable -= (returnDoc.items || []).reduce(
+        (sum, item) => sum + num(item.labourTotal),
+        0
+      );
+    }
+
+ const todayProductSales = Array.from(
+  productSalesMap.values()
+).map((item) => ({
+  ...item,
+  bags: Number(item.bags.toFixed(2)),
+  weightKg: Number(item.weightKg.toFixed(2)),
+}));
+
+    todayLabourPayable = Math.max(0, todayLabourPayable);
+
+
+    // ========================================
+    // PRODUCT-WISE CURRENT STOCK
+    // OWN + COMMISSION
+    // ========================================
+
+    const activeLots = await Lot.find({
+      status: "ACTIVE",
+      remainingBags: { $gt: 0 },
+    })
+      .select(
+        "productId productName remainingBags remainingWeightKg"
+      )
+      .lean();
+
+    const currentStockMap = new Map();
+
+    for (const lot of activeLots) {
+      const productId = String(lot.productId);
+
+      const existing = currentStockMap.get(productId) || {
+        productId,
+        productName: lot.productName || "Unknown Product",
+        bags: 0,
+        weightKg: 0,
+      };
+
+      existing.bags += num(lot.remainingBags);
+      existing.weightKg += num(lot.remainingWeightKg);
+
+      currentStockMap.set(productId, existing);
+    }
+
+    const currentProductStock = Array.from(
+      currentStockMap.values()
+    ).map((item) => ({
+      ...item,
+      bags: Number(item.bags.toFixed(2)),
+      weightKg: Number(item.weightKg.toFixed(2)),
+    }));
+
 
     // ========================================
     // CUSTOMER PAYMENT SUMMARY
@@ -1496,6 +1646,16 @@ const own = calculateOwnReturn(returnDoc, salesById);
           paid: money(todayPayment.totalPaid),
 
           saleDue: money(todaySaleDue),
+          totalSale: money(totalTodaySale - totalTodayReturn),
+      cashSale: money(todayCashSale - todayCashRefund),
+
+        dueSale: money(Math.max(0, todayDueSale - todayDueAdjusted)),
+
+          productSales: todayProductSales,
+
+          currentProductStock,
+
+          labourPayable: money(todayLabourPayable),
         },
 
         overall: {
