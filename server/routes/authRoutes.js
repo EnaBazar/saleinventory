@@ -3,11 +3,23 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import Admin from "../models/Admin.js";
 import requireAdmin from "../middleware/requireAdmin.js";
+import crypto from "crypto";
+import LoginSession from "../models/LoginSession.js";
+
+
+
 
 const router = express.Router();
 
 const COOKIE_NAME = "adminToken";
 const TOKEN_EXPIRES_IN = "12h";
+
+const SESSION_IDLE_TIMEOUT = 30 * 60 * 1000;
+
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
 
 function getCookieOptions() {
   return {
@@ -61,15 +73,24 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    const token = jwt.sign(
-      {
-        adminId: admin._id.toString(),
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: TOKEN_EXPIRES_IN,
-      }
-    );
+const token = jwt.sign(
+  {
+    adminId: admin._id.toString(),
+  },
+  process.env.JWT_SECRET,
+  {
+    expiresIn: TOKEN_EXPIRES_IN,
+  }
+);
+
+const now = new Date();
+
+await LoginSession.create({
+  adminId: admin._id,
+  tokenHash: hashToken(token),
+  lastActivityAt: now,
+  expiresAt: new Date(now.getTime() + SESSION_IDLE_TIMEOUT),
+});
 
     admin.lastLogin = new Date();
     await admin.save();
@@ -120,17 +141,67 @@ router.get("/me", requireAdmin, (req, res) => {
   });
 });
 
+
+// UPDATE ADMIN SESSION ACTIVITY
+router.post("/activity", requireAdmin, async (req, res) => {
+  try {
+    const now = new Date();
+
+    await LoginSession.updateOne(
+      {
+        _id: req.admin.sessionId,
+        tokenHash: req.admin.tokenHash,
+      },
+      {
+        $set: {
+          lastActivityAt: now,
+          expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
+        },
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Session activity updated",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Session activity update failed",
+    });
+  }
+});
+
 // ======================================
 // ADMIN LOGOUT
 // POST /api/auth/logout
 // ======================================
-router.post("/logout", (req, res) => {
-  res.clearCookie(COOKIE_NAME, getCookieOptions());
 
-  return res.status(200).json({
-    success: true,
-    message: "Logout successful",
-  });
+router.post("/logout", async (req, res) => {
+  try {
+    const token = req.cookies?.[COOKIE_NAME];
+
+    if (token) {
+      await LoginSession.deleteOne({
+        tokenHash: hashToken(token),
+      });
+    }
+
+    res.clearCookie(COOKIE_NAME, getCookieOptions());
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+    });
+  } catch (error) {
+    res.clearCookie(COOKIE_NAME, getCookieOptions());
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+    });
+  }
 });
+
 
 export default router;

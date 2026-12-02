@@ -23,11 +23,7 @@ import FinancialSummary from "./components/FinancialSummary";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
-
-
-
 const API = "/api";
-
 // Keep numeric inputs English-digit only without affecting Bangla text fields.
 
 function handleEnglishNumericInput(event) {
@@ -58,9 +54,6 @@ function handleEnglishNumericInput(event) {
   input.value = value;
 }
 
-
-
-
 const navigation = [
   {
     title: "MAIN MENU",
@@ -68,8 +61,18 @@ const navigation = [
       { label: "Dashboard", icon: LayoutDashboard },
       { label: "Business Overview", icon: BarChart3 },
       { label: "Products", icon: Package },
+      { label: "Purchases", icon: ShoppingBag },
       { label: "Categories", icon: Tags },
-     
+     {
+  label: "Customers",
+  icon: Users,
+  children: [
+   { label: "Customer List", icon: Users },
+  { label: "Customer Due Summary", icon: FileText },
+  { label: "Customer Payment", icon: Wallet },
+  ],
+},
+{ label: "Suppliers", icon: Truck },
 
 {
   label: "Sales",
@@ -92,6 +95,34 @@ const navigation = [
     { label: "OWN Profit / Loss", icon: Wallet },
   ],
 },
+  {
+        label: "Commission",
+        icon: FileText,
+        children: [
+          { label: "Commission Management", icon: FileText },
+          { label: "Commission History", icon: ClipboardList },
+          { label: "Commission Reports", icon: BarChart3 },
+        ],
+      },
+
+{
+  label: "Expenses",
+  icon: Wallet,
+  children: [
+  { label: "New Expense Entry", icon: Plus },
+  { label: "Expense Categories", icon: Tags },
+  { label: "Expense History & Search", icon: ClipboardList },
+  { label: "Date-wise Expense Report", icon: CalendarDays },
+{ label: "Category-wise Expense Report", icon: ChartNoAxesColumn },
+],
+},
+    ],
+  },
+
+
+  {
+    title: "MANAGEMENT",
+    items: [
 {
   label: "Daily Cash Book",
   icon: CalendarDays,
@@ -101,26 +132,9 @@ const navigation = [
       { label: "Daily Account Closing", icon: ClipboardList },
            { label: "Financial Summary", icon: Wallet },
   ],
-},
+},  
 
-      { label: "Purchases", icon: ShoppingBag },
 {
-  label: "Customers",
-  icon: Users,
-  children: [
-   { label: "Customer List", icon: Users },
-  { label: "Customer Due Summary", icon: FileText },
-  { label: "Customer Payment", icon: Wallet },
-  ],
-},
-      { label: "Suppliers", icon: Truck },
-    ],
-  },
-  {
-    title: "MANAGEMENT",
-    items: [
-  
-      {
   label: "Inventory",
   icon: Warehouse,
   children: [
@@ -134,17 +148,8 @@ const navigation = [
   
   ],
 },
-      {
-        label: "Commission",
-        icon: FileText,
-        children: [
-          { label: "Commission Management", icon: FileText },
-          { label: "Commission History", icon: ClipboardList },
-          { label: "Commission Reports", icon: BarChart3 },
-        ],
-      },
-     
-      {
+    
+{
   label: "Accounts",
   icon: Wallet,
   children: [
@@ -152,20 +157,6 @@ const navigation = [
   { label: "Account Transactions", icon: Wallet },
   { label: "Transaction History", icon: ClipboardList },
   { label: "Account Statement & Reports", icon: ClipboardList },
-],
-},
-
-
-
-{
-  label: "Expenses",
-  icon: Wallet,
-  children: [
-  { label: "New Expense Entry", icon: Plus },
-  { label: "Expense Categories", icon: Tags },
-  { label: "Expense History & Search", icon: ClipboardList },
-  { label: "Date-wise Expense Report", icon: CalendarDays },
-{ label: "Category-wise Expense Report", icon: ChartNoAxesColumn },
 ],
 },
 
@@ -357,7 +348,77 @@ function App() {
   const [activePage, setActivePage] = useState("Dashboard");
 
   const [dashboardLiveData, setDashboardLiveData] = useState(null);
-  const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
+ const [adminUser, setAdminUser] = useState(null);
+const [authChecking, setAuthChecking] = useState(true);
+ 
+useEffect(() => {
+  if (authChecking || !adminUser) return;
+
+const IDLE_LIMIT = 5 * 60 * 1000;
+  const ACTIVITY_INTERVAL = 60 * 1000;
+
+  let idleTimer;
+  let lastActivitySent = 0;
+  let loggedOut = false;
+
+  const logoutFromIdle = () => {
+    if (loggedOut) return;
+    loggedOut = true;
+    setAdminUser(null);
+  };
+
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+
+    idleTimer = setTimeout(() => {
+      logoutFromIdle();
+    }, IDLE_LIMIT);
+  };
+
+  const handleActivity = () => {
+    resetIdleTimer();
+
+    const now = Date.now();
+
+    if (now - lastActivitySent < ACTIVITY_INTERVAL) return;
+
+    lastActivitySent = now;
+
+    apiRequest("/auth/activity", {
+      method: "POST",
+    }).catch(() => {
+      logoutFromIdle();
+    });
+  };
+
+  const events = [
+    "click",
+    "keydown",
+    "input",
+    "change",
+    "scroll",
+    "touchstart",
+    "pointerdown",
+  ];
+
+  events.forEach((event) => {
+    window.addEventListener(event, handleActivity, { passive: true });
+  });
+
+  resetIdleTimer();
+
+  return () => {
+    clearTimeout(idleTimer);
+
+    events.forEach((event) => {
+      window.removeEventListener(event, handleActivity);
+    });
+  };
+}, [adminUser, authChecking]);
+
+
+
+const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
   const [dashboardLiveError, setDashboardLiveError] = useState("");
 
   const getBusinessBDDate = () => new Intl.DateTimeFormat("en-CA", {
@@ -391,7 +452,7 @@ function App() {
   }, [activePage]);
 
   useEffect(() => {
-    if (activePage !== "Dashboard") return;
+if (authChecking || !adminUser || activePage !== "Dashboard") return;
     let cancelled = false;
 
     async function loadDashboardLiveData() {
@@ -472,7 +533,7 @@ const financialSummary = valueAt(1) || {};
 
     loadDashboardLiveData();
     return () => { cancelled = true; };
-  }, [activePage]);
+}, [activePage, adminUser, authChecking]);
 
 
 
@@ -916,8 +977,7 @@ useEffect(() => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 // ADMIN AUTHENTICATION
-const [adminUser, setAdminUser] = useState(null);
-const [authChecking, setAuthChecking] = useState(true);
+
 
 // MANAGER MANAGEMENT
 const [managers, setManagers] = useState([]);
@@ -4064,17 +4124,12 @@ const salesPreviousDue =
       );
 
 const salesTotalPayable = salesPreviousDue + salesGrandTotal;
-
 const salesPaidAmount = Number(salesForm.paidAmount || 0);
-
 const salesDueAmount = salesTotalPayable - salesPaidAmount;
-
 
 // ======================================
 // SAVE SALES INVOICE
 // ======================================
-
-
 
 async function saveSalesInvoice() {
   if (!selectedSalesCustomer) {
@@ -4105,10 +4160,7 @@ async function saveSalesInvoice() {
     return;
   }
 
-  // =====================================
   // VALIDATE PAYMENT ACCOUNT
-  // =====================================
-
   const requiresAccount =
     salesPaidAmount > 0 &&
     ["CASH", "BANK", "BKASH"].includes(
@@ -4136,20 +4188,14 @@ async function saveSalesInvoice() {
     }
   }
 
-  // =====================================
   // OPEN PRINT WINDOW
-  // =====================================
-
   const printWindow = window.open(
     "",
     "_blank",
     "width=420,height=700"
   );
 
-  // =====================================
   // CREATE PAYLOAD
-  // =====================================
-
   const payload = {
     customerId: selectedSalesCustomer._id,
     invoiceDate: salesForm.invoiceDate,
@@ -4206,10 +4252,7 @@ async function saveSalesInvoice() {
       "Sales Invoice সফলভাবে তৈরি হয়েছে"
     );
 
-    // =====================================
     // AUTO PRINT SALES INVOICE
-    // =====================================
-
     if (printWindow && sale) {
       const money = (value) =>
         Number(value || 0).toLocaleString("en-BD", {
@@ -4234,6 +4277,18 @@ async function saveSalesInvoice() {
             "en-GB"
           )
         : "";
+
+      // DUE / PAYMENT STATUS
+      const dueAmount = Number(
+        sale.dueAmount ??
+        (
+          Number(sale.totalPayable || 0) -
+          Number(sale.paidAmount || 0)
+        )
+      );
+
+      const paymentStatus =
+        dueAmount <= 0 ? "নগদ" : "বাকি";
 
       const itemRows = (sale.items || [])
         .map(
@@ -4275,7 +4330,10 @@ async function saveSalesInvoice() {
               width: 3.5in;
               margin: 0;
               padding: 0;
-              font-family: Arial, sans-serif;
+              font-family:
+                "Noto Sans Bengali",
+                "SolaimanLipi",
+                sans-serif;
               color: #111;
               font-size: 10px;
             }
@@ -4415,6 +4473,20 @@ async function saveSalesInvoice() {
               padding-top: 6px;
             }
 
+            /* NAGAD / BAKI STAMP */
+            .payment-stamp {
+              width: 150px;
+              margin: 22px auto 12px;
+              padding: 10px 15px;
+              border: 3px solid #000;
+              color: #000;
+              font-size: 30px;
+              font-weight: 900;
+              text-align: center;
+              line-height: 1.4;
+              letter-spacing: 2px;
+            }
+
             .footer {
               text-align: center;
               border-top: 1px dashed #555;
@@ -4429,30 +4501,33 @@ async function saveSalesInvoice() {
           <div class="invoice">
 
             <div class="header">
-              <h2>SALES INVOICE</h2>
+              <h2>বিক্রয় চালান</h2>
               <p>${escapeHTML(sale.invoiceNumber || "")}</p>
             </div>
 
             <div class="invoice-info">
-              <span>Date: ${escapeHTML(invoiceDate)}</span>
-              <span>Invoice: ${escapeHTML(sale.status || "COMPLETED")}</span>
+              <span>তারিখ: ${escapeHTML(invoiceDate)}</span>
+              <span>চালান: ${escapeHTML(sale.status || "COMPLETED")}</span>
             </div>
 
             <div class="customer">
               <strong>${escapeHTML(sale.customerName)}</strong>
+
               ${
                 sale.companyName
                   ? `<div>${escapeHTML(sale.companyName)}</div>`
                   : ""
               }
+
               ${
                 sale.customerMobile
-                  ? `<div>Mobile: ${escapeHTML(sale.customerMobile)}</div>`
+                  ? `<div>মোবাইল: ${escapeHTML(sale.customerMobile)}</div>`
                   : ""
               }
+
               ${
                 sale.customerAddress
-                  ? `<div>Address: ${escapeHTML(sale.customerAddress)}</div>`
+                  ? `<div>ঠিকানা: ${escapeHTML(sale.customerAddress)}</div>`
                   : ""
               }
             </div>
@@ -4460,11 +4535,11 @@ async function saveSalesInvoice() {
             <table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th class="center">Bag</th>
-                  <th class="right">KG</th>
-                  <th class="right">Rate</th>
-                  <th class="right">Total</th>
+                  <th>পণ্য</th>
+                  <th class="center">বস্তা</th>
+                  <th class="right">কেজি</th>
+                  <th class="right">দর</th>
+                  <th class="right">মোট</th>
                 </tr>
               </thead>
 
@@ -4476,59 +4551,63 @@ async function saveSalesInvoice() {
             <div class="summary">
 
               <div class="summary-row">
-                <span>Product Total</span>
+                <span>পণ্যের মোট</span>
                 <strong>${money(sale.productTotal)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Commission</span>
+                <span>কমিশন</span>
                 <strong>${money(sale.totalCommission)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Labour</span>
+                <span>শ্রমিক খরচ</span>
                 <strong>${money(sale.totalLabour)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Other Cost</span>
+                <span>অন্যান্য খরচ</span>
                 <strong>${money(sale.otherCost)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Discount</span>
+                <span>ছাড়</span>
                 <strong>${money(sale.discount)}</strong>
               </div>
 
               <div class="summary-row grand">
-                <span>Grand Total</span>
+                <span>সর্বমোট</span>
                 <strong>${money(sale.grandTotal)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Previous Due</span>
+                <span>পূর্বের বকেয়া</span>
                 <strong>${money(sale.previousDue)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Total Payable</span>
+                <span>মোট পাওনা</span>
                 <strong>${money(sale.totalPayable)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Paid Amount</span>
+                <span>জমা</span>
                 <strong>${money(sale.paidAmount)}</strong>
               </div>
 
               <div class="summary-row due">
-                <span>Due Amount</span>
-                <strong>${money(sale.dueAmount)}</strong>
+                <span>বকেয়া</span>
+                <strong>${money(dueAmount)}</strong>
               </div>
 
             </div>
 
+            <div class="payment-stamp">
+              ${paymentStatus}
+            </div>
+
             <div class="footer">
-              Thank You
+              ধন্যবাদ, আবার আসবেন।
             </div>
 
           </div>
@@ -4538,9 +4617,17 @@ async function saveSalesInvoice() {
 
       printWindow.document.close();
 
+      // PRINT FINISHED / CANCELLED
+      printWindow.onafterprint = () => {
+        printWindow.close();
+        setActivePage("Sales Invoice History");
+      };
+
       setTimeout(() => {
-        printWindow.focus();
-        printWindow.print();
+        if (!printWindow.closed) {
+          printWindow.focus();
+          printWindow.print();
+        }
       }, 500);
 
     } else if (!printWindow) {
@@ -4549,10 +4636,7 @@ async function saveSalesInvoice() {
       );
     }
 
-    // =====================================
     // RESET AND RELOAD
-    // =====================================
-
     setShowSalesForm(false);
     resetSalesForm();
 
@@ -4576,14 +4660,11 @@ async function saveSalesInvoice() {
   }
 }
 
-
-
 // Open New Sales Invoice
 function openSalesForm() {
   resetSalesForm();
   setShowSalesForm(true);
 }
-
 // View Sales Invoice Details
 async function loadSalesDetails(invoiceId) {
   try {
@@ -4601,7 +4682,6 @@ async function loadSalesDetails(invoiceId) {
     setSalesDetailsLoading(false);
   }
 }
-
 // ========================================
 // LOAD SALES RETURN DETAILS
 // ========================================
@@ -4663,8 +4743,6 @@ async function loadSalesReturnDetails(invoiceId) {
     setSalesReturnLoading(false);
   }
 }
-
-
 // ========================================
 // UPDATE SALES RETURN ITEM
 // ========================================
@@ -4694,12 +4772,9 @@ function updateSalesReturnItem(index, field, value) {
     })
   );
 }
-
-
 // ========================================
 // SUBMIT SALES RETURN
 // ========================================
-
 async function submitSalesReturn() {
   try {
     if (!selectedSalesReturn?._id) {
@@ -4784,8 +4859,6 @@ async function submitSalesReturn() {
     setSalesReturnSubmitting(false);
   }
 }
-
-
 // ========================================
 // SALES RETURN FINANCIAL CALCULATION
 // ========================================
@@ -4849,10 +4922,6 @@ const salesReturnCalculation = (() => {
     remainingDue: Math.max(0, previousDue - amountAdjusted),
   };
 })();
-
-
-
-
 
 async function editSalesInvoice(invoiceId) {
   try {
@@ -5343,7 +5412,6 @@ setCommissionReports({
   }
 }
 
-
 async function loadLots() {
   try {
     setLotLoading(true);
@@ -5399,7 +5467,6 @@ async function loadActivities(page = 1, resetFilters = false) {
   }
 }
 
-
 useEffect(() => {
   if (activePage === "Purchases") {
     loadPurchasePaymentReport();
@@ -5430,7 +5497,6 @@ useEffect(() => {
 }, [activePage]);
 
 // Load OWN Sales Reports when report page opens
-
 
 useEffect(() => {
   const reportPages = {
@@ -5518,7 +5584,6 @@ useEffect(() => {
   loadOwnSalesReport(reportType, from, to);
 
 }, [activePage]);
-
 
 const purchaseTotalAmount =
   purchaseForm.productId &&
@@ -16064,7 +16129,7 @@ function renderStockTransactionHistory() {
         <title>Stock Transaction History</title>
         <style>
           body {
-            font-family: Arial, sans-serif;
+          font-family: "Noto Sans Bengali", "SolaimanLipi", sans-serif;
             padding: 20px;
             color: #111827;
           }
@@ -21281,62 +21346,96 @@ const invoiceProfit = (invoice.items || []).reduce(
                 gap: 10,
                 alignItems: "end",
               }}>
-                <div style={{ position: "relative" }}>
-                  <label style={fieldLabel}>Customer Name / Mobile *</label>
-                  <input
-                    style={compactInput}
-                    placeholder="Search customer name or mobile..."
-                    value={salesCustomerSearch}
-                    onChange={(e) => searchSalesCustomers(e.target.value)}
-                    onFocus={() => setShowSalesCustomerOptions(true)}
-                  />
+                
+<div style={{ position: "relative" }}>
+  <div style={{
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 5,
+  }}>
+    <label style={fieldLabel}>
+      Customer Name / Mobile *
+    </label>
 
-                  {salesCustomerLoading && (
-                    <small style={{ color: "#64748b" }}>Searching customers...</small>
-                  )}
+    <button
+      type="button"
+      className="primary-button"
+      onClick={() => openCustomerForm()}
+      style={{
+        padding: "6px 10px",
+        fontSize: 11,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Plus size={14} /> নতুন কাস্টমার
+    </button>
+  </div>
 
-                  {showSalesCustomerOptions && salesCustomerOptions.length > 0 && (
-                    <div style={{
-                      position: "absolute",
-                      top: "100%",
-                      left: 0,
-                      right: 0,
-                      zIndex: 30,
-                      background: "#fff",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 7,
-                      maxHeight: 220,
-                      overflowY: "auto",
-                      boxShadow: "0 6px 18px rgba(15,23,42,.12)",
-                    }}>
-                      {salesCustomerOptions.map((customer) => (
-                        <button
-                          type="button"
-                          key={customer._id}
-                          onClick={() => selectSalesCustomer(customer)}
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            padding: "9px 11px",
-                            textAlign: "left",
-                            border: "none",
-                            borderBottom: "1px solid #f1f5f9",
-                            background: "#fff",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <strong style={{ fontSize: 12 }}>
-                            {customer.customerName}
-                          </strong>
-                          <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
-                            {customer.mobile || "-"}
-                            {customer.companyName ? ` | ${customer.companyName}` : ""}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+  <input
+    style={compactInput}
+    placeholder="Search customer name or mobile..."
+    value={salesCustomerSearch}
+    onChange={(e) => searchSalesCustomers(e.target.value)}
+    onFocus={() => setShowSalesCustomerOptions(true)}
+  />
+
+  {salesCustomerLoading && (
+    <small style={{ color: "#64748b" }}>
+      Searching customers...
+    </small>
+  )}
+
+  {showSalesCustomerOptions && salesCustomerOptions.length > 0 && (
+    <div style={{
+      position: "absolute",
+      top: "100%",
+      left: 0,
+      right: 0,
+      zIndex: 30,
+      background: "#fff",
+      border: "1px solid #cbd5e1",
+      borderRadius: 7,
+      maxHeight: 220,
+      overflowY: "auto",
+      boxShadow: "0 6px 18px rgba(15,23,42,.12)",
+    }}>
+      {salesCustomerOptions.map((customer) => (
+        <button
+          type="button"
+          key={customer._id}
+          onClick={() => selectSalesCustomer(customer)}
+          style={{
+            display: "block",
+            width: "100%",
+            padding: "9px 11px",
+            textAlign: "left",
+            border: "none",
+            borderBottom: "1px solid #f1f5f9",
+            background: "#fff",
+            cursor: "pointer",
+          }}
+        >
+          <strong style={{ fontSize: 12 }}>
+            {customer.customerName}
+          </strong>
+
+          <div style={{
+            fontSize: 11,
+            color: "#64748b",
+            marginTop: 2,
+          }}>
+            {customer.mobile || "-"}
+            {customer.companyName
+              ? ` | ${customer.companyName}`
+              : ""}
+          </div>
+        </button>
+      ))}
+    </div>
+  )}
+</div>
 
                 <div>
                   <label style={fieldLabel}>Invoice Date *</label>
@@ -36649,10 +36748,10 @@ async function handleAdminLogout() {
       {showForm && activePage === "Products" && renderProductModal()}
      
       {showForm && activePage === "Suppliers" && renderSupplierModal()}
-{showCustomerForm &&
-  (activePage === "Customer List" ||
-    activePage === "Customer Due Summary") &&
-  renderCustomerModal()}
+
+{showCustomerForm && renderCustomerModal()}
+
+
       {showPaymentForm && renderSupplierPaymentModal()}
 {showCustomerPaymentForm &&
   (activePage === "Customer List" ||

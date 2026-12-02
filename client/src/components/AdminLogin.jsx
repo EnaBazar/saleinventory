@@ -82,7 +82,7 @@ export default function AdminLogin({ apiRequest, onLogin }) {
           color: "#7b8494",
           marginBottom: 28,
         }}>
-          Sign in to access your ERP Dashboard
+          Sign in to access your Makkah Traders Dashboard
         </p>
 
         <form onSubmit={handleLogin}>
@@ -200,7 +200,7 @@ export default function AdminLogin({ apiRequest, onLogin }) {
           marginTop: 25,
           marginBottom: 0,
         }}>
-          Secure ERP Admin Access
+          Secure Makkah Traders Admin Access
         </p>
       </div>
     </div>
