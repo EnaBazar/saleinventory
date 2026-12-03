@@ -55,6 +55,7 @@ function handleEnglishNumericInput(event) {
 }
 
 const navigation = [
+  
   {
     title: "MAIN MENU",
     items: [
@@ -81,18 +82,6 @@ const navigation = [
     { label: "Sales Dashboard", icon: LayoutDashboard },
     { label: "New Sales Invoice", icon: Plus },
     { label: "Sales Invoice History", icon: ClipboardList },
-    { label: "Sales Collection", icon: Wallet },
-
-    { label: "Daily Sales Summary", icon: BarChart3 },
-    { label: "Weekly Sales Summary", icon: BarChart3 },
-    { label: "Monthly Sales Summary", icon: BarChart3 },
-    { label: "Yearly Sales Summary", icon: BarChart3 },
-
-    { label: "Lot Wise Sales", icon: Package },
-    { label: "Product Wise Sales", icon: Package },
-    { label: "Category Wise Sales", icon: Tags },
-    { label: "Supplier Wise Sales", icon: Truck },
-    { label: "OWN Profit / Loss", icon: Wallet },
   ],
 },
   {
@@ -128,9 +117,9 @@ const navigation = [
   icon: CalendarDays,
   children: [
     { label: "Cash Book Report", icon: ClipboardList },
-        { label: "Daily Stock Checking", icon: ClipboardList },
-      { label: "Daily Account Closing", icon: ClipboardList },
-           { label: "Financial Summary", icon: Wallet },
+    { label: "Daily Stock Checking", icon: ClipboardList },
+    { label: "Daily Account Closing", icon: ClipboardList },
+    { label: "Financial Summary", icon: Wallet },
   ],
 },  
 
@@ -173,12 +162,38 @@ const navigation = [
     { label: "Loan Adjustment & Correction", icon: ClipboardList },
   ],
 },
-      { label: "Reports", icon: BarChart3 },
+
+
+{
+  label: "Sales Reports",
+  icon: CalendarDays,
+  children: [
+     
+
+    { label: "Daily Sales Summary", icon: BarChart3 },
+    { label: "Weekly Sales Summary", icon: BarChart3 },
+    { label: "Monthly Sales Summary", icon: BarChart3 },
+    { label: "Yearly Sales Summary", icon: BarChart3 },
+
+    { label: "Lot Wise Sales", icon: Package },
+    { label: "Product Wise Sales", icon: Package },
+    { label: "Category Wise Sales", icon: Tags },
+    { label: "Supplier Wise Sales", icon: Truck },
+    { label: "OWN Profit / Loss", icon: Wallet },
+
+  ],
+},  
+
       { label: "Activity Log", icon: ClipboardList },
       { label: "Settings", icon: Settings, children: [{ label: "Manager Management", icon: Users }] },
     ],
   },
  ];
+
+
+
+
+
 
 const MANAGER_MODULE_KEYS = {
   "Dashboard": "dashboard",
@@ -346,7 +361,8 @@ const fieldStyle = {
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
-
+const [globalSearch, setGlobalSearch] = useState("");
+const [globalSearchIndex, setGlobalSearchIndex] = useState(0);
   const [dashboardLiveData, setDashboardLiveData] = useState(null);
  const [adminUser, setAdminUser] = useState(null);
 const [authChecking, setAuthChecking] = useState(true);
@@ -860,6 +876,7 @@ useEffect(() => {
     const shortcuts = {
       d: "Dashboard",
       s: "Sales Dashboard",
+      l:"Sales Invoice History",
       n: "New Sales Invoice",
       p: "Purchases",
       i: "Inventory Dashboard",
@@ -7357,128 +7374,316 @@ function renderSupplierPaymentModal() {
   };
 
   return (
-    <div style={modalOverlayStyle}>
-      <div
-        style={{
-          ...modalStyle,
-          maxWidth: 560,
-          width: "95%",
-          borderRadius: 16,
-          overflow: "hidden",
-          padding: 0,
-        }}
-      >
-        {/* HEADER */}
-        <div
+   
+<div style={modalOverlayStyle}>
+  <div
+    style={{
+      ...modalStyle,
+      width: "95%",
+      maxWidth: 600,
+      padding: 0,
+      borderRadius: 18,
+      overflow: "hidden",
+      background: "#fff",
+      boxShadow: "0 24px 70px rgba(15, 23, 42, 0.22)",
+      border: "1px solid #e2e8f0",
+    }}
+  >
+    {/* HEADER */}
+    <div
+      style={{
+        padding: "20px 24px",
+        background: "linear-gradient(135deg, #172554, #1e40af)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+      }}
+    >
+      <div>
+        <h2
           style={{
-            padding: "20px 22px",
-            background: "#fff",
-            borderBottom: "1px solid #e2e8f0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            margin: 0,
+            color: "#fff",
+            fontSize: 21,
+            fontWeight: 750,
+            letterSpacing: "-0.4px",
           }}
         >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 21, color: "#1e293b" }}>
-              Supplier Payment
-            </h2>
-            <p
-              style={{
-                margin: "5px 0 0",
-                fontSize: 13,
-                color: "#64748b",
-              }}
-            >
-              Record supplier payment
-            </p>
-          </div>
+          Supplier Payment
+        </h2>
 
-          <button
-            type="button"
-            onClick={() => setShowPaymentForm(false)}
-            style={{
-              border: "none",
-              background: "#f1f5f9",
-              borderRadius: 9,
-              width: 36,
-              height: 36,
-              cursor: "pointer",
-              color: "#475569",
-            }}
-          >
-            <X size={19} />
-          </button>
-        </div>
+        <p
+          style={{
+            margin: "5px 0 0",
+            color: "#dbeafe",
+            fontSize: 13,
+          }}
+        >
+          Record and manage supplier payment
+        </p>
+      </div>
 
-        <form onSubmit={submitSupplierPayment}>
+      <button
+        type="button"
+        onClick={() => setShowPaymentForm(false)}
+        style={{
+          width: 38,
+          height: 38,
+          border: "1px solid rgba(255,255,255,0.25)",
+          borderRadius: 10,
+          background: "rgba(255,255,255,0.12)",
+          color: "#fff",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <X size={19} />
+      </button>
+    </div>
+
+    <form onSubmit={submitSupplierPayment}>
+      <div
+        style={{
+          padding: 22,
+          maxHeight: "70vh",
+          overflowY: "auto",
+          background: "#f8fafc",
+        }}
+      >
+        {/* SUPPLIER INFORMATION */}
+        <div
+          style={{
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
           <div
             style={{
-              padding: 22,
-              maxHeight: "70vh",
-              overflowY: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 17,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
             }}
           >
-            {/* SUPPLIER INFORMATION */}
             <div
               style={{
-                padding: 17,
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: 12,
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#fff7ed",
+                color: "#ea580c",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
               }}
             >
-              <h3 style={sectionTitleStyle}>
-                Supplier Information
-              </h3>
+              S
+            </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
-                  Supplier Name
-                </div>
-                <strong style={{ color: "#1e293b", fontSize: 16 }}>
-                  {paymentSupplier?.supplierName || "-"}
-                </strong>
-              </div>
-
-              <div
+            <div>
+              <h3
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 12,
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
                 }}
               >
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Address
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentSupplier?.address || "-"}
-                  </div>
-                </div>
+                Supplier Information
+              </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Supplier payment details
+              </p>
+            </div>
+          </div>
 
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Mobile Number
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentSupplier?.mobile || "-"}
-                  </div>
-                </div>
+          <div style={{ marginBottom: 16 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#64748b",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.6px",
+                marginBottom: 5,
+              }}
+            >
+              Supplier Name
+            </div>
+
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 750,
+                color: "#172554",
+              }}
+            >
+              {paymentSupplier?.supplierName || "-"}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                ADDRESS
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {paymentSupplier?.address || "-"}
               </div>
             </div>
 
-            {/* PAYMENT DETAILS */}
-            <div style={{ marginTop: 22 }}>
-              <h3 style={sectionTitleStyle}>
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                MOBILE NUMBER
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                }}
+              >
+                {paymentSupplier?.mobile || "-"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PAYMENT DETAILS */}
+        <div
+          style={{
+            marginTop: 18,
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 18,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
+            }}
+          >
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#ecfdf5",
+                color: "#059669",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
+              }}
+            >
+              ৳
+            </div>
+
+            <div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
+                }}
+              >
                 Payment Details
               </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Enter supplier payment information
+              </p>
+            </div>
+          </div>
 
-              <label style={labelStyle}>
-                Payment Amount (৳)
-              </label>
+          {/* PAYMENT AMOUNT */}
+          <div style={{ marginBottom: 18 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 13,
+                color: "#334155",
+                fontWeight: 700,
+                marginBottom: 8,
+              }}
+            >
+              Payment Amount (৳) <span style={{ color: "#dc2626" }}>*</span>
+            </label>
 
-              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
+            <div style={{ position: "relative" }}>
+              <span
+                style={{
+                  position: "absolute",
+                  left: 15,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  fontSize: 21,
+                  fontWeight: 800,
+                  color: "#15803d",
+                }}
+              >
+                ৳
+              </span>
+
+              <input
+                onChangeCapture={handleEnglishNumericInput}
+                data-numeric-kind="decimal"
+                inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -7486,10 +7691,17 @@ function renderSupplierPaymentModal() {
                 placeholder="Enter payment amount"
                 style={{
                   ...paymentInputStyle,
-                  fontSize: 19,
-                  fontWeight: 700,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  minHeight: 56,
+                  paddingLeft: 43,
+                  fontSize: 22,
+                  fontWeight: 800,
                   color: "#15803d",
-                  minHeight: 50,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  borderRadius: 11,
+                  outlineColor: "#16a34a",
                 }}
                 value={paymentForm.amount}
                 onChange={(e) =>
@@ -7499,179 +7711,319 @@ function renderSupplierPaymentModal() {
                   })
                 }
               />
+            </div>
+          </div>
 
-              <div
+          {/* PAYMENT METHOD + DATE */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 14,
+              marginBottom: 17,
+            }}
+          >
+            <div>
+              <label
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 14,
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
                 }}
               >
-                <div>
-                  <label style={labelStyle}>
-                    Payment Method
-                  </label>
-
-                  <select
-                    style={paymentInputStyle}
-                    value={paymentForm.paymentMethod}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        paymentMethod: e.target.value,
-                        accountId: "",
-                      })
-                    }
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="BANK">Bank</option>
-                    <option value="BKASH">bKash</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Transaction Date
-                  </label>
-
-                  <input
-                    type="date"
-                    required
-                    style={paymentInputStyle}
-                    value={paymentForm.transactionDate}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        transactionDate: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* PAYMENT ACCOUNT */}
-              {["CASH", "BANK", "BKASH"].includes(paymentForm.paymentMethod) && (
-                <div>
-                  <label style={labelStyle}>
-                    Payment Account
-                  </label>
-
-                  <select
-                    style={paymentInputStyle}
-                    value={paymentForm.accountId}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        accountId: e.target.value,
-                      })
-                    }
-                    disabled={accountLoading}
-                    required
-                  >
-                    <option value="">
-                      {accountLoading
-                        ? "Loading Accounts..."
-                        : "Select Account"}
-                    </option>
-
-                    {accounts
-                      .filter(
-                        (account) =>
-                          account.isActive !== false &&
-                          account.accountType === paymentForm.paymentMethod
-                      )
-                      .map((account) => (
-                        <option key={account._id} value={account._id}>
-                          {account.accountName}
-                          {account.bankName ? ` - ${account.bankName}` : ""}
-                          {account.accountNumber
-                            ? ` (${account.accountNumber})`
-                            : ""}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
-
-              {/* TRANSACTION ID */}
-              <label style={labelStyle}>
-                Transaction ID
+                Payment Method <span style={{ color: "#dc2626" }}>*</span>
               </label>
 
-              <div
+              <select
                 style={{
                   ...paymentInputStyle,
-                  minHeight: 43,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 12px",
-                  background: "#f1f5f9",
-                  color: "#64748b",
-                  border: "1px solid #e2e8f0",
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  background: "#fff",
                 }}
-              >
-                <span>Auto Generated on Save</span>
-                <span style={{ fontSize: 11 }}>
-                  AUTO
-                </span>
-              </div>
-
-              {/* NOTES */}
-              <label style={labelStyle}>
-                Notes
-              </label>
-
-              <textarea
-                style={{
-                  ...paymentInputStyle,
-                  minHeight: 85,
-                  resize: "vertical",
-                }}
-                rows="3"
-                placeholder="Write payment notes..."
-                value={paymentForm.notes}
+                value={paymentForm.paymentMethod}
                 onChange={(e) =>
                   setPaymentForm({
                     ...paymentForm,
-                    notes: e.target.value,
+                    paymentMethod: e.target.value,
+                    accountId: "",
+                  })
+                }
+              >
+                <option value="CASH">Cash</option>
+                <option value="BANK">Bank</option>
+                <option value="BKASH">bKash</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
+                }}
+              >
+                Transaction Date <span style={{ color: "#dc2626" }}>*</span>
+              </label>
+
+              <input
+                type="date"
+                required
+                style={{
+                  ...paymentInputStyle,
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  boxSizing: "border-box",
+                }}
+                value={paymentForm.transactionDate}
+                onChange={(e) =>
+                  setPaymentForm({
+                    ...paymentForm,
+                    transactionDate: e.target.value,
                   })
                 }
               />
             </div>
           </div>
 
-          {/* FOOTER */}
-          <div
-            style={{
-              padding: "16px 22px",
-              borderTop: "1px solid #e2e8f0",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 10,
-              background: "#fff",
-              flexWrap: "wrap",
-            }}
-          >
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setShowPaymentForm(false)}
+          {/* PAYMENT ACCOUNT */}
+          {["CASH", "BANK", "BKASH"].includes(paymentForm.paymentMethod) && (
+            <div
+              style={{
+                marginBottom: 17,
+                padding: 15,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderRadius: 11,
+              }}
             >
-              Cancel
-            </button>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 13,
+                  fontWeight: 750,
+                  color: "#1e40af",
+                  marginBottom: 8,
+                }}
+              >
+                Payment Account
+                <span style={{ color: "#dc2626" }}> *</span>
+              </label>
 
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={paymentLoading || accountLoading}
+              <select
+                style={{
+                  ...paymentInputStyle,
+                  width: "100%",
+                  minHeight: 46,
+                  boxSizing: "border-box",
+                  borderRadius: 9,
+                  border: "1px solid #bfdbfe",
+                  background: "#fff",
+                }}
+                value={paymentForm.accountId}
+                onChange={(e) =>
+                  setPaymentForm({
+                    ...paymentForm,
+                    accountId: e.target.value,
+                  })
+                }
+                disabled={accountLoading}
+                required
+              >
+                <option value="">
+                  {accountLoading ? "Loading Accounts..." : "Select Account"}
+                </option>
+
+                {accounts
+                  .filter(
+                    (account) =>
+                      account.isActive !== false &&
+                      String(account.accountType || "").trim().toUpperCase() ===
+                        String(paymentForm.paymentMethod || "").trim().toUpperCase()
+                  )
+                  .map((account) => (
+                    <option key={account._id} value={account._id}>
+                      {account.accountName}
+                      {account.bankName ? ` - ${account.bankName}` : ""}
+                      {account.accountNumber
+                        ? ` (${account.accountNumber})`
+                        : ""}
+                    </option>
+                  ))}
+              </select>
+
+              {accountLoading && (
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "#64748b",
+                    margin: "8px 0 0",
+                  }}
+                >
+                  Account লোড হচ্ছে...
+                </p>
+              )}
+
+              {!accountLoading &&
+                accounts.filter(
+                  (account) =>
+                    account.isActive !== false &&
+                    String(account.accountType || "").trim().toUpperCase() ===
+                      String(paymentForm.paymentMethod || "").trim().toUpperCase()
+                ).length === 0 && (
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: "#dc2626",
+                      margin: "8px 0 0",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    এই Payment Method-এর কোনো Active Account পাওয়া যায়নি।
+                    Account Management থেকে Account তৈরি করুন।
+                  </p>
+                )}
+            </div>
+          )}
+
+          {/* TRANSACTION ID */}
+          <div style={{ marginBottom: 17 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
             >
-              {paymentLoading ? "Saving..." : "Save Payment"}
-            </button>
+              Transaction ID
+            </label>
+
+            <div
+              style={{
+                minHeight: 45,
+                padding: "0 13px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                background: "#f8fafc",
+                border: "1px dashed #cbd5e1",
+                borderRadius: 9,
+                color: "#64748b",
+                fontSize: 13,
+              }}
+            >
+              <span>Auto Generated on Save</span>
+
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: "#2563eb",
+                  background: "#dbeafe",
+                  padding: "5px 9px",
+                  borderRadius: 6,
+                  letterSpacing: "0.5px",
+                }}
+              >
+                AUTO
+              </span>
+            </div>
           </div>
-        </form>
+
+          {/* NOTES */}
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
+            >
+              Notes
+            </label>
+
+            <textarea
+              style={{
+                ...paymentInputStyle,
+                width: "100%",
+                minHeight: 85,
+                boxSizing: "border-box",
+                resize: "vertical",
+                borderRadius: 9,
+                padding: 12,
+              }}
+              rows="3"
+              placeholder="Write payment notes..."
+              value={paymentForm.notes}
+              onChange={(e) =>
+                setPaymentForm({
+                  ...paymentForm,
+                  notes: e.target.value,
+                })
+              }
+            />
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* FOOTER */}
+      <div
+        style={{
+          padding: "15px 22px",
+          borderTop: "1px solid #e2e8f0",
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 10,
+          background: "#fff",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => setShowPaymentForm(false)}
+          style={{
+            minWidth: 100,
+            minHeight: 42,
+            borderRadius: 9,
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="primary-button"
+          disabled={paymentLoading || accountLoading}
+          style={{
+            minWidth: 145,
+            minHeight: 42,
+            borderRadius: 9,
+            fontWeight: 750,
+            boxShadow: "0 3px 8px rgba(37,99,235,0.18)",
+            opacity: paymentLoading || accountLoading ? 0.7 : 1,
+          }}
+        >
+          {paymentLoading ? "Saving..." : "Save Payment"}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
   );
 }
 
@@ -7702,128 +8054,316 @@ function renderCustomerPaymentModal() {
   };
 
   return (
-    <div style={modalOverlayStyle}>
-      <div
-        style={{
-          ...modalStyle,
-          maxWidth: 560,
-          width: "95%",
-          borderRadius: 16,
-          overflow: "hidden",
-          padding: 0,
-        }}
-      >
-        {/* HEADER */}
-        <div
+  
+<div style={modalOverlayStyle}>
+  <div
+    style={{
+      ...modalStyle,
+      width: "95%",
+      maxWidth: 600,
+      padding: 0,
+      borderRadius: 18,
+      overflow: "hidden",
+      background: "#fff",
+      boxShadow: "0 24px 70px rgba(15, 23, 42, 0.22)",
+      border: "1px solid #e2e8f0",
+    }}
+  >
+    {/* HEADER */}
+    <div
+      style={{
+        padding: "20px 24px",
+        background: "linear-gradient(135deg, #172554, #1e40af)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+      }}
+    >
+      <div>
+        <h2
           style={{
-            padding: "20px 22px",
-            background: "#fff",
-            borderBottom: "1px solid #e2e8f0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            margin: 0,
+            color: "#fff",
+            fontSize: 21,
+            fontWeight: 750,
+            letterSpacing: "-0.4px",
           }}
         >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 21, color: "#1e293b" }}>
-              Customer Payment
-            </h2>
-            <p
-              style={{
-                margin: "5px 0 0",
-                fontSize: 13,
-                color: "#64748b",
-              }}
-            >
-              Record customer payment
-            </p>
-          </div>
+          Customer Payment
+        </h2>
 
-          <button
-            type="button"
-            onClick={() => setShowCustomerPaymentForm(false)}
-            style={{
-              border: "none",
-              background: "#f1f5f9",
-              borderRadius: 9,
-              width: 36,
-              height: 36,
-              cursor: "pointer",
-              color: "#475569",
-            }}
-          >
-            <X size={19} />
-          </button>
-        </div>
+        <p
+          style={{
+            margin: "5px 0 0",
+            color: "#dbeafe",
+            fontSize: 13,
+          }}
+        >
+          Record and manage customer collection
+        </p>
+      </div>
 
-        <form onSubmit={submitCustomerPayment}>
+      <button
+        type="button"
+        onClick={() => setShowCustomerPaymentForm(false)}
+        style={{
+          width: 38,
+          height: 38,
+          border: "1px solid rgba(255,255,255,0.25)",
+          borderRadius: 10,
+          background: "rgba(255,255,255,0.12)",
+          color: "#fff",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <X size={19} />
+      </button>
+    </div>
+
+    <form onSubmit={submitCustomerPayment}>
+      <div
+        style={{
+          padding: 22,
+          maxHeight: "70vh",
+          overflowY: "auto",
+          background: "#f8fafc",
+        }}
+      >
+        {/* CUSTOMER INFORMATION */}
+        <div
+          style={{
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
           <div
             style={{
-              padding: 22,
-              maxHeight: "70vh",
-              overflowY: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 17,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
             }}
           >
-            {/* CUSTOMER INFORMATION */}
             <div
               style={{
-                padding: 17,
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: 12,
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#eff6ff",
+                color: "#2563eb",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
               }}
             >
-              <h3 style={sectionTitleStyle}>
-                Customer Information
-              </h3>
+              C
+            </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
-                  Customer Name
-                </div>
-                <strong style={{ color: "#1e293b", fontSize: 16 }}>
-                  {paymentCustomer?.customerName || "-"}
-                </strong>
-              </div>
-
-              <div
+            <div>
+              <h3
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 12,
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
                 }}
               >
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Address
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentCustomer?.address || "-"}
-                  </div>
-                </div>
+                Customer Information
+              </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Customer payment details
+              </p>
+            </div>
+          </div>
 
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Mobile Number
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentCustomer?.mobile || "-"}
-                  </div>
-                </div>
+          <div style={{ marginBottom: 16 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#64748b",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.6px",
+                marginBottom: 5,
+              }}
+            >
+              Customer Name
+            </div>
+
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 750,
+                color: "#172554",
+              }}
+            >
+              {paymentCustomer?.customerName || "-"}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                ADDRESS
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {paymentCustomer?.address || "-"}
               </div>
             </div>
 
-            {/* PAYMENT DETAILS */}
-            <div style={{ marginTop: 22 }}>
-              <h3 style={sectionTitleStyle}>
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                MOBILE NUMBER
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                }}
+              >
+                {paymentCustomer?.mobile || "-"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PAYMENT DETAILS */}
+        <div
+          style={{
+            marginTop: 18,
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 18,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
+            }}
+          >
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#ecfdf5",
+                color: "#059669",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
+              }}
+            >
+              ৳
+            </div>
+
+            <div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
+                }}
+              >
                 Payment Details
               </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Enter collection information
+              </p>
+            </div>
+          </div>
 
-              <label style={labelStyle}>
-                Payment Amount (৳)
-              </label>
+          {/* PAYMENT AMOUNT */}
+          <div style={{ marginBottom: 18 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 13,
+                color: "#334155",
+                fontWeight: 700,
+                marginBottom: 8,
+              }}
+            >
+              Payment Amount (৳) <span style={{ color: "#dc2626" }}>*</span>
+            </label>
 
-              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
+            <div style={{ position: "relative" }}>
+              <span
+                style={{
+                  position: "absolute",
+                  left: 15,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  fontSize: 21,
+                  fontWeight: 800,
+                  color: "#15803d",
+                }}
+              >
+                ৳
+              </span>
+
+              <input
+                onChangeCapture={handleEnglishNumericInput}
+                data-numeric-kind="decimal"
+                inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -7831,10 +8371,17 @@ function renderCustomerPaymentModal() {
                 placeholder="Enter payment amount"
                 style={{
                   ...paymentInputStyle,
-                  fontSize: 19,
-                  fontWeight: 700,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  minHeight: 56,
+                  paddingLeft: 43,
+                  fontSize: 22,
+                  fontWeight: 800,
                   color: "#15803d",
-                  minHeight: 50,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  borderRadius: 11,
+                  outlineColor: "#16a34a",
                 }}
                 value={customerPaymentForm.amount}
                 onChange={(e) =>
@@ -7844,201 +8391,326 @@ function renderCustomerPaymentModal() {
                   })
                 }
               />
+            </div>
+          </div>
 
-              <div
+          {/* METHOD + DATE */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 14,
+              marginBottom: 17,
+            }}
+          >
+            <div>
+              <label
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 14,
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
                 }}
               >
-                <div>
-                  <label style={labelStyle}>
-                    Payment Method
-                  </label>
-
-                  <select
-                    style={paymentInputStyle}
-                    value={customerPaymentForm.paymentMethod}
-                    onChange={(e) =>
-                      setCustomerPaymentForm({
-                        ...customerPaymentForm,
-                        paymentMethod: e.target.value,
-                        accountId: "",
-                      })
-                    }
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="BANK">Bank</option>
-                    <option value="BKASH">bKash</option>
-                    <option value="NAGAD">Nagad</option>
-                    <option value="ROCKET">Rocket</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Transaction Date
-                  </label>
-
-                  <input
-                    type="date"
-                    required
-                    style={paymentInputStyle}
-                    value={customerPaymentForm.transactionDate}
-                    onChange={(e) =>
-                      setCustomerPaymentForm({
-                        ...customerPaymentForm,
-                        transactionDate: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-
-{["CASH", "BANK", "BKASH"].includes(customerPaymentForm.paymentMethod) && (
-  <>
-    {/* SELECT ACCOUNT FOR CUSTOMER COLLECTION */}
-    <label style={labelStyle}>
-      টাকা কোন Account-এ জমা হবে?
-    </label>
-
-    <select
-      required
-      disabled={customerCollectionAccountsLoading}
-      style={inputStyle}
-      value={customerPaymentForm.accountId}
-      onChange={(e) =>
-        setCustomerPaymentForm((prev) => ({
-          ...prev,
-          accountId: e.target.value,
-        }))
-      }
-    >
-      <option value="">
-        {customerCollectionAccountsLoading
-          ? "Loading Accounts..."
-          : `Select ${customerPaymentForm.paymentMethod} Account`}
-      </option>
-
-      {customerCollectionAccounts
-        .filter(
-          (account) =>
-            String(account.accountType || "").trim().toUpperCase() ===
-              String(customerPaymentForm.paymentMethod || "").trim().toUpperCase() &&
-            account.isActive !== false
-        )
-        .map((account) => (
-          <option key={account._id} value={account._id}>
-            {account.accountName} ({account.accountType})
-          </option>
-        ))}
-    </select>
-
-    {customerCollectionAccountsLoading && (
-      <p style={{ fontSize: 12, color: "#64748b" }}>
-        Account লোড হচ্ছে...
-      </p>
-    )}
-
-    {!customerCollectionAccountsLoading &&
-      customerCollectionAccounts.filter(
-        (account) =>
-          String(account.accountType || "").trim().toUpperCase() ===
-            String(customerPaymentForm.paymentMethod || "").trim().toUpperCase() &&
-          account.isActive !== false
-      ).length === 0 && (
-        <p style={{ fontSize: 12, color: "#dc2626" }}>
-          এই Payment Method-এর কোনো Active Account পাওয়া যায়নি। Account Management থেকে Account তৈরি করুন।
-        </p>
-      )}
-  </>
-)}
-
-
-              {/* AUTO TRANSACTION ID */}
-              <label style={labelStyle}>
-                Transaction ID
+                Payment Method <span style={{ color: "#dc2626" }}>*</span>
               </label>
 
-              <div
+              <select
                 style={{
                   ...paymentInputStyle,
-                  minHeight: 43,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 12px",
-                  background: "#f1f5f9",
-                  color: "#64748b",
-                  border: "1px solid #e2e8f0",
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  background: "#fff",
                 }}
-              >
-                <span>Auto Generated on Save</span>
-                <span style={{ fontSize: 11 }}>
-                  AUTO
-                </span>
-              </div>
-
-              {/* NOTES */}
-              <label style={labelStyle}>
-                Notes
-              </label>
-
-              <textarea
-                style={{
-                  ...paymentInputStyle,
-                  minHeight: 85,
-                  resize: "vertical",
-                }}
-                rows="3"
-                placeholder="Write payment notes..."
-                value={customerPaymentForm.notes}
+                value={customerPaymentForm.paymentMethod}
                 onChange={(e) =>
                   setCustomerPaymentForm({
                     ...customerPaymentForm,
-                    notes: e.target.value,
+                    paymentMethod: e.target.value,
+                    accountId: "",
+                  })
+                }
+              >
+                <option value="CASH">Cash</option>
+                <option value="BANK">Bank</option>
+                <option value="BKASH">bKash</option>
+                <option value="NAGAD">Nagad</option>
+                <option value="ROCKET">Rocket</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
+                }}
+              >
+                Transaction Date <span style={{ color: "#dc2626" }}>*</span>
+              </label>
+
+              <input
+                type="date"
+                required
+                style={{
+                  ...paymentInputStyle,
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  boxSizing: "border-box",
+                }}
+                value={customerPaymentForm.transactionDate}
+                onChange={(e) =>
+                  setCustomerPaymentForm({
+                    ...customerPaymentForm,
+                    transactionDate: e.target.value,
                   })
                 }
               />
             </div>
           </div>
 
-          {/* FOOTER */}
-          <div
-            style={{
-              padding: "16px 22px",
-              borderTop: "1px solid #e2e8f0",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 10,
-              background: "#fff",
-              flexWrap: "wrap",
-            }}
-          >
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setShowCustomerPaymentForm(false)}
+          {/* ACCOUNT SELECTION */}
+          {["CASH", "BANK", "BKASH"].includes(
+            customerPaymentForm.paymentMethod
+          ) && (
+            <div
+              style={{
+                marginBottom: 17,
+                padding: 15,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderRadius: 11,
+              }}
             >
-              Cancel
-            </button>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 13,
+                  fontWeight: 750,
+                  color: "#1e40af",
+                  marginBottom: 8,
+                }}
+              >
+                টাকা কোন Account-এ জমা হবে?
+                <span style={{ color: "#dc2626" }}> *</span>
+              </label>
 
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={customerPaymentLoading}
+              <select
+                required
+                disabled={customerCollectionAccountsLoading}
+                style={{
+                  ...inputStyle,
+                  width: "100%",
+                  minHeight: 46,
+                  boxSizing: "border-box",
+                  borderRadius: 9,
+                  border: "1px solid #bfdbfe",
+                  background: "#fff",
+                }}
+                value={customerPaymentForm.accountId}
+                onChange={(e) =>
+                  setCustomerPaymentForm((prev) => ({
+                    ...prev,
+                    accountId: e.target.value,
+                  }))
+                }
+              >
+                <option value="">
+                  {customerCollectionAccountsLoading
+                    ? "Loading Accounts..."
+                    : `Select ${customerPaymentForm.paymentMethod} Account`}
+                </option>
+
+                {customerCollectionAccounts
+                  .filter(
+                    (account) =>
+                      String(account.accountType || "").trim().toUpperCase() ===
+                        String(customerPaymentForm.paymentMethod || "")
+                          .trim()
+                          .toUpperCase() &&
+                      account.isActive !== false
+                  )
+                  .map((account) => (
+                    <option key={account._id} value={account._id}>
+                      {account.accountName} ({account.accountType})
+                    </option>
+                  ))}
+              </select>
+
+              {customerCollectionAccountsLoading && (
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "#64748b",
+                    margin: "8px 0 0",
+                  }}
+                >
+                  Account লোড হচ্ছে...
+                </p>
+              )}
+
+              {!customerCollectionAccountsLoading &&
+                customerCollectionAccounts.filter(
+                  (account) =>
+                    String(account.accountType || "").trim().toUpperCase() ===
+                      String(customerPaymentForm.paymentMethod || "")
+                        .trim()
+                        .toUpperCase() &&
+                    account.isActive !== false
+                ).length === 0 && (
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: "#dc2626",
+                      margin: "8px 0 0",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    এই Payment Method-এর কোনো Active Account পাওয়া যায়নি।
+                    Account Management থেকে Account তৈরি করুন।
+                  </p>
+                )}
+            </div>
+          )}
+
+          {/* TRANSACTION ID */}
+          <div style={{ marginBottom: 17 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
             >
-              {customerPaymentLoading
-                ? "Saving..."
-                : "Save Payment"}
-            </button>
+              Transaction ID
+            </label>
+
+            <div
+              style={{
+                minHeight: 45,
+                padding: "0 13px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                background: "#f8fafc",
+                border: "1px dashed #cbd5e1",
+                borderRadius: 9,
+                color: "#64748b",
+                fontSize: 13,
+              }}
+            >
+              <span>Auto Generated on Save</span>
+
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: "#2563eb",
+                  background: "#dbeafe",
+                  padding: "5px 9px",
+                  borderRadius: 6,
+                  letterSpacing: "0.5px",
+                }}
+              >
+                AUTO
+              </span>
+            </div>
           </div>
-        </form>
+
+          {/* NOTES */}
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
+            >
+              Notes
+            </label>
+
+            <textarea
+              style={{
+                ...paymentInputStyle,
+                width: "100%",
+                minHeight: 85,
+                boxSizing: "border-box",
+                resize: "vertical",
+                borderRadius: 9,
+                padding: 12,
+              }}
+              rows="3"
+              placeholder="Write payment notes..."
+              value={customerPaymentForm.notes}
+              onChange={(e) =>
+                setCustomerPaymentForm({
+                  ...customerPaymentForm,
+                  notes: e.target.value,
+                })
+              }
+            />
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* FOOTER */}
+      <div
+        style={{
+          padding: "15px 22px",
+          borderTop: "1px solid #e2e8f0",
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 10,
+          background: "#fff",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => setShowCustomerPaymentForm(false)}
+          style={{
+            minWidth: 100,
+            minHeight: 42,
+            borderRadius: 9,
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="primary-button"
+          disabled={customerPaymentLoading}
+          style={{
+            minWidth: 145,
+            minHeight: 42,
+            borderRadius: 9,
+            fontWeight: 750,
+            boxShadow: "0 3px 8px rgba(37,99,235,0.18)",
+            opacity: customerPaymentLoading ? 0.7 : 1,
+          }}
+        >
+          {customerPaymentLoading ? "Saving..." : "Save Payment"}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
   );
 }
 
@@ -12546,27 +13218,33 @@ const stats = [
     <span className="date-button">Today</span>
   </div>
 
+
+<div className="panel chart-panel dashboard-summary-panel">
+
+
   <div className="dashboard-summary-cards">
-  <div className="summary-mini-card">
-    <span>Total Sale</span>
-    <strong>{money(today.totalSale || 0)}</strong>
-  </div>
+    <div className="summary-mini-card">
+      <span>Total Sale</span>
+      <strong>{money(today.totalSale || 0)}</strong>
+    </div>
 
-  <div className="summary-mini-card">
-    <span>Cash Sale</span>
-    <strong>{money(today.cashSale || 0)}</strong>
-  </div>
+    <div className="summary-mini-card">
+      <span>Cash Sale</span>
+      <strong>{money(today.cashSale || 0)}</strong>
+    </div>
 
-  <div className="summary-mini-card">
-    <span>Due Sale</span>
-    <strong>{money(today.dueSale || 0)}</strong>
-  </div>
+    <div className="summary-mini-card">
+      <span>Due Sale</span>
+      <strong>{money(today.dueSale || 0)}</strong>
+    </div>
 
-  <div className="summary-mini-card">
-    <span>Labour Payable</span>
-    <strong>{money(today.labourPayable || 0)}</strong>
+    <div className="summary-mini-card">
+      <span>Labour Payable</span>
+      <strong>{money(today.labourPayable || 0)}</strong>
+    </div>
   </div>
 </div>
+
 
 <div className="dashboard-summary-columns">
   <div className="summary-list-section">
@@ -13796,6 +14474,7 @@ function renderCurrentStockReport() {
     </div>
   );
 }
+
 function renderPurchases() {
   const pendingProducts = products.filter(
     (p) =>
@@ -14744,347 +15423,7 @@ Purchase Management
 
 
 
-<div
-  style={{
-    marginTop: 35,
-    marginBottom: 15,
-    padding: "16px 18px",
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderLeft: "5px solid #f97316",
-    borderRadius: 8,
-  }}
->
-  <h2
-    style={{
-      margin: 0,
-      fontSize: 21,
-      fontWeight: 800,
-      color: "#0f172a",
-    }}
-  >
-  Supplier-wise Payment Summary
-  </h2>
-
-  <p
-    style={{
-      margin: "5px 0 0",
-      fontSize: 13,
-      color: "#64748b",
-    }}
-  >
-   Supplier-wise Purchase outstanding balance
-  </p>
-</div>
-
-{/* SUPPLIER-WISE PURCHASE SUMMARY */}
-<div
-  style={{
-    marginTop: 22,
-    padding: 18,
-    background: "#fff",
-    border: "1px solid #e2e8f0",
-    borderRadius: 12,
-  }}
->
-
-
-  <div className="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>SUPPLIER NAME</th>
-          <th>TOTAL LOTS</th>
-          <th>TOTAL BAGS</th>
-          <th>PURCHASE AMOUNT</th>
-          <th>RETURN AMOUNT</th>
-          <th>NET PURCHASE</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {supplierPurchaseSummary.map((supplier) => (
-          <tr key={supplier.supplierName}>
-            <td>
-              <strong>{supplier.supplierName}</strong>
-            </td>
-            <td>{supplier.totalLots}</td>
-            <td>{supplier.totalBags.toLocaleString("en-BD")}</td>
-            <td>
-              ৳ {supplier.purchaseAmount.toLocaleString("en-BD")}
-            </td>
-            <td style={{ color: "#dc2626" }}>
-              ৳ {supplier.returnAmount.toLocaleString("en-BD")}
-            </td>
-            <td style={{ color: "#15803d", fontWeight: "bold" }}>
-              ৳ {supplier.netPurchase.toLocaleString("en-BD")}
-            </td>
-          </tr>
-        ))}
-
-        {supplierPurchaseSummary.length === 0 && (
-          <tr>
-            <td colSpan={6} style={{ textAlign: "center", padding: 20 }}>
-              No supplier purchase records found.
-            </td>
-          </tr>
-        )}
-      </tbody>
-    </table>
-
-
-  </div>
-</div>
-
-
-{/* PURCHASE HISTORY SECTION HEADING */}
-<div
-  style={{
-    marginTop: 35,
-    marginBottom: 15,
-    padding: "16px 18px",
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderLeft: "5px solid #f97316",
-    borderRadius: 8,
-  }}
->
-  <h2
-    style={{
-      margin: 0,
-      fontSize: 21,
-      fontWeight: 800,
-      color: "#0f172a",
-    }}
-  >
-  Supplier-wise Payment Summary
-  </h2>
-
-  <p
-    style={{
-      margin: "5px 0 0",
-      fontSize: 13,
-      color: "#64748b",
-    }}
-  >
-   Supplier-wise payment and current outstanding balance
-  </p>
-</div>
-{/* SUPPLIER-WISE PAYMENT SUMMARY */}
-<div style={{ marginTop: 25 }}>
-  
-
-  {purchasePaymentReportLoading ? (
-    <p>Payment Report Loading...</p>
-  ) : (
-    <div className="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th>SL</th>
-            <th>Supplier Name</th>
-            <th>Total Payment</th>
-            <th>Current Ledger Balance</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {supplierPaymentSummary.length === 0 ? (
-            <tr>
-              <td colSpan={4} style={{ textAlign: "center" }}>
-                No Payment Found
-              </td>
-            </tr>
-          ) : (
-            supplierPaymentSummary.map((supplier, index) => (
-              <tr key={supplier.supplierId}>
-                <td>{index + 1}</td>
-                <td>{supplier.supplierName}</td>
-                <td>
-                  ৳{supplier.totalPayment.toLocaleString("en-BD")}
-                </td>
-                <td>
-                  ৳{supplier.currentBalance.toLocaleString("en-BD")}
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-
-        <tfoot>
-          <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
-            <td colSpan={2}>Grand Total</td>
-            <td>
-              ৳{supplierPaymentSummary
-                .reduce((sum, item) => sum + item.totalPayment, 0)
-                .toLocaleString("en-BD")}
-            </td>
-            <td>—</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  )}
-</div>
-
-
-{/* PURCHASE HISTORY SECTION HEADING */}
-<div
-  style={{
-    marginTop: 35,
-    marginBottom: 15,
-    padding: "16px 18px",
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderLeft: "5px solid #f97316",
-    borderRadius: 8,
-  }}
->
-  <h2
-    style={{
-      margin: 0,
-      fontSize: 21,
-      fontWeight: 800,
-      color: "#0f172a",
-    }}
-  >
-    Supplier Outstanding Report
-  </h2>
-
-  <p
-    style={{
-      margin: "5px 0 0",
-      fontSize: 13,
-      color: "#64748b",
-    }}
-  >
-   Supplier-wise purchase, payment and current outstanding balance
-  </p>
-</div>
-{/* SUPPLIER OUTSTANDING REPORT */}
-<div style={{ marginTop: 30 }}>
- 
-
- 
-
-  <div className="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>SL</th>
-          <th>Supplier Name</th>
-          <th>Address</th>
-          <th>Opening Balance</th>
-          <th>Total Purchase</th>
-          <th>Purchase Return</th>
-          <th>Total Payment</th>
-          <th>Current Outstanding</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {supplierOutstandingSummary.length === 0 ? (
-          <tr>
-            <td colSpan={8} style={{ textAlign: "center", padding: 20 }}>
-              No supplier data found
-            </td>
-          </tr>
-        ) : (
-          supplierOutstandingSummary.map((supplier, index) => (
-            <tr key={supplier.supplierId}>
-              <td>{index + 1}</td>
-              <td style={{ fontWeight: 600 }}>
-                {supplier.supplierName}
-              </td>
-              <td>{supplier.address || "—"}</td>
-              <td>
-                {supplier.openingBalance.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td>
-                {supplier.totalPurchase.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td>
-                {supplier.totalReturn.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td>
-                {supplier.totalPayment.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td
-                style={{
-                  fontWeight: 700,
-                  color:
-                    supplier.currentBalance > 0
-                      ? "#dc2626"
-                      : supplier.currentBalance < 0
-                      ? "#16a34a"
-                      : "#64748b",
-                }}
-              >
-                {supplier.currentBalance.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-                <div style={{ fontSize: 10 }}>
-                  {supplier.currentBalance > 0
-                    ? "Payable"
-                    : supplier.currentBalance < 0
-                    ? "Advance"
-                    : "Settled"}
-                </div>
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-
-      <tfoot>
-        <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
-          <td colSpan={3}>Grand Total</td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.openingBalance, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.totalPurchase, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.totalReturn, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.totalPayment, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.currentBalance, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-        </tr>
-      </tfoot>
-    </table>
-  </div>
-</div>
-
-
-{/* PURCHASE HISTORY SECTION HEADING */}
+{/* SUPPLIER PAYMENT SUMMARY HEADING */}
 <div
   style={{
     marginTop: 35,
@@ -15338,10 +15677,358 @@ Purchase Management
             </table>
           </div>
         )}
+
+
+{/* PURCHASE HISTORY SECTION HEADING */}
+<div
+  style={{
+    marginTop: 35,
+    marginBottom: 15,
+    padding: "16px 18px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderLeft: "5px solid #f97316",
+    borderRadius: 8,
+  }}
+>
+  <h2
+    style={{
+      margin: 0,
+      fontSize: 21,
+      fontWeight: 800,
+      color: "#0f172a",
+    }}
+  >
+  Supplier-wise Payment Summary
+  </h2>
+
+  <p
+    style={{
+      margin: "5px 0 0",
+      fontSize: 13,
+      color: "#64748b",
+    }}
+  >
+   Supplier-wise payment and current outstanding balance
+  </p>
+</div>
+{/* SUPPLIER-WISE PAYMENT SUMMARY */}
+<div style={{ marginTop: 25 }}>
+  
+
+  {purchasePaymentReportLoading ? (
+    <p>Payment Report Loading...</p>
+  ) : (
+    <div className="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>SL</th>
+            <th>Supplier Name</th>
+            <th>Total Payment</th>
+            <th>Current Ledger Balance</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {supplierPaymentSummary.length === 0 ? (
+            <tr>
+              <td colSpan={4} style={{ textAlign: "center" }}>
+                No Payment Found
+              </td>
+            </tr>
+          ) : (
+            supplierPaymentSummary.map((supplier, index) => (
+              <tr key={supplier.supplierId}>
+                <td>{index + 1}</td>
+                <td>{supplier.supplierName}</td>
+                <td>
+                  ৳{supplier.totalPayment.toLocaleString("en-BD")}
+                </td>
+                <td>
+                  ৳{supplier.currentBalance.toLocaleString("en-BD")}
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+
+        <tfoot>
+          <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
+            <td colSpan={2}>Grand Total</td>
+            <td>
+              ৳{supplierPaymentSummary
+                .reduce((sum, item) => sum + item.totalPayment, 0)
+                .toLocaleString("en-BD")}
+            </td>
+            <td>—</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  )}
+</div>
+
+
+
+
+<div
+  style={{
+    marginTop: 35,
+    marginBottom: 15,
+    padding: "16px 18px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderLeft: "5px solid #f97316",
+    borderRadius: 8,
+  }}
+>
+  <h2
+    style={{
+      margin: 0,
+      fontSize: 21,
+      fontWeight: 800,
+      color: "#0f172a",
+    }}
+  >
+  Supplier-wise Purchase Summary
+  </h2>
+
+  <p
+    style={{
+      margin: "5px 0 0",
+      fontSize: 13,
+      color: "#64748b",
+    }}
+  >
+   Supplier-wise purchase, return and net purchase summary
+  </p>
+</div>
+
+{/* SUPPLIER-WISE PURCHASE SUMMARY */}
+<div
+  style={{
+    marginTop: 22,
+    padding: 18,
+    background: "#fff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 12,
+  }}
+>
+
+
+  <div className="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>SUPPLIER NAME</th>
+          <th>TOTAL LOTS</th>
+          <th>TOTAL BAGS</th>
+          <th>PURCHASE AMOUNT</th>
+          <th>RETURN AMOUNT</th>
+          <th>NET PURCHASE</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {supplierPurchaseSummary.map((supplier) => (
+          <tr key={supplier.supplierName}>
+            <td>
+              <strong>{supplier.supplierName}</strong>
+            </td>
+            <td>{supplier.totalLots}</td>
+            <td>{supplier.totalBags.toLocaleString("en-BD")}</td>
+            <td>
+              ৳ {supplier.purchaseAmount.toLocaleString("en-BD")}
+            </td>
+            <td style={{ color: "#dc2626" }}>
+              ৳ {supplier.returnAmount.toLocaleString("en-BD")}
+            </td>
+            <td style={{ color: "#15803d", fontWeight: "bold" }}>
+              ৳ {supplier.netPurchase.toLocaleString("en-BD")}
+            </td>
+          </tr>
+        ))}
+
+        {supplierPurchaseSummary.length === 0 && (
+          <tr>
+            <td colSpan={6} style={{ textAlign: "center", padding: 20 }}>
+              No supplier purchase records found.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+
+
+  </div>
+</div>
+
+
+
+
+{/* PURCHASE HISTORY SECTION HEADING */}
+<div
+  style={{
+    marginTop: 35,
+    marginBottom: 15,
+    padding: "16px 18px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderLeft: "5px solid #f97316",
+    borderRadius: 8,
+  }}
+>
+  <h2
+    style={{
+      margin: 0,
+      fontSize: 21,
+      fontWeight: 800,
+      color: "#0f172a",
+    }}
+  >
+    Supplier Outstanding Report
+  </h2>
+
+  <p
+    style={{
+      margin: "5px 0 0",
+      fontSize: 13,
+      color: "#64748b",
+    }}
+  >
+   Supplier-wise purchase, payment and current outstanding balance
+  </p>
+</div>
+{/* SUPPLIER OUTSTANDING REPORT */}
+<div style={{ marginTop: 30 }}>
+ 
+
+ 
+
+  <div className="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>SL</th>
+          <th>Supplier Name</th>
+          <th>Address</th>
+          <th>Opening Balance</th>
+          <th>Total Purchase</th>
+          <th>Purchase Return</th>
+          <th>Total Payment</th>
+          <th>Current Outstanding</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {supplierOutstandingSummary.length === 0 ? (
+          <tr>
+            <td colSpan={8} style={{ textAlign: "center", padding: 20 }}>
+              No supplier data found
+            </td>
+          </tr>
+        ) : (
+          supplierOutstandingSummary.map((supplier, index) => (
+            <tr key={supplier.supplierId}>
+              <td>{index + 1}</td>
+              <td style={{ fontWeight: 600 }}>
+                {supplier.supplierName}
+              </td>
+              <td>{supplier.address || "—"}</td>
+              <td>
+                {supplier.openingBalance.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td>
+                {supplier.totalPurchase.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td>
+                {supplier.totalReturn.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td>
+                {supplier.totalPayment.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td
+                style={{
+                  fontWeight: 700,
+                  color:
+                    supplier.currentBalance > 0
+                      ? "#dc2626"
+                      : supplier.currentBalance < 0
+                      ? "#16a34a"
+                      : "#64748b",
+                }}
+              >
+                {supplier.currentBalance.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                <div style={{ fontSize: 10 }}>
+                  {supplier.currentBalance > 0
+                    ? "Payable"
+                    : supplier.currentBalance < 0
+                    ? "Advance"
+                    : "Settled"}
+                </div>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+
+      <tfoot>
+        <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
+          <td colSpan={3}>Grand Total</td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.openingBalance, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.totalPurchase, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.totalReturn, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.totalPayment, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.currentBalance, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+
       </div>
     </div>
   );
 }
+
+
 
 // ========================================
 // DAILY STOCK CHECKING PAGE
@@ -20879,399 +21566,532 @@ const invoiceProfit = (invoice.items || []).reduce(
 )}
 
       {/* SALES INVOICE HISTORY */}
-      {(activePage === "Sales Invoice History" || activePage === "Sales") && (
-        <>
-          {/* HISTORY HEADER */}
-          <div style={{
+  {/* SALES INVOICE HISTORY */}
+{(activePage === "Sales Invoice History" || activePage === "Sales") && (
+  <div className="sales-history-print">
+    {/* HISTORY HEADER */}
+    <div
+      className="sales-history-heading"
+      style={{
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
         marginBottom: 12,
-      }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#172554" }}>
-            Sales Invoice History
-          </h2>
-          <p style={{ margin: "3px 0 0", fontSize: 11, color: "#64748b" }}>
-            Search and manage previous invoices
-          </p>
-        </div>
+      }}
+    >
+      <div>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#172554" }}>
+          Sales Invoice History
+        </h2>
+        <p style={{ margin: "3px 0 0", fontSize: 11, color: "#64748b" }}>
+          Search and manage previous invoices
+        </p>
       </div>
+    </div>
 
-      {/* FILTERS */}
-      <div style={{
+    {/* FILTERS - SCREEN ONLY */}
+    <div
+      className="no-print"
+      style={{
         padding: 12,
         border: "1px solid #e2e8f0",
         borderRadius: 9,
         background: "#fff",
         marginBottom: 15,
-      }}>
-        <div style={{
+      }}
+    >
+      <div
+        style={{
           display: "grid",
           gridTemplateColumns: "minmax(180px, 2fr) repeat(3, minmax(120px, 1fr))",
           gap: 9,
-        }}>
-          <div>
-            <label style={fieldLabel}>Search Invoice / Customer</label>
-            <input
-              style={compactInput}
-              placeholder="Invoice number or customer..."
-              value={salesSearch}
-              onChange={(e) => setSalesSearch(e.target.value)}
-            />
-          </div>
-
-         <div>
-  <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
-    Start Date
-  </label>
-  <input
-    type="date"
-    value={salesStartDate}
-    onChange={(e) => setSalesStartDate(e.target.value)}
-    style={{
-      width: "100%",
-      height: 38,
-      padding: "6px 10px",
-      border: "1px solid #cbd5e1",
-      borderRadius: 6,
-      background: "#fff",
-      color: "#000",
-      fontSize: 13,
-      boxSizing: "border-box",
-      colorScheme: "light",
-    }}
-  />
-</div>
-
-<div>
-  <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
-    End Date
-  </label>
-  <input
-    type="date"
-    value={salesEndDate}
-    onChange={(e) => setSalesEndDate(e.target.value)}
-    style={{
-      width: "100%",
-      height: 38,
-      padding: "6px 10px",
-      border: "1px solid #cbd5e1",
-      borderRadius: 6,
-      background: "#fff",
-      color: "#000",
-      fontSize: 13,
-      boxSizing: "border-box",
-      colorScheme: "light",
-    }}
-  />
-</div>
-
-          <div>
-            <label style={fieldLabel}>Status</label>
-            <select
-              style={compactInput}
-              value={salesStatusFilter}
-              onChange={(e) => setSalesStatusFilter(e.target.value)}
-            >
-              <option value="">All Status</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED">Cancelled</option>
-              <option value="DRAFT">Draft</option>
-            </select>
-          </div>
+        }}
+      >
+        <div>
+          <label style={fieldLabel}>Search Invoice / Customer</label>
+          <input
+            style={compactInput}
+            placeholder="Invoice number or customer..."
+            value={salesSearch}
+            onChange={(e) => setSalesSearch(e.target.value)}
+          />
         </div>
 
-        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <button
-            type="button"
-            className="primary-button"
-            onClick={loadSalesInvoices}
-            disabled={salesLoading}
-          >
-            {salesLoading ? "Loading..." : "Search"}
-          </button>
+        <div>
+          <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
+            Start Date
+          </label>
+          <input
+            type="date"
+            value={salesStartDate}
+            onChange={(e) => setSalesStartDate(e.target.value)}
+            style={{
+              width: "100%",
+              height: 38,
+              padding: "6px 10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 6,
+              background: "#fff",
+              color: "#000",
+              fontSize: 13,
+              boxSizing: "border-box",
+              colorScheme: "light",
+            }}
+          />
+        </div>
 
-          <button
-            type="button"
-            className="secondary-button"
-            
-          onClick={() => {
-  setSalesSearch("");
-  setSalesStartDate("");
-  setSalesEndDate("");
-  setSalesStatusFilter("");
+        <div>
+          <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
+            End Date
+          </label>
+          <input
+            type="date"
+            value={salesEndDate}
+            onChange={(e) => setSalesEndDate(e.target.value)}
+            style={{
+              width: "100%",
+              height: 38,
+              padding: "6px 10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 6,
+              background: "#fff",
+              color: "#000",
+              fontSize: 13,
+              boxSizing: "border-box",
+              colorScheme: "light",
+            }}
+          />
+        </div>
 
-  loadSalesInvoices({
-    search: "",
-    status: "",
-    startDate: "",
-    endDate: "",
-  });
-}}
+        <div>
+          <label style={fieldLabel}>Status</label>
+          <select
+            style={compactInput}
+            value={salesStatusFilter}
+            onChange={(e) => setSalesStatusFilter(e.target.value)}
           >
-            Clear Filters
-          </button>
+            <option value="">All Status</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="CANCELLED">Cancelled</option>
+            <option value="DRAFT">Draft</option>
+          </select>
         </div>
       </div>
 
-      {/* INVOICE TABLE */}
-  
-{/* INVOICE TABLE */}
-<div
-  className="table-wrapper"
-  style={{
-    marginTop: 8,
-    border: "1px solid #e2e8f0",
-    borderRadius: 8,
-    background: "#fff",
-    overflowX: "auto",
-  }}
->
-  <table>
-    <thead>
-      <tr>
-        <th>INVOICE NO</th>
-        <th>DATE</th>
-        <th>CUSTOMER</th>
-        <th>BAGS</th>
-        <th>WEIGHT KG</th>
-        <th>GRAND TOTAL</th>
-        <th>RETURNED BAGS</th>
-        <th>RETURNED WEIGHT KG</th>
-        <th>RETURN AMOUNT</th>
-        <th>NET SALES</th>
-        <th>PAID</th>
-        <th>DUE</th>
-        <th>RETURN STATUS</th>
-        <th>STATUS</th>
-        <th>ACTION</th>
-      </tr>
-    </thead>
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={loadSalesInvoices}
+          disabled={salesLoading}
+        >
+          {salesLoading ? "Loading..." : "Search"}
+        </button>
 
-    <tbody>
-      {salesLoading ? (
-        <tr>
-          <td colSpan={15} style={{ textAlign: "center", padding: 25 }}>
-            Loading Sales Invoices...
-          </td>
-        </tr>
-      ) : salesInvoices.length === 0 ? (
-        <tr>
-          <td colSpan={15} style={{ textAlign: "center", padding: 30 }}>
-            No sales invoices found.
-          </td>
-        </tr>
-      ) : salesInvoices.map((invoice) => (
-        <tr key={invoice._id}>
-          <td>
-            <strong>{invoice.invoiceNumber || "-"}</strong>
-          </td>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => {
+            setSalesSearch("");
+            setSalesStartDate("");
+            setSalesEndDate("");
+            setSalesStatusFilter("");
+            loadSalesInvoices({
+              search: "",
+              status: "",
+              startDate: "",
+              endDate: "",
+            });
+          }}
+        >
+          Clear Filters
+        </button>
+      </div>
+    </div>
 
-          <td>
-            {invoice.invoiceDate
-              ? new Date(invoice.invoiceDate).toLocaleDateString("en-GB")
-              : "-"}
-          </td>
+    {/* PRINT BUTTON - SCREEN ONLY */}
+    <div className="no-print" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+      <button
+        type="button"
+        onClick={() => window.print()}
+        style={{
+          background: "#172554",
+          color: "#fff",
+          border: "none",
+          padding: "9px 16px",
+          borderRadius: 8,
+          fontWeight: 700,
+          cursor: "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 7,
+        }}
+      >
+        <Printer size={16} />
+        Print
+      </button>
+    </div>
 
-          <td>
-            {invoice.customerName ||
-              invoice.customerId?.customerName ||
-              "-"}
-          </td>
-
-          <td>{Number(invoice.totalBags || 0)}</td>
-
-          <td>
-            {Number(invoice.totalWeightKg || 0).toLocaleString("en-BD")}
-          </td>
-
-          <td style={{ fontWeight: 700 }}>
-            ৳ {Number(invoice.grandTotal || 0).toLocaleString("en-BD")}
-          </td>
-
-          {/* RETURNED BAGS */}
-          <td style={{
-            color: Number(invoice.returnedBags || 0) > 0 ? "#ea580c" : "#64748b",
-            fontWeight: 700,
-          }}>
-            {Number(invoice.returnedBags || 0)}
-          </td>
-
-          {/* RETURNED WEIGHT */}
-          <td style={{
-            color: Number(invoice.returnedWeightKg || 0) > 0 ? "#ea580c" : "#64748b",
-            fontWeight: 700,
-          }}>
-            {Number(invoice.returnedWeightKg || 0).toLocaleString("en-BD")}
-          </td>
-
-          {/* RETURN AMOUNT */}
-          <td style={{
-            color: Number(invoice.returnedAmount || 0) > 0 ? "#dc2626" : "#64748b",
-            fontWeight: 700,
-          }}>
-            ৳ {Number(invoice.returnedAmount || 0).toLocaleString("en-BD")}
-          </td>
-
-          {/* NET SALES */}
-          <td style={{
-            fontWeight: 700,
-            color: "#15803d",
-          }}>
-            ৳ {Number(
-              invoice.netSalesAmount ?? invoice.grandTotal ?? 0
-            ).toLocaleString("en-BD")}
-          </td>
-
-          <td>
-            ৳ {Number(invoice.paidAmount || 0).toLocaleString("en-BD")}
-          </td>
-
-          <td style={{
-            color: Number(invoice.dueAmount || 0) > 0 ? "#dc2626" : "#15803d",
-            fontWeight: 700,
-          }}>
-            ৳ {Number(invoice.dueAmount || 0).toLocaleString("en-BD")}
-          </td>
-
-          {/* RETURN STATUS */}
-          <td>
-            <span
-              style={{
-                display: "inline-block",
-                padding: "4px 7px",
-                borderRadius: 5,
-                fontSize: 10,
-                fontWeight: 700,
-                whiteSpace: "nowrap",
-                background:
-                  invoice.returnStatus === "FULL RETURN"
-                    ? "#fee2e2"
-                    : invoice.returnStatus === "PARTIAL RETURN"
-                    ? "#ffedd5"
-                    : "#f1f5f9",
-                color:
-                  invoice.returnStatus === "FULL RETURN"
-                    ? "#dc2626"
-                    : invoice.returnStatus === "PARTIAL RETURN"
-                    ? "#c2410c"
-                    : "#64748b",
-              }}
-            >
-              {invoice.returnStatus || "NO RETURN"}
-            </span>
-          </td>
-
-          <td>{invoice.status || "-"}</td>
-
-          {/* ACTION */}
-          <td>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                flexWrap: "nowrap",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {/* EDIT */}
-              {invoice.status === "COMPLETED" && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => editSalesInvoice(invoice._id)}
-                  style={{
-                    padding: "5px 8px",
-                    fontSize: 11,
-                    background: "#2563eb",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 5,
-                  }}
-                >
-                  Edit
-                </button>
-              )}
-
-              {/* VIEW */}
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => loadSalesDetails(invoice._id)}
-                style={{ padding: "5px 8px", fontSize: 11 }}
-              >
-                <FileText size={13} /> View
-              </button>
-
-             {/* RETURN */}
-{invoice.status === "COMPLETED" && (() => {
-  const invoiceDate = new Date(
-    invoice.invoiceDate || invoice.createdAt
-  );
-
-  const returnDeadline =
-    invoiceDate.getTime() + 72 * 60 * 60 * 1000;
-
-  const returnExpired =
-    Number.isNaN(invoiceDate.getTime()) ||
-    Date.now() > returnDeadline;
-
-  return (
-    <button
-      type="button"
-      disabled={returnExpired}
-      onClick={() => loadSalesReturnDetails(invoice._id)}
-      title={
-        returnExpired
-          ? "Sales Return period expired (72 hours)"
-          : "Return within 72 hours"
-      }
+    {/* INVOICE TABLE */}
+    <div
+      className="table-wrapper"
       style={{
-        padding: "5px 8px",
-        fontSize: 11,
-        background: returnExpired ? "#9ca3af" : "#ea580c",
-        color: "#fff",
-        border: "none",
-        borderRadius: 5,
-        cursor: returnExpired ? "not-allowed" : "pointer",
-        opacity: returnExpired ? 0.7 : 1,
+        marginTop: 8,
+        border: "1px solid #e2e8f0",
+        borderRadius: 8,
+        background: "#fff",
+        overflowX: "auto",
       }}
     >
-      {returnExpired ? "Return Period Expired" : "Return"}
-    </button>
-  );
-})()}
+      <table className="sales-history-table">
+        <thead>
+          <tr>
+            <th>INVOICE NO</th>
+            <th>DATE</th>
+            <th>CUSTOMER</th>
+            <th>BAGS</th>
+            <th>WEIGHT KG</th>
+            <th>GRAND TOTAL</th>
+            <th>RETURNED BAGS</th>
+            <th>RETURNED WEIGHT KG</th>
+            <th>RETURN AMOUNT</th>
+            <th>NET SALES</th>
+            <th>PAID</th>
+            <th>DUE</th>
+            <th>RETURN STATUS</th>
+            <th>STATUS</th>
+            <th className="no-print">ACTION</th>
+          </tr>
+        </thead>
 
-              {/* CANCEL */}
-              {invoice.status === "COMPLETED" && (
-                <button
-                  type="button"
-                  disabled={cancellingSalesInvoice}
-                  onClick={() => cancelSalesInvoice(invoice._id)}
+        <tbody>
+          {salesLoading ? (
+            <tr>
+              <td colSpan={15} style={{ textAlign: "center", padding: 25 }}>
+                Loading Sales Invoices...
+              </td>
+            </tr>
+          ) : salesInvoices.length === 0 ? (
+            <tr>
+              <td colSpan={15} style={{ textAlign: "center", padding: 30 }}>
+                No sales invoices found.
+              </td>
+            </tr>
+          ) : (
+            salesInvoices.map((invoice) => (
+              <tr key={invoice._id}>
+                <td>
+                  <strong>{invoice.invoiceNumber || "-"}</strong>
+                </td>
+
+                <td>
+                  {invoice.invoiceDate
+                    ? new Date(invoice.invoiceDate).toLocaleDateString("en-GB")
+                    : "-"}
+                </td>
+
+                <td>
+                  {invoice.customerName || invoice.customerId?.customerName || "-"}
+                </td>
+
+                <td>{Number(invoice.totalBags || 0)}</td>
+
+                <td>
+                  {Number(invoice.totalWeightKg || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td style={{ fontWeight: 700 }}>
+                  ৳ {Number(invoice.grandTotal || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td
                   style={{
-                    padding: "5px 8px",
-                    fontSize: 11,
-                    background: "#dc2626",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 5,
-                    cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
+                    color: Number(invoice.returnedBags || 0) > 0 ? "#ea580c" : "#64748b",
+                    fontWeight: 700,
                   }}
                 >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </td>
-        </tr>
+                  {Number(invoice.returnedBags || 0)}
+                </td>
+
+                <td
+                  style={{
+                    color: Number(invoice.returnedWeightKg || 0) > 0 ? "#ea580c" : "#64748b",
+                    fontWeight: 700,
+                  }}
+                >
+                  {Number(invoice.returnedWeightKg || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td
+                  style={{
+                    color: Number(invoice.returnedAmount || 0) > 0 ? "#dc2626" : "#64748b",
+                    fontWeight: 700,
+                  }}
+                >
+                  ৳ {Number(invoice.returnedAmount || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td style={{ fontWeight: 700, color: "#15803d" }}>
+                  ৳ {Number(
+                    invoice.netSalesAmount ?? invoice.grandTotal ?? 0
+                  ).toLocaleString("en-BD")}
+                </td>
+
+                <td>
+                  ৳ {Number(invoice.paidAmount || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td
+                  style={{
+                    color: Number(invoice.dueAmount || 0) > 0 ? "#dc2626" : "#15803d",
+                    fontWeight: 700,
+                  }}
+                >
+                  ৳ {Number(invoice.dueAmount || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td>
+                  <span
+                    style={{
+                      display: "inline-block",
+                      padding: "4px 7px",
+                      borderRadius: 5,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      background:
+                        invoice.returnStatus === "FULL RETURN"
+                          ? "#fee2e2"
+                          : invoice.returnStatus === "PARTIAL RETURN"
+                          ? "#ffedd5"
+                          : "#f1f5f9",
+                      color:
+                        invoice.returnStatus === "FULL RETURN"
+                          ? "#dc2626"
+                          : invoice.returnStatus === "PARTIAL RETURN"
+                          ? "#c2410c"
+                          : "#64748b",
+                    }}
+                  >
+                    {invoice.returnStatus || "NO RETURN"}
+                  </span>
+                </td>
+
+                <td>{invoice.status || "-"}</td>
+
+                {/* ACTIONS - SCREEN ONLY */}
+                <td className="no-print">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      flexWrap: "nowrap",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {invoice.status === "COMPLETED" && (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => editSalesInvoice(invoice._id)}
+                        style={{
+                          padding: "5px 8px",
+                          fontSize: 11,
+                          background: "#2563eb",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: 5,
+                        }}
+                      >
+                        Edit
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => loadSalesDetails(invoice._id)}
+                      style={{ padding: "5px 8px", fontSize: 11 }}
+                    >
+                      <FileText size={13} /> View
+                    </button>
+
+                    {invoice.status === "COMPLETED" && (() => {
+                      const invoiceDate = new Date(
+                        invoice.invoiceDate || invoice.createdAt
+                      );
+
+                      const returnDeadline =
+                        invoiceDate.getTime() + 72 * 60 * 60 * 1000;
+
+                      const returnExpired =
+                        Number.isNaN(invoiceDate.getTime()) ||
+                        Date.now() > returnDeadline;
+
+                      return (
+                        <button
+                          type="button"
+                          disabled={returnExpired}
+                          onClick={() => loadSalesReturnDetails(invoice._id)}
+                          title={
+                            returnExpired
+                              ? "Sales Return period expired (72 hours)"
+                              : "Return within 72 hours"
+                          }
+                          style={{
+                            padding: "5px 8px",
+                            fontSize: 11,
+                            background: returnExpired ? "#9ca3af" : "#ea580c",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: 5,
+                            cursor: returnExpired ? "not-allowed" : "pointer",
+                            opacity: returnExpired ? 0.7 : 1,
+                          }}
+                        >
+                          {returnExpired ? "Return Period Expired" : "Return"}
+                        </button>
+                      );
+                    })()}
+
+                    {invoice.status === "COMPLETED" && (
+                      <button
+                        type="button"
+                        disabled={cancellingSalesInvoice}
+                        onClick={() => cancelSalesInvoice(invoice._id)}
+                        style={{
+                          padding: "5px 8px",
+                          fontSize: 11,
+                          background: "#dc2626",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: 5,
+                          cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {/* TOTAL INVOICE SUMMARY */}
+    <div
+      className="sales-history-summary"
+      style={{
+        marginTop: 18,
+        padding: 18,
+        background: "#fff",
+        border: "1px solid #e2e8f0",
+        borderRadius: 12,
+      }}
+    >
+      <div style={{ marginBottom: 14 }}>
+        <h3 style={{ margin: 0, fontSize: 17, color: "#172554" }}>
+          Total Invoice Summary
+        </h3>
+        <p style={{ margin: "5px 0 0", fontSize: 12, color: "#64748b" }}>
+          Summary of displayed invoices
+        </p>
+        <span
+          style={{
+            display: "inline-block",
+            marginTop: 8,
+            padding: "5px 10px",
+            background: "#fff7ed",
+            color: "#c2410c",
+            borderRadius: 20,
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          {salesInvoices.length} Invoices
+        </span>
+      </div>
+
+      {[
+        {
+          label: "Total Invoices",
+          value: salesInvoices.length,
+        },
+        {
+          label: "Total Bags",
+          value: salesInvoices.reduce(
+            (s, i) => s + Number(i.totalBags || 0), 0
+          ),
+        },
+        {
+          label: "Total Weight",
+          value:
+            salesInvoices.reduce(
+              (s, i) => s + Number(i.totalWeightKg || 0), 0
+            ).toLocaleString("en-BD", { maximumFractionDigits: 2 }) + " KG",
+        },
+        {
+          label: "Grand Total",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.grandTotal || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Return Amount",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.returnedAmount || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Net Sales",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.netSalesAmount ?? i.grandTotal ?? 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Total Paid",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.paidAmount || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Total Due",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.dueAmount || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+      ].map((item, index) => (
+        <div
+          key={item.label}
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            padding: "11px 4px",
+            borderTop: "1px solid #e2e8f0",
+            fontSize: 14,
+          }}
+        >
+          <span style={{ color: "#475569" }}>{item.label}</span>
+          <strong
+            style={{
+              color: index === 7 ? "#dc2626" : "#172554",
+              textAlign: "right",
+            }}
+          >
+            {item.value}
+          </strong>
+        </div>
       ))}
-    </tbody>
-   </table>
-</div>
-        </>
-      )}
+    </div>
+  </div>
+)}
+
     </div>
 
     {/* NEW SALES INVOICE MODAL */}
@@ -22120,226 +22940,495 @@ const invoiceProfit = (invoice.items || []).reduce(
     )}
 
 {/* SALES INVOICE DETAILS MODAL */}
+
 {showSalesDetails && (
   <div
+    onClick={() => setShowSalesDetails(false)}
     style={{
       position: "fixed",
       inset: 0,
-      background: "rgba(15, 23, 42, 0.55)",
       zIndex: 9999,
+      background: "rgba(15, 23, 42, 0.65)",
+      backdropFilter: "blur(4px)",
       display: "flex",
       justifyContent: "center",
       alignItems: "center",
-      padding: 15,
+      padding: 12,
     }}
-    onClick={() => setShowSalesDetails(false)}
   >
     <div
+      onClick={(e) => e.stopPropagation()}
       style={{
         width: "100%",
-        maxWidth: 850,
-        maxHeight: "90vh",
+        maxWidth: 1050,
+        maxHeight: "94vh",
         overflowY: "auto",
-        background: "#fff",
-        borderRadius: 12,
-        padding: 22,
+        background: "#f8fafc",
+        borderRadius: 16,
+        boxShadow: "0 25px 60px rgba(0,0,0,0.25)",
       }}
-      onClick={(e) => e.stopPropagation()}
     >
+      {/* HEADER */}
       <div
         style={{
+          background: "linear-gradient(135deg, #172554, #1e3a8a)",
+          color: "#fff",
+          padding: "20px 24px",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: 20,
+          gap: 12,
+          borderRadius: "16px 16px 0 0",
         }}
       >
-        <h3 style={{ margin: 0 }}>Sales Invoice Details</h3>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800 }}>
+            Sales Invoice Details
+          </h2>
+          <p style={{ margin: "5px 0 0", fontSize: 12, color: "#cbd5e1" }}>
+            Invoice information and product breakdown
+          </p>
+        </div>
 
         <button
           type="button"
-          className="secondary-button"
           onClick={() => setShowSalesDetails(false)}
+          style={{
+            background: "rgba(255,255,255,0.15)",
+            color: "#fff",
+            border: "1px solid rgba(255,255,255,0.25)",
+            borderRadius: 8,
+            padding: "9px 13px",
+            cursor: "pointer",
+            fontWeight: 700,
+            whiteSpace: "nowrap",
+          }}
         >
           ✕ Close
         </button>
       </div>
 
-      {salesDetailsLoading ? (
-        <p style={{ textAlign: "center", padding: 30 }}>
-          Loading invoice details...
-        </p>
-      ) : selectedSalesInvoice ? (
-        <>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 12,
-              marginBottom: 20,
-            }}
-          >
-            <div>
-              <small>Invoice Number</small>
-              <div><strong>{selectedSalesInvoice.invoiceNumber}</strong></div>
-            </div>
-
-            <div>
-              <small>Invoice Date</small>
-              <div>
-                <strong>
-                  {new Date(selectedSalesInvoice.invoiceDate).toLocaleDateString("en-GB")}
-                </strong>
-              </div>
-            </div>
-
-            <div>
-              <small>Status</small>
-              <div><strong>{selectedSalesInvoice.status}</strong></div>
-            </div>
-
-            <div>
-              <small>Customer</small>
-              <div>
-                <strong>{selectedSalesInvoice.customerName}</strong>
-              </div>
-            </div>
-
-            <div>
-              <small>Mobile</small>
-              <div>{selectedSalesInvoice.customerMobile || "-"}</div>
-            </div>
-
-            <div>
-              <small>Address</small>
-              <div>{selectedSalesInvoice.customerAddress || "-"}</div>
-            </div>
+      <div style={{ padding: 22 }}>
+        {salesDetailsLoading ? (
+          <div style={{ textAlign: "center", padding: 55, color: "#64748b" }}>
+            Loading invoice details...
           </div>
+        ) : selectedSalesInvoice ? (
+          <>
+            {/* INVOICE INFORMATION */}
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 12,
+                padding: 18,
+                marginBottom: 20,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  marginBottom: 16,
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: 16, color: "#172554" }}>
+                  Invoice Information
+                </h3>
 
-          <h4>Product Items</h4>
+                <span
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 20,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background:
+                      selectedSalesInvoice.status === "COMPLETED"
+                        ? "#dcfce7"
+                        : "#f1f5f9",
+                    color:
+                      selectedSalesInvoice.status === "COMPLETED"
+                        ? "#15803d"
+                        : "#475569",
+                  }}
+                >
+                  {selectedSalesInvoice.status || "-"}
+                </span>
+              </div>
 
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead>
-                <tr style={{ background: "#f1f5f9" }}>
-                  {["Product", "Lot", "Bags", "Weight KG", "Rate", "Commission", "Labour", "Total"].map((heading) => (
-                    <th
-                      key={heading}
-                      style={{ padding: 10, border: "1px solid #e2e8f0", textAlign: "left" }}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: 16,
+                }}
+              >
+                {[
+                  ["Invoice Number", selectedSalesInvoice.invoiceNumber || "-"],
+                  [
+                    "Invoice Date",
+                    selectedSalesInvoice.invoiceDate
+                      ? new Date(selectedSalesInvoice.invoiceDate).toLocaleDateString("en-GB")
+                      : "-",
+                  ],
+                  ["Customer", selectedSalesInvoice.customerName || "-"],
+                  ["Mobile", selectedSalesInvoice.customerMobile || "-"],
+                  ["Address", selectedSalesInvoice.customerAddress || "-"],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: "#64748b",
+                        fontWeight: 700,
+                        marginBottom: 5,
+                        textTransform: "uppercase",
+                      }}
                     >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody>
-                {(selectedSalesInvoice.items || []).map((item, index) => (
-                  <tr key={item._id || index}>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {item.productName}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {item.lotCode}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {item.bags}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.weightKg || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.saleRatePerKg || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.commissionTotal || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.labourTotal || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.lineTotal || 0).toFixed(2)}
-                    </td>
-                  </tr>
+                      {label}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 700,
+                        color: "#1e293b",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {value}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-
-          <h4 style={{ marginTop: 22 }}>Invoice Summary</h4>
-
-          <div
-            style={{
-              maxWidth: 350,
-              marginLeft: "auto",
-              display: "grid",
-              gap: 9,
-              fontSize: 14,
-            }}
-          >
-            <div>Product Total: ৳ {Number(selectedSalesInvoice.productTotal || 0).toFixed(2)}</div>
-            <div>Commission: ৳ {Number(selectedSalesInvoice.totalCommission || 0).toFixed(2)}</div>
-            <div>Labour: ৳ {Number(selectedSalesInvoice.totalLabour || 0).toFixed(2)}</div>
-            <div>Other Cost: ৳ {Number(selectedSalesInvoice.otherCost || 0).toFixed(2)}</div>
-            <div>Discount: ৳ {Number(selectedSalesInvoice.discount || 0).toFixed(2)}</div>
-            <hr />
-            <div>Grand Total: ৳ {Number(selectedSalesInvoice.grandTotal || 0).toFixed(2)}</div>
-            <div>Previous Due: ৳ {Number(selectedSalesInvoice.previousDue || 0).toFixed(2)}</div>
-            <div>Total Payable: ৳ {Number(selectedSalesInvoice.totalPayable || 0).toFixed(2)}</div>
-            <div>Paid: ৳ {Number(selectedSalesInvoice.paidAmount || 0).toFixed(2)}</div>
-            <div>
-              <strong>Due: ৳ {Number(selectedSalesInvoice.dueAmount || 0).toFixed(2)}</strong>
+              </div>
             </div>
-          </div>
 
-          {selectedSalesInvoice.notes && (
-            <p style={{ marginTop: 20 }}>
-              <strong>Notes:</strong> {selectedSalesInvoice.notes}
-            </p>
-          )}
-{/* CANCEL INVOICE BUTTON */}
-{selectedSalesInvoice.status === "COMPLETED" && (
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "flex-end",
-      marginTop: 25,
-      paddingTop: 15,
-      borderTop: "1px solid #e2e8f0",
-    }}
-  >
-    <button
-      type="button"
-      disabled={cancellingSalesInvoice}
-      onClick={() => cancelSalesInvoice(selectedSalesInvoice._id)}
-      style={{
-        background: "#dc2626",
-        color: "#fff",
-        border: "none",
-        borderRadius: 6,
-        padding: "10px 18px",
-        cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
-        opacity: cancellingSalesInvoice ? 0.6 : 1,
-        fontWeight: 600,
-      }}
-    >
-      {cancellingSalesInvoice ? "Cancelling..." : "Cancel Invoice"}
-    </button>
-  </div>
-)}
+            {/* PRODUCT ITEMS */}
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 12,
+                padding: 18,
+                marginBottom: 20,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  marginBottom: 15,
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: 16, color: "#172554" }}>
+                  Product Items
+                </h3>
 
-        </>
-      ) : (
-        <p>Invoice details পাওয়া যায়নি।</p>
-      )}
+                <span
+                  style={{
+                    background: "#fff7ed",
+                    color: "#c2410c",
+                    padding: "5px 11px",
+                    borderRadius: 20,
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {(selectedSalesInvoice.items || []).length} Items
+                </span>
+              </div>
+
+              <div style={{ overflowX: "auto" }}>
+                <table
+                  style={{
+                    width: "100%",
+                    minWidth: 780,
+                    borderCollapse: "collapse",
+                    fontSize: 12,
+                  }}
+                >
+                  <thead>
+                    <tr style={{ background: "#172554", color: "#fff" }}>
+                      {[
+                        "SL",
+                        "PRODUCT",
+                        "LOT",
+                        "BAGS",
+                        "WEIGHT KG",
+                        "RATE",
+                        "COMMISSION",
+                        "LABOUR",
+                        "TOTAL",
+                      ].map((heading) => (
+                        <th
+                          key={heading}
+                          style={{
+                            padding: "12px 10px",
+                            textAlign: "left",
+                            whiteSpace: "nowrap",
+                            fontSize: 11,
+                          }}
+                        >
+                          {heading}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {(selectedSalesInvoice.items || []).map((item, index) => (
+                      <tr
+                        key={item._id || index}
+                        style={{
+                          background: index % 2 === 0 ? "#fff" : "#f8fafc",
+                        }}
+                      >
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {index + 1}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", fontWeight: 700 }}>
+                          {item.productName || "-"}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {item.lotCode || "-"}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {Number(item.bags || 0)}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {Number(item.weightKg || 0).toLocaleString("en-BD", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          ৳ {Number(item.saleRatePerKg || 0).toFixed(2)}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          ৳ {Number(item.commissionTotal || 0).toFixed(2)}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          ৳ {Number(item.labourTotal || 0).toFixed(2)}
+                        </td>
+                        <td
+                          style={{
+                            padding: 11,
+                            borderBottom: "1px solid #e2e8f0",
+                            fontWeight: 800,
+                            color: "#15803d",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ৳ {Number(item.lineTotal || 0).toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+
+                    {(!selectedSalesInvoice.items ||
+                      selectedSalesInvoice.items.length === 0) && (
+                      <tr>
+                        <td colSpan={9} style={{ textAlign: "center", padding: 25, color: "#64748b" }}>
+                          No product items found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* INVOICE SUMMARY */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                gap: 18,
+                alignItems: "start",
+              }}
+            >
+              <div
+                style={{
+                  background: "#fff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  padding: 18,
+                }}
+              >
+                <h3 style={{ margin: "0 0 16px", fontSize: 16, color: "#172554" }}>
+                  Invoice Summary
+                </h3>
+
+                {[
+                  ["Product Total", selectedSalesInvoice.productTotal],
+                  ["Commission", selectedSalesInvoice.totalCommission],
+                  ["Labour", selectedSalesInvoice.totalLabour],
+                  ["Other Cost", selectedSalesInvoice.otherCost],
+                  ["Discount", selectedSalesInvoice.discount],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "9px 0",
+                      borderBottom: "1px solid #f1f5f9",
+                      fontSize: 13,
+                    }}
+                  >
+                    <span style={{ color: "#64748b" }}>{label}</span>
+                    <strong style={{ color: "#1e293b" }}>
+                      ৳ {Number(value || 0).toLocaleString("en-BD", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </div>
+                ))}
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    paddingTop: 14,
+                    marginTop: 5,
+                    fontSize: 16,
+                    fontWeight: 800,
+                    color: "#172554",
+                  }}
+                >
+                  <span>Grand Total</span>
+                  <span>
+                    ৳ {Number(selectedSalesInvoice.grandTotal || 0).toLocaleString("en-BD")}
+                  </span>
+                </div>
+              </div>
+
+              {/* PAYMENT SUMMARY */}
+              <div
+                style={{
+                  background: "#fff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  padding: 18,
+                }}
+              >
+                <h3 style={{ margin: "0 0 16px", fontSize: 16, color: "#172554" }}>
+                  Payment Summary
+                </h3>
+
+                {[
+                  ["Previous Due", selectedSalesInvoice.previousDue, "#64748b"],
+                  ["Total Payable", selectedSalesInvoice.totalPayable, "#1e293b"],
+                  ["Paid Amount", selectedSalesInvoice.paidAmount, "#15803d"],
+                  ["Due Amount", selectedSalesInvoice.dueAmount, "#dc2626"],
+                ].map(([label, value, color]) => (
+                  <div
+                    key={label}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "11px 12px",
+                      marginBottom: 8,
+                      borderRadius: 8,
+                      background: "#f8fafc",
+                      fontSize: 13,
+                    }}
+                  >
+                    <span style={{ color: "#64748b" }}>{label}</span>
+                    <strong style={{ color }}>
+                      ৳ {Number(value || 0).toLocaleString("en-BD", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* NOTES */}
+            {selectedSalesInvoice.notes && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: 15,
+                  background: "#fff7ed",
+                  border: "1px solid #fed7aa",
+                  borderRadius: 10,
+                  color: "#9a3412",
+                  fontSize: 13,
+                }}
+              >
+                <strong>Notes:</strong> {selectedSalesInvoice.notes}
+              </div>
+            )}
+
+            {/* FOOTER ACTION */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 12,
+                marginTop: 22,
+                paddingTop: 17,
+                borderTop: "1px solid #e2e8f0",
+              }}
+            >
+              <span style={{ fontSize: 11, color: "#94a3b8" }}>
+                Invoice: {selectedSalesInvoice.invoiceNumber || "-"}
+              </span>
+
+              <div style={{ display: "flex", gap: 9 }}>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setShowSalesDetails(false)}
+                  style={{ padding: "10px 16px" }}
+                >
+                  Close
+                </button>
+
+                {selectedSalesInvoice.status === "COMPLETED" && (
+                  <button
+                    type="button"
+                    disabled={cancellingSalesInvoice}
+                    onClick={() => cancelSalesInvoice(selectedSalesInvoice._id)}
+                    style={{
+                      background: "#dc2626",
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: 7,
+                      padding: "10px 17px",
+                      cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
+                      opacity: cancellingSalesInvoice ? 0.6 : 1,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {cancellingSalesInvoice ? "Cancelling..." : "Cancel Invoice"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <p style={{ textAlign: "center", padding: 30, color: "#64748b" }}>
+            Invoice details পাওয়া যায়নি।
+          </p>
+        )}
+      </div>
     </div>
   </div>
-
-
-
-
-
 )}
+
 
 {/* ========================================
     SALES RETURN MODAL
@@ -34859,144 +35948,424 @@ function renderAllCustomerReport() {
   );
 }
 
+
 function renderSuppliers() {
+  const activeSuppliers = filteredSuppliers.filter(
+    (s) => s.isActive !== false
+  );
+
   return (
-    <div className="panel" style={{ padding: 22 }}>
-      <div style={pageHeaderStyle}>
+    <div
+      className="panel"
+      style={{
+        padding: 22,
+        borderRadius: 16,
+        border: "1px solid #e2e8f0",
+        background: "#fff",
+        boxShadow: "0 4px 18px rgba(15,23,42,0.05)",
+      }}
+    >
+      {/* PAGE HEADER */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 16,
+          padding: "18px 20px",
+          marginBottom: 20,
+          borderRadius: 13,
+          background: "linear-gradient(135deg, #172554, #1e40af)",
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0 }}>Supplier List</h2>
-          <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-            Total Suppliers: {suppliers.length}
+          <h2
+            style={{
+              margin: 0,
+              color: "#fff",
+              fontSize: 22,
+              fontWeight: 800,
+              letterSpacing: "-0.4px",
+            }}
+          >
+            Supplier Management
+          </h2>
+
+          <p
+            style={{
+              margin: "6px 0 0",
+              color: "#dbeafe",
+              fontSize: 13,
+            }}
+          >
+            Manage suppliers, payments and account statements
           </p>
         </div>
 
-               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <div
+            style={{
+              padding: "9px 15px",
+              borderRadius: 9,
+              background: "rgba(255,255,255,0.13)",
+              border: "1px solid rgba(255,255,255,0.2)",
+              color: "#fff",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: 10, color: "#bfdbfe" }}>
+              TOTAL SUPPLIERS
+            </div>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>
+              {activeSuppliers.length}
+            </div>
+          </div>
+
           <button
             className="secondary-button"
             onClick={() => {
               setActivePage("Supplier Report");
               loadAllSupplierReport();
             }}
+            style={{
+              minHeight: 42,
+              borderRadius: 9,
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              background: "#fff",
+              color: "#1e40af",
+              border: "none",
+              fontWeight: 700,
+            }}
           >
-            <BarChart3 size={18} /> All Supplier Report
+            <BarChart3 size={17} />
+            All Supplier Report
           </button>
 
           <button
             className="primary-button"
             onClick={() => openSupplierForm()}
+            style={{
+              minHeight: 42,
+              borderRadius: 9,
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              background: "#f97316",
+              border: "none",
+              fontWeight: 750,
+            }}
           >
-            <Plus size={18} /> Add Supplier
+            <Plus size={18} />
+            Add Supplier
           </button>
         </div>
       </div>
 
-      <input
-        style={{ ...inputStyle, maxWidth: 350, margin: "15px 0" }}
-        placeholder="Search supplier name or mobile..."
-        value={searchText}
-        onChange={(e) => setSearchText(e.target.value)}
-      />
+      {/* SEARCH SECTION */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
+          padding: 15,
+          marginBottom: 17,
+          background: "#f8fafc",
+          border: "1px solid #e2e8f0",
+          borderRadius: 12,
+        }}
+      >
+        <div style={{ flex: "1 1 260px", maxWidth: 420 }}>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 750,
+              color: "#334155",
+              marginBottom: 7,
+            }}
+          >
+            Search Suppliers
+          </div>
 
+          <input
+            style={{
+              ...inputStyle,
+              width: "100%",
+              maxWidth: "100%",
+              minHeight: 43,
+              boxSizing: "border-box",
+              borderRadius: 9,
+              border: "1px solid #cbd5e1",
+              background: "#fff",
+            }}
+            placeholder="Search supplier name or mobile..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        </div>
+
+        <div
+          style={{
+            fontSize: 12,
+            color: "#64748b",
+            fontWeight: 600,
+          }}
+        >
+          Showing {activeSuppliers.length} supplier(s)
+        </div>
+      </div>
+
+      {/* SUPPLIER TABLE */}
       {loading ? (
-        <p>Loading suppliers...</p>
+        <div
+          style={{
+            padding: 45,
+            textAlign: "center",
+            color: "#64748b",
+            background: "#f8fafc",
+            borderRadius: 12,
+          }}
+        >
+          Loading suppliers...
+        </div>
       ) : (
-        <div className="table-wrapper">
-          <table>
+        <div
+          className="table-wrapper"
+          style={{
+            overflowX: "auto",
+            border: "1px solid #e2e8f0",
+            borderRadius: 12,
+          }}
+        >
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "separate",
+              borderSpacing: 0,
+              minWidth: 1100,
+            }}
+          >
             <thead>
               <tr>
-                <th>SUPPLIER NAME</th>
-                <th>MOBILE</th>
-                <th>CONTACT PERSON</th>
-                <th>OPENING BALANCE</th>
-                <th>CURRENT BALANCE</th>
-                <th>PAYMENT</th>
-                <th>LEDGER</th>
-                <th>STATEMENT</th>
-                <th>ACTION</th>
+                {[
+                  "SUPPLIER NAME",
+                  "MOBILE",
+                  "CONTACT PERSON",
+                  "OPENING BALANCE",
+                  "CURRENT BALANCE",
+                  "PAYMENT",
+                  "LEDGER",
+                  "STATEMENT",
+                  "ACTION",
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    style={{
+                      padding: "14px 12px",
+                      background: "#f1f5f9",
+                      color: "#475569",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      textAlign: "left",
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #e2e8f0",
+                      letterSpacing: "0.4px",
+                    }}
+                  >
+                    {heading}
+                  </th>
+                ))}
               </tr>
             </thead>
 
             <tbody>
-              {filteredSuppliers
-                .filter((s) => s.isActive !== false)
-                .map((s) => (
-                  <tr key={s._id}>
-                    <td>
-                      <strong>{s.supplierName}</strong>
-                    </td>
+              {activeSuppliers.map((s) => (
+                <tr key={s._id}>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <strong
+                      style={{
+                        color: "#172554",
+                        fontSize: 13,
+                      }}
+                    >
+                      {s.supplierName}
+                    </strong>
+                  </td>
 
-                 
-                    <td>{s.mobile || "-"}</td>
-                    <td>{s.contactPerson || "-"}</td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      color: "#475569",
+                      fontSize: 13,
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    {s.mobile || "-"}
+                  </td>
 
-                    <td>
-                      ৳ {Number(s.openingBalance || 0).toLocaleString("en-BD")}
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      color: "#475569",
+                      fontSize: 13,
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    {s.contactPerson || "-"}
+                  </td>
 
-                    <td>
-                      <strong
-                        style={{
-                          color:
-                            Number(s.currentBalance || 0) > 0
-                              ? "#dc2626"
-                              : Number(s.currentBalance || 0) < 0
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
-                      >
-                        ৳ {Number(s.currentBalance || 0).toLocaleString("en-BD", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </strong>
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      color: "#475569",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    ৳ {Number(s.openingBalance || 0).toLocaleString("en-BD")}
+                  </td>
 
-                    <td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <strong
+                      style={{
+                        color:
+                          Number(s.currentBalance || 0) > 0
+                            ? "#dc2626"
+                            : Number(s.currentBalance || 0) < 0
+                            ? "#16a34a"
+                            : "#64748b",
+                        fontSize: 13,
+                        fontWeight: 800,
+                      }}
+                    >
+                      ৳{" "}
+                      {Number(s.currentBalance || 0).toLocaleString("en-BD", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </td>
+
+                  {/* PAYMENT */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <button
+                      className="primary-button"
+                      onClick={() => openSupplierPayment(s)}
+                      style={{
+                        padding: "8px 13px",
+                        fontSize: 12,
+                        borderRadius: 8,
+                        background: "#16a34a",
+                        border: "none",
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Payment
+                    </button>
+                  </td>
+
+                  {/* LEDGER */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <button
+                      className="secondary-button"
+                      onClick={() => loadSupplierLedger(s)}
+                      style={{
+                        padding: "8px 13px",
+                        fontSize: 12,
+                        borderRadius: 8,
+                        background: "#eff6ff",
+                        color: "#1d4ed8",
+                        border: "1px solid #bfdbfe",
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Ledger
+                    </button>
+                  </td>
+
+                  {/* STATEMENT */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <button
+                      className="secondary-button"
+                      onClick={() => {
+                        setStatementStartDate("");
+                        setStatementEndDate("");
+                        loadSupplierStatement(s, "", "");
+                      }}
+                      style={{
+                        padding: "8px 13px",
+                        fontSize: 12,
+                        borderRadius: 8,
+                        background: "#fff7ed",
+                        color: "#c2410c",
+                        border: "1px solid #fed7aa",
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Statement
+                    </button>
+                  </td>
+
+                  {/* ACTION */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: 7 }}>
                       <button
-                        className="primary-button"
-                        onClick={() => openSupplierPayment(s)}
                         style={{
-                          padding: "7px 12px",
-                          fontSize: 12,
+                          ...actionButtonStyle,
+                          width: 34,
+                          height: 34,
+                          borderRadius: 8,
+                          background: "#eff6ff",
+                          color: "#2563eb",
+                          border: "1px solid #bfdbfe",
                         }}
-                      >
-                        Payment
-                      </button>
-                    </td>
-
-                    <td>
-                      <button
-                        className="secondary-button"
-                        onClick={() => loadSupplierLedger(s)}
-                        style={{
-                          padding: "7px 12px",
-                          fontSize: 12,
-                        }}
-                      >
-                        Ledger
-                      </button>
-                    </td>
-
-<td>
-  <button
-    className="secondary-button"
-    onClick={() => {
-      setStatementStartDate("");
-      setStatementEndDate("");
-      loadSupplierStatement(s, "", "");
-    }}
-    style={{
-      padding: "7px 12px",
-      fontSize: 12,
-    }}
-  >
-    Statement
-  </button>
-</td>
-
-                    <td>
-                      <button
-                        style={actionButtonStyle}
                         onClick={() => openSupplierForm(s)}
                         title="Edit"
                       >
@@ -35004,25 +36373,34 @@ function renderSuppliers() {
                       </button>
 
                       <button
-                        style={actionButtonStyle}
+                        style={{
+                          ...actionButtonStyle,
+                          width: 34,
+                          height: 34,
+                          borderRadius: 8,
+                          background: "#fef2f2",
+                          color: "#dc2626",
+                          border: "1px solid #fecaca",
+                        }}
                         onClick={() => deactivateSupplier(s)}
                         title="Deactivate"
                       >
                         <Trash2 size={16} />
                       </button>
-                    </td>
-                  </tr>
-                ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
 
-              {filteredSuppliers.filter(
-                (s) => s.isActive !== false
-              ).length === 0 && (
+              {activeSuppliers.length === 0 && (
                 <tr>
                   <td
-                    colSpan="10"
+                    colSpan="9"
                     style={{
                       textAlign: "center",
-                      padding: 25,
+                      padding: 35,
+                      color: "#94a3b8",
+                      fontSize: 14,
                     }}
                   >
                     No suppliers found
@@ -35036,6 +36414,7 @@ function renderSuppliers() {
     </div>
   );
 }
+
 
 function renderCustomers() {
   const activeCustomerList = customers.filter(
@@ -35843,108 +37222,321 @@ function renderProductModal() {
 }
 
 
+
 function renderSupplierModal() {
   return (
     <div style={modalOverlayStyle}>
-      <div style={modalStyle}>
-        <div style={modalHeaderStyle}>
-          <h2 style={{ margin: 0 }}>
-            {editingId ? "Edit Supplier" : "Add New Supplier"}
-          </h2>
+      <div
+        style={{
+          ...modalStyle,
+          width: "95%",
+          maxWidth: 600,
+          padding: 0,
+          borderRadius: 18,
+          overflow: "hidden",
+          background: "#fff",
+          boxShadow: "0 24px 70px rgba(15,23,42,0.22)",
+          border: "1px solid #e2e8f0",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          style={{
+            padding: "20px 24px",
+            background: "linear-gradient(135deg, #172554, #1e40af)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                margin: 0,
+                color: "#fff",
+                fontSize: 21,
+                fontWeight: 750,
+                letterSpacing: "-0.4px",
+              }}
+            >
+              {editingId ? "Edit Supplier" : "Add New Supplier"}
+            </h2>
+
+            <p
+              style={{
+                margin: "5px 0 0",
+                color: "#dbeafe",
+                fontSize: 13,
+              }}
+            >
+              {editingId
+                ? "Update supplier information"
+                : "Add a new supplier to your business"}
+            </p>
+          </div>
+
           <button
             type="button"
-            style={closeButtonStyle}
             onClick={() => setShowForm(false)}
+            style={{
+              width: 38,
+              height: 38,
+              border: "1px solid rgba(255,255,255,0.25)",
+              borderRadius: 10,
+              background: "rgba(255,255,255,0.12)",
+              color: "#fff",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
-            <X />
+            <X size={19} />
           </button>
         </div>
 
         <form onSubmit={saveSupplier}>
-          <div style={formGridStyle}>
-            <Field label="Supplier Name *">
-              <input
-                style={inputStyle}
-                required
-                value={supplierForm.supplierName || ""}
-                onChange={(e) =>
-                  setSupplierForm((prev) => ({
-                    ...prev,
-                    supplierName: e.target.value,
-                  }))
-                }
-              />
-            </Field>
+          <div
+            style={{
+              padding: 22,
+              maxHeight: "70vh",
+              overflowY: "auto",
+              background: "#f8fafc",
+            }}
+          >
+            {/* SUPPLIER INFORMATION */}
+            <div
+              style={{
+                padding: 18,
+                background: "#fff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 14,
+                boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 9,
+                  marginBottom: 18,
+                  paddingBottom: 12,
+                  borderBottom: "1px solid #f1f5f9",
+                }}
+              >
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: "#fff7ed",
+                    color: "#ea580c",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 800,
+                    fontSize: 16,
+                  }}
+                >
+                  S
+                </div>
 
-            <Field label="Contact Person">
-              <input
-                style={inputStyle}
-                value={supplierForm.contactPerson || ""}
-                onChange={(e) =>
-                  setSupplierForm((prev) => ({
-                    ...prev,
-                    contactPerson: e.target.value,
-                  }))
-                }
-              />
-            </Field>
+                <div>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: 15,
+                      color: "#1e293b",
+                      fontWeight: 750,
+                    }}
+                  >
+                    Supplier Information
+                  </h3>
 
-            <Field label="Mobile">
-              <input onChangeCapture={handleEnglishNumericInput}
-data-numeric-kind="digits"
-                style={inputStyle}
-                type="tel"
-                inputMode="numeric"
-                value={supplierForm.mobile || ""}
-                onChange={(e) =>
-                  setSupplierForm((prev) => ({
-                    ...prev,
-                    mobile: e.target.value.replace(/[^0-9]/g, ""),
-                  }))
-                }
-              />
-            </Field>
+                  <p
+                    style={{
+                      margin: "3px 0 0",
+                      fontSize: 11,
+                      color: "#94a3b8",
+                    }}
+                  >
+                    Enter supplier contact and account details
+                  </p>
+                </div>
+              </div>
 
-            <Field label="Opening Balance (৳)">
-              <input  onChangeCapture={handleEnglishNumericInput}
-data-numeric-kind="digits"
-                style={inputStyle}
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                value={supplierForm.openingBalance ?? ""}
-                onChange={(e) =>
-                  setSupplierForm((prev) => ({
-                    ...prev,
-                    openingBalance: e.target.value,
-                  }))
-                }
-              />
-            </Field>
+              {/* FORM GRID */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                  gap: 15,
+                }}
+              >
+                <Field label="Supplier Name *">
+                  <input
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    required
+                    placeholder="Enter supplier name"
+                    value={supplierForm.supplierName || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        supplierName: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Contact Person">
+                  <input
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    placeholder="Enter contact person"
+                    value={supplierForm.contactPerson || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        contactPerson: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Mobile">
+                  <input
+                    onChangeCapture={handleEnglishNumericInput}
+                    data-numeric-kind="digits"
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="Enter mobile number"
+                    value={supplierForm.mobile || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        mobile: e.target.value.replace(/[^0-9]/g, ""),
+                      }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Opening Balance (৳)">
+                  <input
+                    onChangeCapture={handleEnglishNumericInput}
+                    data-numeric-kind="decimal"
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    type="number"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={supplierForm.openingBalance ?? ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        openingBalance: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
+
+              {/* ADDRESS */}
+              <div style={{ marginTop: 17 }}>
+                <Field label="Address">
+                  <textarea
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 90,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      padding: 12,
+                      resize: "vertical",
+                      background: "#fff",
+                    }}
+                    rows="3"
+                    placeholder="Enter supplier address..."
+                    value={supplierForm.address || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        address: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
+            </div>
           </div>
 
-          <Field label="Address">
-            <textarea
-              style={{ ...inputStyle, minHeight: 70 }}
-              value={supplierForm.address || ""}
-              onChange={(e) =>
-                setSupplierForm((prev) => ({
-                  ...prev,
-                  address: e.target.value,
-                }))
-              }
-            />
-          </Field>
-
-          <div style={modalFooterStyle}>
+          {/* FOOTER */}
+          <div
+            style={{
+              padding: "15px 22px",
+              borderTop: "1px solid #e2e8f0",
+              display: "flex",
+              justifyContent: "flex-end",
+              alignItems: "center",
+              gap: 10,
+              background: "#fff",
+              flexWrap: "wrap",
+            }}
+          >
             <button
               type="button"
-              className="date-button"
+              className="secondary-button"
               onClick={() => setShowForm(false)}
+              style={{
+                minWidth: 100,
+                minHeight: 42,
+                borderRadius: 9,
+              }}
             >
               Cancel
             </button>
-            <button type="submit" className="primary-button">
+
+            <button
+              type="submit"
+              className="primary-button"
+              style={{
+                minWidth: 155,
+                minHeight: 42,
+                borderRadius: 9,
+                fontWeight: 750,
+                background: "#f97316",
+                border: "none",
+                boxShadow: "0 3px 8px rgba(249,115,22,0.18)",
+              }}
+            >
               {editingId ? "Update Supplier" : "Save Supplier"}
             </button>
           </div>
@@ -35953,6 +37545,7 @@ data-numeric-kind="digits"
     </div>
   );
 }
+
 
 
 
@@ -36417,6 +38010,25 @@ async function handleAdminLogout() {
   }
 }
 
+const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
+  group.items.flatMap((item) => {
+    if (item.children?.length) {
+      return item.children.map((child) => ({
+        label: child.label,
+        group: group.title,
+        icon: child.icon,
+      }));
+    }
+
+    return [{
+      label: item.label,
+      group: group.title,
+      icon: item.icon,
+    }];
+  })
+).filter((item) =>
+  item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())
+);
 
   return (
     <div className="erp-app">
@@ -36438,14 +38050,7 @@ async function handleAdminLogout() {
           </button>
         </div>
 
-        <div className="company-switch">
-          <div className="company-avatar">B</div>
-          <div className="company-info">
-            <strong>My Business</strong>
-            <span>Business Owner</span>
-          </div>
-          <ChevronDown size={17} />
-        </div>
+
 
         <nav className="navigation">
        {getNavigationForUser(adminUser).map((group) => (
@@ -36550,23 +38155,21 @@ async function handleAdminLogout() {
 ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon">?</div>
-            <strong>Need Help?</strong>
-            <p>Contact our support team anytime.</p>
-            <button>Get Support</button>
-          </div>
-        
-<button
-  className="nav-item logout"
-  onClick={handleAdminLogout}
->
-  <LogOut size={19} />
-  <span>Sign Out</span>
-</button>
+<div className="sidebar-bottom">
+  <button
+    type="button"
+    className="nav-item logout professional-logout"
+    onClick={handleAdminLogout}
+  >
+    <span className="logout-icon">
+      <LogOut size={18} />
+    </span>
 
-        </div>
+    <span className="logout-text">Sign Out</span>
+
+    <span className="logout-arrow">→</span>
+  </button>
+</div>
       </aside>
 
       <main className="main-content">
@@ -36581,24 +38184,126 @@ async function handleAdminLogout() {
             </div>
           </div>
 
-          <div className="topbar-right">
-            <div className="search-box">
-              <Search size={18} />
-              <input placeholder="Search anything..." />
-              <kbd>âŒ˜ K</kbd>
-            </div>
-            <button className="icon-button notification">
-              <Bell size={20} /><span />
-             </button>
-            <div className="profile">
-              <div className="profile-avatar">A</div>
-              <div className="profile-info">
-                <strong>Admin User</strong>
-                <span>Super Admin</span>
-              </div>
-              <ChevronDown size={16} />
-            </div>
-          </div>
+         
+<div className="topbar-right">
+  
+<div className="search-box global-search-box">
+  <Search size={18} />
+
+  <input
+    value={globalSearch}
+    placeholder="Search any module..."
+    onChange={(e) => {
+      setGlobalSearch(e.target.value);
+      setGlobalSearchIndex(0);
+    }}
+    onKeyDown={(e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setGlobalSearchIndex((prev) =>
+          Math.min(prev + 1, globalSearchResults.length - 1)
+        );
+      }
+
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setGlobalSearchIndex((prev) => Math.max(prev - 1, 0));
+      }
+
+      if (e.key === "Enter" && globalSearchResults.length > 0) {
+        const item = globalSearchResults[globalSearchIndex];
+        if (!item) return;
+
+        setActivePage(item.label);
+        setExpandedMenus({});
+        setSearchText("");
+        setGlobalSearch("");
+        setSidebarOpen(false);
+      }
+
+      if (e.key === "Escape") {
+        setGlobalSearch("");
+      }
+    }}
+  />
+
+  <kbd>ESC</kbd>
+
+  {globalSearch.trim() && (
+    <div className="global-search-dropdown">
+      {globalSearchResults.length > 0 ? (
+        globalSearchResults.map((item, index) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              type="button"
+              key={`${item.group}-${item.label}`}
+              className={`global-search-result ${
+                index === globalSearchIndex ? "selected" : ""
+              }`}
+              onMouseEnter={() => setGlobalSearchIndex(index)}
+              onClick={() => {
+                setActivePage(item.label);
+                setExpandedMenus({});
+                setSearchText("");
+                setGlobalSearch("");
+                setSidebarOpen(false);
+              }}
+            >
+              <span className="global-search-result-icon">
+                <Icon size={17} />
+              </span>
+
+              <span className="global-search-result-info">
+                <strong>{item.label}</strong>
+                <small>{item.group}</small>
+              </span>
+            </button>
+          );
+        })
+      ) : (
+        <div className="global-search-empty">
+          No matching module found
+        </div>
+      )}
+    </div>
+  )}
+</div>
+
+
+  <button type="button" className="icon-button notification">
+    <Bell size={20} />
+    <span />
+  </button>
+
+  <div className="profile">
+    <div className="profile-avatar">
+      {(adminUser?.name || adminUser?.username || "A")
+        .charAt(0).toUpperCase()}
+    </div>
+
+    <div className="profile-info">
+      <strong>
+        {adminUser?.name || adminUser?.username || "Admin User"}
+      </strong>
+      <span>
+        {adminUser?.role || "User"}
+      </span>
+    </div>
+
+    <button
+      type="button"
+      className="topbar-logout"
+      onClick={handleAdminLogout}
+      title="Sign Out"
+    >
+      <LogOut size={18} />
+    
+    </button>
+  </div>
+</div>
+
         </header>
 
        

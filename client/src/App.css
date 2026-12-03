@@ -4430,3 +4430,274 @@ body,
     padding: 6px;
   }
 }
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .sales-history-print,
+  .sales-history-print * {
+    visibility: visible;
+  }
+
+  .sales-history-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+/* SALES INVOICE HISTORY PRINT */
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  /* Hide the complete application first */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Show only Sales Invoice History */
+  .sales-history-print,
+  .sales-history-print * {
+    visibility: visible !important;
+  }
+
+  .sales-history-print {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+    color: #000 !important;
+  }
+
+  .sales-history-print .no-print {
+    display: none !important;
+  }
+
+  .sales-history-print .table-wrapper {
+    overflow: visible !important;
+    border: 0 !important;
+  }
+
+  .sales-history-print .sales-history-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    font-size: 8px !important;
+  }
+
+  .sales-history-print .sales-history-table th,
+  .sales-history-print .sales-history-table td {
+    border: 1px solid #999 !important;
+    padding: 4px 5px !important;
+    color: #000 !important;
+    white-space: normal !important;
+    background: #fff !important;
+  }
+
+  .sales-history-print .sales-history-table thead {
+    display: table-header-group !important;
+  }
+
+  .sales-history-print .sales-history-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .sales-history-print .sales-history-summary {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border: 1px solid #999 !important;
+    color: #000 !important;
+  }
+
+  .sales-history-print .sales-history-summary h3,
+  .sales-history-print .sales-history-summary p,
+  .sales-history-print .sales-history-summary span,
+  .sales-history-print .sales-history-summary strong {
+    color: #000 !important;
+  }
+}
+/* Professional Sidebar Logout */
+.sidebar-bottom {
+  padding: 14px;
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.professional-logout {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.10);
+  color: #fecaca;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  text-align: left;
+}
+
+.professional-logout:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border-color: #ef4444;
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(220, 38, 38, 0.20);
+}
+
+.logout-icon {
+  width: 31px;
+  height: 31px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(248, 113, 113, 0.15);
+  color: #fca5a5;
+  flex-shrink: 0;
+}
+
+.professional-logout:hover .logout-icon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.logout-text {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.logout-arrow {
+  font-size: 20px;
+  opacity: 0.65;
+  transition: transform 0.2s ease;
+}
+
+.professional-logout:hover .logout-arrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+.topbar-logout {
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.topbar-logout:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+  transform: translateY(-1px);
+}
+
+
+.global-search-box {
+  position: relative;
+}
+
+.global-search-box input {
+  width: 100%;
+}
+
+.global-search-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  width: 340px;
+  max-height: 380px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 13px;
+  padding: 7px;
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16);
+  z-index: 9999;
+}
+
+.global-search-result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: #1e293b;
+}
+
+.global-search-result:hover,
+.global-search-result.selected {
+  background: #fff3e8;
+  color: #ea580c;
+}
+
+.global-search-result-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.global-search-result-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.global-search-result-info strong {
+  font-size: 13px;
+}
+
+.global-search-result-info small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.global-search-empty {
+  padding: 20px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .global-search-dropdown {
+    width: min(340px, calc(100vw - 30px));
+    left: auto;
+    right: 0;
+  }
+}
