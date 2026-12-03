@@ -21,6 +21,9 @@ jobs:
           script: |
             set -e
 
+            export NVM_DIR="/root/.nvm"
+            export PATH="/root/.nvm/versions/node/v22.23.4/bin:$PATH"
+            
             cd /root/saleinventory
             git pull --ff-only origin main
 
