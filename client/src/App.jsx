@@ -13163,7 +13163,7 @@ const stats = [
       <>
         <div className="page-heading">
           <div>
-            <h2>Dashboard Overview</h2>
+            <h2>Dashboard</h2>
             <p>Monitor your real business performance at a glance.</p>
           </div>
           <div className="heading-actions">
