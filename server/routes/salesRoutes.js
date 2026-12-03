@@ -1279,7 +1279,10 @@ let todayDueAdjusted = 0;
         todayCashSale += num(sale.paidAmount);
       }
 
-      todayDueSale += num(sale.dueAmount);
+todayDueSale += Math.max(
+  0,
+  num(sale.grandTotal) - num(sale.paidAmount)
+);
 
       for (const item of sale.items || []) {
         const productId = String(item.productId);
