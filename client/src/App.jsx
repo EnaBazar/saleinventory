@@ -471,81 +471,135 @@ const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
 if (authChecking || !adminUser || activePage !== "Dashboard") return;
     let cancelled = false;
 
-    async function loadDashboardLiveData() {
-      setDashboardLiveLoading(true);
-      setDashboardLiveError("");
+  
+async function loadDashboardLiveData() {
+  setDashboardLiveLoading(true);
+  setDashboardLiveError("");
 
-      try {
-        const now = new Date();
-        const bdNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
-        const today = bdNow.toISOString().slice(0, 10);
-        const yearStart = bdNow.getUTCFullYear() + "-01-01";
-        const twelveMonthStartDate = new Date(Date.UTC(
-          bdNow.getUTCFullYear(),
-          bdNow.getUTCMonth() - 11,
-          1
-        ));
-        const twelveMonthStart =
-          twelveMonthStartDate.getUTCFullYear() + "-" +
-          String(twelveMonthStartDate.getUTCMonth() + 1).padStart(2, "0") + "-01";
+  try {
+    const now = new Date();
+    const bdNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    const today = bdNow.toISOString().slice(0, 10);
+    const yearStart = bdNow.getUTCFullYear() + "-01-01";
 
-        const results = await Promise.allSettled([
-          apiRequest("/sales/dashboard/summary?from=" + twelveMonthStart + "&to=" + today + "&period=365"),
-          apiRequest("/financial-summary?from=" + yearStart + "&to=" + today),
-          apiRequest("/products"),
-          apiRequest("/customers"),
-          apiRequest("/sales")
-        ]);
+    const twelveMonthStartDate = new Date(Date.UTC(
+      bdNow.getUTCFullYear(),
+      bdNow.getUTCMonth() - 11,
+      1
+    ));
 
-        if (cancelled) return;
+    const twelveMonthStart =
+      twelveMonthStartDate.getUTCFullYear() + "-" +
+      String(twelveMonthStartDate.getUTCMonth() + 1).padStart(2, "0") + "-01";
 
-        const valueAt = (index) =>
-          results[index].status === "fulfilled" ? results[index].value : null;
+    const results = await Promise.allSettled([
+      // Last 12 months summary
+      apiRequest(
+        "/sales/dashboard/summary?from=" +
+        twelveMonthStart + "&to=" + today + "&period=365"
+      ),
 
-        const errors = results.map((result, index) => {
-          if (result.status === "fulfilled") return null;
-          const names = ["Sales Summary", "Financial Summary", "Products", "Customers", "Invoices"];
-          return names[index] + ": " + (result.reason?.message || "লোড হয়নি");
-        }).filter(Boolean);
+      // Today's summary only
+      apiRequest(
+        "/sales/dashboard/summary?from=" +
+        today + "&to=" + today + "&period=7"
+      ),
 
-        const salesSummary = valueAt(0)?.data || {};
-const financialSummary = valueAt(1) || {};
-        const products = valueAt(2)?.products || [];
-        const customers = valueAt(3)?.customers || [];
-        const invoices = valueAt(4)?.data || [];
+      apiRequest("/financial-summary?from=" + yearStart + "&to=" + today),
+      apiRequest("/products"),
+      apiRequest("/customers"),
+      apiRequest("/sales")
+    ]);
 
-        const monthBuckets = Array.from({ length: 12 }, (_, index) => {
-          const date = new Date(bdNow.getUTCFullYear(), bdNow.getUTCMonth() - 11 + index, 1);
-          return {
-            key: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"),
-            month: date.toLocaleString("en", { month: "short" }),
-            sales: 0
-          };
-        });
+    if (cancelled) return;
 
-        const monthMap = new Map(monthBuckets.map((item) => [item.key, item]));
+    const valueAt = (index) =>
+      results[index].status === "fulfilled"
+        ? results[index].value
+        : null;
 
-        (salesSummary.salesTrend || []).forEach((item) => {
-          const month = monthMap.get(String(item.date || "").slice(0, 7));
-          if (month) month.sales += Number(item.netSales ?? item.sales ?? 0);
-        });
+    const errors = results.map((result, index) => {
+      if (result.status === "fulfilled") return null;
 
-        setDashboardLiveData({
-          salesSummary,
-          financialSummary,
-          products: Array.isArray(products) ? products : [],
-          customers: Array.isArray(customers) ? customers : [],
-          invoices: Array.isArray(invoices) ? invoices.slice(0, 5) : [],
-          monthlySales: monthBuckets
-        });
+      const names = [
+        "Sales Summary",
+        "Today's Summary",
+        "Financial Summary",
+        "Products",
+        "Customers",
+        "Invoices"
+      ];
 
-        setDashboardLiveError(errors.join(" | "));
-      } catch (error) {
-        if (!cancelled) setDashboardLiveError(error.message || "Dashboard data load failed");
-      } finally {
-        if (!cancelled) setDashboardLiveLoading(false);
+      return names[index] + ": " +
+        (result.reason?.message || "লোড হয়নি");
+    }).filter(Boolean);
+
+    const rangeSummary = valueAt(0)?.data || {};
+    const dailySummary = valueAt(1)?.data || {};
+
+    // 12-month data থাকবে, কিন্তু today হবে শুধু আজকের হিসাব
+    const salesSummary = {
+      ...rangeSummary,
+      today: dailySummary.today || {}
+    };
+
+    const financialSummary = valueAt(2) || {};
+    const products = valueAt(3)?.products || [];
+    const customers = valueAt(4)?.customers || [];
+    const invoices = valueAt(5)?.data || [];
+
+    const monthBuckets = Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(
+        bdNow.getUTCFullYear(),
+        bdNow.getUTCMonth() - 11 + index,
+        1
+      );
+
+      return {
+        key: date.getFullYear() + "-" +
+          String(date.getMonth() + 1).padStart(2, "0"),
+        month: date.toLocaleString("en", { month: "short" }),
+        sales: 0
+      };
+    });
+
+    const monthMap = new Map(
+      monthBuckets.map((item) => [item.key, item])
+    );
+
+    (rangeSummary.salesTrend || []).forEach((item) => {
+      const month = monthMap.get(
+        String(item.date || "").slice(0, 7)
+      );
+
+      if (month) {
+        month.sales += Number(item.netSales ?? item.sales ?? 0);
       }
+    });
+
+    setDashboardLiveData({
+      salesSummary,
+      financialSummary,
+      products: Array.isArray(products) ? products : [],
+      customers: Array.isArray(customers) ? customers : [],
+      invoices: Array.isArray(invoices) ? invoices.slice(0, 5) : [],
+      monthlySales: monthBuckets
+    });
+
+    setDashboardLiveError(errors.join(" | "));
+  } catch (error) {
+    if (!cancelled) {
+      setDashboardLiveError(
+        error.message || "Dashboard data load failed"
+      );
     }
+  } finally {
+    if (!cancelled) {
+      setDashboardLiveLoading(false);
+    }
+  }
+}
+
 
     loadDashboardLiveData();
     return () => { cancelled = true; };
@@ -13208,7 +13262,6 @@ const stats = [
 
         <section className="analytics-grid">
         
-
 <div className="panel chart-panel dashboard-summary-panel">
   <div className="panel-header">
     <div>
@@ -13218,10 +13271,7 @@ const stats = [
     <span className="date-button">Today</span>
   </div>
 
-
-<div className="panel chart-panel dashboard-summary-panel">
-
-
+  {/* FOUR SUMMARY CARDS */}
   <div className="dashboard-summary-cards">
     <div className="summary-mini-card">
       <span>Total Sale</span>
@@ -13243,42 +13293,41 @@ const stats = [
       <strong>{money(today.labourPayable || 0)}</strong>
     </div>
   </div>
-</div>
 
+  {/* PRODUCT-WISE SOLD & CURRENT STOCK — KEEP AS BEFORE */}
+  <div className="dashboard-summary-columns">
+    <div className="summary-list-section">
+      <h4>Product-wise Sold</h4>
 
-<div className="dashboard-summary-columns">
-  <div className="summary-list-section">
-    <h4>Product-wise Sold</h4>
+      {today.productSales?.length > 0 ? (
+        today.productSales.map((item) => (
+          <div className="summary-product-row" key={item.productId}>
+            <strong>{item.productName}</strong>
+            <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
+            <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
+          </div>
+        ))
+      ) : (
+        <p className="summary-empty">No product sold today</p>
+      )}
+    </div>
 
-    {today.productSales?.length > 0 ? (
-      today.productSales.map((item) => (
-        <div className="summary-product-row" key={item.productId}>
-          <strong>{item.productName}</strong>
-          <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
-          <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
-        </div>
-      ))
-    ) : (
-      <p className="summary-empty">No product sold today</p>
-    )}
+    <div className="summary-list-section">
+      <h4>Current Stock</h4>
+
+      {today.currentProductStock?.length > 0 ? (
+        today.currentProductStock.map((item) => (
+          <div className="summary-product-row" key={item.productId}>
+            <strong>{item.productName}</strong>
+            <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
+            <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
+          </div>
+        ))
+      ) : (
+        <p className="summary-empty">No current stock</p>
+      )}
+    </div>
   </div>
-
-  <div className="summary-list-section">
-    <h4>Current Stock</h4>
-
-    {today.currentProductStock?.length > 0 ? (
-      today.currentProductStock.map((item) => (
-        <div className="summary-product-row" key={item.productId}>
-          <strong>{item.productName}</strong>
-          <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
-          <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
-        </div>
-      ))
-    ) : (
-      <p className="summary-empty">No current stock</p>
-    )}
-  </div>
-</div>
 </div>
 
           <div className="panel summary-panel">
