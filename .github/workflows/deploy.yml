@@ -1,0 +1,38 @@
+
+name: Sale Inventory Auto Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+
+            cd /root/saleinventory
+            git pull --ff-only origin main
+
+            cd /root/saleinventory/server
+            pnpm install
+
+            cd /root/saleinventory/client
+            pnpm install
+            pnpm build
+
+            rm -rf /var/www/saleinventory/*
+            cp -a dist/. /var/www/saleinventory/
+            chown -R www-data:www-data /var/www/saleinventory
+
+            pm2 restart saleinventory_server
