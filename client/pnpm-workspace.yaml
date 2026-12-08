@@ -1,4 +1,4 @@
 
 allowBuilds:
   core-js: true
-  tesseract.js: set this to true or false
+  tesseract.js: true
