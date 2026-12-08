@@ -910,15 +910,28 @@ export default function MokamPurchaseEntry({ apiRequest }) {
                       gap: 14,
                     }}
                   >
-                    <div>
-                      <label style={labelStyle}>পণ্যের নাম *</label>
-                      <input
-                        style={inputStyle}
-                        value={draftProduct.productName}
-                        onChange={(e) => updateDraft("productName", e.target.value)}
-                        placeholder="যেমন: পেঁয়াজ"
-                      />
-                    </div>
+                    
+
+<div style={{ position: "relative" }}>
+  <label style={labelStyle}>পণ্যের নাম *</label>
+
+  <input
+    style={inputStyle}
+    list="mokam-product-suggestions"
+    value={draftProduct.productName}
+    onChange={(e) => updateDraft("productName", e.target.value)}
+    placeholder="পণ্যের নাম লিখুন বা নির্বাচন করুন"
+    autoComplete="off"
+  />
+
+  <datalist id="mokam-product-suggestions">
+    {mokamProductSuggestions.map((name, index) => (
+      <option key={index} value={name} />
+    ))}
+  </datalist>
+</div>
+
+
 
                     <div style={{ position: "relative" }}>
                       <label style={labelStyle}>কৃষকের নাম *</label>

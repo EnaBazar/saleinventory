@@ -1534,6 +1534,16 @@ const [customerPaymentForm, setCustomerPaymentForm] = useState({
   notes: "",
 });
 
+const [mokamProductSuggestions, setMokamProductSuggestions] = useState(() => {
+  try {
+    return JSON.parse(
+      localStorage.getItem("mokamProductSuggestions") || "[]"
+    );
+  } catch {
+    return [];
+  }
+});
+
 const [supplierPaymentAccounts, setSupplierPaymentAccounts] = useState([]);
 const [supplierPaymentAccountsLoading, setSupplierPaymentAccountsLoading] = useState(false);
 
@@ -2258,28 +2268,34 @@ function renderMokamTransactionHistory() {
 
   // একই Purchase / Challan-এর লেনদেন একসঙ্গে দেখানো হবে।
   // Original transaction records অপরিবর্তিত থাকবে।
+
+
+
+
+  // একই Invoice-এর সব Transaction এক Row-তে Group হবে।
+  // মহাজনের জমা প্রতিটি আলাদা Row-তে থাকবে।
   const groups = new Map();
 
   filteredTransactions.forEach((item) => {
-    let key = item._id;
+    let key = `SINGLE_${item._id}`;
 
     if (item.transactionType === "PURCHASE_PAYMENT" && item.purchaseId) {
       key = `PURCHASE_${item.purchaseId}`;
     } else if (
       ["CHALLAN_EXPENSE", "CHALLAN_PAYMENT"].includes(item.transactionType) &&
-      item.challanId
+      (item.challanId || item.challanNumber)
     ) {
-      key = `CHALLAN_${item.challanId}`;
-    } else if (
-      item.transactionType === "MONEY_RECEIVED" &&
-      item.partyName
-    ) {
-      key = `RECEIVED_${item.partyName.toLowerCase()}`;
+      key = `CHALLAN_${item.challanId || item.challanNumber}`;
     } else if (
       item.transactionType === "OTHER_EXPENSE" &&
-      item.expenseCategory
+      (item.referenceId || item.invoiceNumber || item.transactionNumber)
     ) {
-      key = `OTHER_${item.expenseCategory.toLowerCase()}`;
+      key = `OTHER_${item.referenceId || item.invoiceNumber || item.transactionNumber}`;
+    }
+
+    // MONEY_RECEIVED কখনো Group হবে না।
+    if (item.transactionType === "MONEY_RECEIVED") {
+      key = `RECEIVED_${item._id}`;
     }
 
     if (!groups.has(key)) {
@@ -2304,6 +2320,7 @@ function renderMokamTransactionHistory() {
 
   const groupedTransactions = Array.from(groups.values()).map((group) => {
     const items = group.items;
+
     const total = items.reduce(
       (sum, item) => sum + Number(item.amount || 0),
       0
@@ -2313,16 +2330,23 @@ function renderMokamTransactionHistory() {
       .map((item) => new Date(item.transactionDate))
       .filter((date) => !Number.isNaN(date.getTime()));
 
+    const types = [...new Set(items.map((item) => item.transactionType))];
+
     return {
       ...group,
+      transactionType:
+        types.length > 1 ? "CHALLAN_EXPENSE" : group.transactionType,
       total,
       count: items.length,
       date: dates.length
         ? new Date(Math.min(...dates.map((date) => date.getTime())))
         : null,
-      paymentMethods: [...new Set(items.map((item) => item.paymentMethod).filter(Boolean))],
+      paymentMethods: [
+        ...new Set(items.map((item) => item.paymentMethod).filter(Boolean)),
+      ],
     };
   });
+
 
   const totalReceived = filteredTransactions
     .filter((item) => item.transactionType === "MONEY_RECEIVED")

@@ -1744,60 +1744,29 @@ export default function MokamPurchaseEntryNew({
                     }}
                   >
                     {/* Product Name */}
-                    <div style={{ position: "relative" }}>
-                      <label style={labelStyle}>পণ্যের নাম *</label>
-                      <input
-                        style={inputStyle}
-                        value={draftProduct.productName}
-                        autoComplete="off"
-                        onChange={(e) => {
-                          updateDraft("productName", e.target.value);
-                          searchProducts(e.target.value);
-                        }}
-                        placeholder="যেমন: পেঁয়াজ"
-                      />
+                   
+<div>
+  <label style={labelStyle}>পণ্যের নাম *</label>
+  <input
+    style={inputStyle}
+    list="mokam-product-list"
+    value={draftProduct.productName}
+    onChange={(e) =>
+      updateDraft("productName", e.target.value)
+    }
+    placeholder="পণ্যের নাম লিখুন বা নির্বাচন করুন"
+  />
 
-                      {productSuggestions.length > 0 && (
-                        <div
-                          style={{
-                            position: "absolute",
-                            top: "100%",
-                            left: 0,
-                            right: 0,
-                            zIndex: 30,
-                            background: "#fff",
-                            border: "1px solid #ddd",
-                            borderRadius: 8,
-                            boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
-                            maxHeight: 180,
-                            overflowY: "auto",
-                          }}
-                        >
-                          {productSuggestions.map((name, index) => (
-                            <button
-                              key={`${name}-${index}`}
-                              type="button"
-                              onClick={() => {
-                                updateDraft("productName", name);
-                                setProductSuggestions([]);
-                              }}
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                padding: 10,
-                                textAlign: "left",
-                                border: "none",
-                                borderBottom: "1px solid #eee",
-                                background: "#fff",
-                                cursor: "pointer",
-                              }}
-                            >
-                              {name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+  <datalist id="mokam-product-list">
+    <option value="দেশাল_পেঁয়াজ" />
+    <option value="মুড়িকাটা_পেঁয়াজ" />
+    <option value="সুখসাগর_পেঁয়াজ" />
+    <option value="হাইব্রিড_পেঁয়াজ" />
+    <option value="ডংগা_পেঁয়াজ" />
+    <option value="বীজ_পেঁয়াজ" />
+  </datalist>
+</div>
+
 
                     {/* Farmer Name */}
                     <div style={{ position: "relative" }}>
@@ -1901,10 +1870,7 @@ export default function MokamPurchaseEntryNew({
                                 cursor: "pointer",
                               }}
                             >
-                              <strong>{farmer.address}</strong>
-                              <div style={{ fontSize: 12, color: "#666" }}>
-                                {farmer.farmerName} — {farmer.mobile}
-                              </div>
+                        <strong>{farmer.address}</strong>
                             </button>
                           ))}
                         </div>
