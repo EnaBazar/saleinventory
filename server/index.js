@@ -1,4 +1,4 @@
-
+﻿
 import dns from "node:dns";
 import "dotenv/config";
 // IMPORTANT: Configure DNS before loading Mongoose
@@ -28,6 +28,13 @@ import expenseCategoryRoutes from "./routes/expenseCategoryRoutes.js";
 import expenseRoutes from "./routes/expenseRoutes.js";
 import financialSummaryRoutes from "./routes/financialSummaryRoutes.js";
 import ownerCapitalRoutes from "./routes/ownerCapitalRoutes.js";
+import mokamPurchaseRoutes from "./routes/mokam/mokamPurchaseRoutes.js";
+import mokamChalanRoutes from "./routes/mokam/mokamChalanRoutes.js";
+import mokamFarmerRoutes from "./routes/mokam/mokamFarmerRoutes.js";
+import mokamPurchaseNewRoutes from "./routes/mokam/mokamPurchaseNewRoutes.js";
+import mokamAccountRoutes from "./routes/mokam/mokamAccountRoutes.js";
+import mokamAccountCategoryRoutes from "./routes/mokam/mokamAccountCategoryRoutes.js";
+import mokamMasterInvoiceRoutes from "./routes/mokam/mokamMasterInvoiceRoutes.js";
 
 
 // Load packages only after DNS configuration
@@ -82,11 +89,33 @@ app.use(
   requirePermission("dailyCashBook"),
   financialSummaryRoutes
 );
-
+app.use("/api/mokam-purchase", requireAdmin, requirePermission("mokamPurchase"), mokamPurchaseRoutes);
 app.use("/api/owner-capital", requireAdmin, requirePermission("accounts"), ownerCapitalRoutes);
 // Accounting Routes
 app.use("/api/accounts", requireAdmin, requirePermission("accounts"), accountRoutes);
+app.use("/api/mokam-purchase", requireAdmin, requirePermission("mokamPurchase"), mokamPurchaseRoutes);
+app.use("/api/mokam-challans", requireAdmin, requirePermission("mokamPurchase"), mokamChalanRoutes);
+app.use("/api/mokam-farmers", requireAdmin, requirePermission("mokamPurchase"), mokamFarmerRoutes);
+app.use("/api/mokam-purchase-new", requireAdmin, requirePermission("mokamPurchase"), mokamPurchaseNewRoutes);
+app.use(
+  "/api/mokam-accounts",
+  requireAdmin,
+  requirePermission("mokamAccounts"),
+  mokamAccountRoutes
+);
 
+app.use(
+  "/api/mokam-account-categories",
+  requireAdmin,
+  requirePermission("mokamAccounts"),
+  mokamAccountCategoryRoutes
+);
+app.use(
+  "/api/mokam-master-invoices",
+  requireAdmin,
+  requirePermission("mokamPurchase"),
+  mokamMasterInvoiceRoutes
+);
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -124,3 +153,4 @@ try {
   console.log("======================================");
   process.exit(1);
 }
+

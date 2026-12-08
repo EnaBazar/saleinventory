@@ -8,9 +8,11 @@ MoreHorizontal, CircleAlert, CalendarDays, LogOut, Edit, Trash2,
 Tags, ClipboardList,
 MapPin,
 Printer,
+  RefreshCw,
 Download,
 FileText,
 ChartNoAxesColumn,
+Pencil,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -20,8 +22,16 @@ import toast, { Toaster } from "react-hot-toast";
 import "./App.css";
 import AdminLogin from "./components/AdminLogin";
 import FinancialSummary from "./components/FinancialSummary";
+import MokamLocationManager from "./components/MokamPurchase/MokamLocationManager";
+import MokamPurchaseEntry from "./components/MokamPurchase/MokamPurchaseEntry";
+import MokamPurchaseEntryNew from "./components/MokamPurchaseNew/MokamPurchaseEntryNew";
+import MokamDueList from "./components/MokamPurchaseNew/MokamDueList";
+import MokamPurchaseHistory from "./components/MokamPurchase/MokamPurchaseHistory";
+import ChallanHistory from "./components/MokamPurchase/ChallanHistory";
+
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import MokamMasterInvoice from "./components/MokamMasterInvoice/MokamMasterInvoice";
 
 const API = "/api";
 // Keep numeric inputs English-digit only without affecting Bangla text fields.
@@ -109,7 +119,43 @@ const navigation = [
   },
 
 
-  {
+    {
+    title: "MOKAM PURCHASE",
+    items: [
+    {
+  label: "Mokam Purchase",
+  icon: Warehouse,
+  children: [
+{ label:"Master Mokam Invoice", icon: FileText },
+    { label: "Purchase Entry New", icon: Warehouse },
+    { label: "Purchase History", icon: ClipboardList },
+    { label: "Stock Location", icon: MapPin },
+    { label: "Mokam Due List", icon: Wallet },
+    { label: "Challan History", icon: ClipboardList },
+ 
+  
+  
+  ],
+
+  
+},
+{
+  label: "Mokam Accounts",
+  icon: Wallet,
+  children: [
+    { label: "Mokam Accounts Dashboard", icon: LayoutDashboard },
+   { label: "Mokam Categories", icon: ClipboardList },
+    { label: "Money Received", icon: Plus },
+    { label: "Challan Expenses", icon: ClipboardList },
+    { label: "Other Expenses", icon: Wallet },
+    { label: "Loan Repayment", icon: Wallet },
+    { label: "Mokam Transaction History", icon: ClipboardList },
+    { label: "Mokam Account Reports", icon: BarChart3 },
+  ],
+},
+    ],
+  },
+{
     title: "MANAGEMENT",
     items: [
 {
@@ -212,6 +258,7 @@ const MANAGER_MODULE_KEYS = {
   "Loan Management": "loanManagement",
   "Reports": "reports",
   "Activity Log": "activityLog",
+  "Mokam Purchase": "mokamPurchase",
 };
 
 const MANAGER_FEATURES = {
@@ -361,7 +408,8 @@ const fieldStyle = {
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
-const [globalSearch, setGlobalSearch] = useState("");
+const [selectedMokamPurchase, setSelectedMokamPurchase] = useState(null);
+  const [globalSearch, setGlobalSearch] = useState("");
 const [globalSearchIndex, setGlobalSearchIndex] = useState(0);
   const [dashboardLiveData, setDashboardLiveData] = useState(null);
  const [adminUser, setAdminUser] = useState(null);
@@ -436,6 +484,48 @@ const IDLE_LIMIT = 5 * 60 * 1000;
 
 const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
   const [dashboardLiveError, setDashboardLiveError] = useState("");
+// ======================================
+// MOKAM ACCOUNTS STATE
+// ======================================
+
+const [mokamChallans, setMokamChallans] = useState([]);
+const [mokamCategories, setMokamCategories] = useState([]);
+const [mokamCategoryLoading, setMokamCategoryLoading] = useState(false);
+const [mokamCategoryType, setMokamCategoryType] = useState("DEPOSIT");
+const [mokamCategoryName, setMokamCategoryName] = useState("");
+const [editingMokamCategory, setEditingMokamCategory] = useState(null);
+// MOKAM MONEY RECEIVED
+const [mokamDepositCategory, setMokamDepositCategory] = useState("");
+const [mokamDepositAmount, setMokamDepositAmount] = useState("");
+const [mokamDepositDate, setMokamDepositDate] = useState(
+  new Date().toISOString().slice(0, 10)
+);
+const [mokamDepositMethod, setMokamDepositMethod] = useState("CASH");
+const [mokamDepositNotes, setMokamDepositNotes] = useState("");
+const [mokamDepositSaving, setMokamDepositSaving] = useState(false);
+
+const [mokamChallanLoading, setMokamChallanLoading] = useState(false);
+const [mokamChallanError, setMokamChallanError] = useState("");
+const [selectedMokamChallan, setSelectedMokamChallan] = useState(null);
+const [mokamPaymentAmount, setMokamPaymentAmount] = useState("");
+const [mokamPaymentMethod, setMokamPaymentMethod] = useState("CASH");
+const [mokamPaymentDate, setMokamPaymentDate] = useState(
+  new Date().toISOString().slice(0, 10)
+);
+const [mokamPaymentNotes, setMokamPaymentNotes] = useState("");
+const [mokamPaymentSaving, setMokamPaymentSaving] = useState(false);
+
+const [mokamExpenseCategory, setMokamExpenseCategory] = useState("");
+const [mokamExpenseAmount, setMokamExpenseAmount] = useState("");
+const [mokamExpenseDate, setMokamExpenseDate] = useState(
+  new Date().toISOString().slice(0, 10)
+);
+const [mokamExpenseMethod, setMokamExpenseMethod] = useState("CASH");
+const [mokamExpenseNotes, setMokamExpenseNotes] = useState("");
+const [mokamExpenseSaving, setMokamExpenseSaving] = useState(false);
+const [mokamTransactions, setMokamTransactions] = useState([]);
+const [mokamTransactionLoading, setMokamTransactionLoading] = useState(false);
+const [mokamTransactionFilter, setMokamTransactionFilter] = useState("ALL");
 
   const getBusinessBDDate = () => new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit"
@@ -466,6 +556,34 @@ const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
   useEffect(() => {
     if (activePage === "Business Overview") loadBusinessOverview();
   }, [activePage]);
+
+// ======================================
+// AUTO LOAD MOKAM ACCOUNTS
+// ======================================
+
+useEffect(() => {
+  if (authChecking || !adminUser) return;
+
+if (
+  activePage === "Mokam Categories" ||
+  activePage === "Money Received" ||
+  activePage === "Other Expenses"
+) {
+  loadMokamCategories();
+}
+
+if (
+  activePage === "Mokam Accounts Dashboard" ||
+  activePage === "Challan Expenses"
+) {
+  loadMokamChallans();
+}
+
+if (activePage === "Mokam Accounts Dashboard") {
+  loadMokamTransactions();
+}
+
+}, [activePage, authChecking, adminUser]);
 
   useEffect(() => {
 if (authChecking || !adminUser || activePage !== "Dashboard") return;
@@ -725,6 +843,14 @@ const [accountForm, setAccountForm] = useState({
   openingBalanceDate: getLocalDate(),
 });
 
+
+
+const [mokamTransactionSearch, setMokamTransactionSearch] = useState("");
+const [mokamTransactionDateFrom, setMokamTransactionDateFrom] = useState("");
+const [mokamTransactionDateTo, setMokamTransactionDateTo] = useState("");
+const [mokamTransactionPayment, setMokamTransactionPayment] = useState("ALL");
+const [selectedMokamTransactionGroup, setSelectedMokamTransactionGroup] = useState(null);
+
 // ========================================
 // DAILY ACCOUNT CLOSING STATES
 // ========================================
@@ -972,6 +1098,9 @@ const [stockTransactions, setStockTransactions] = useState([]);
 const [stockTransactionSummary, setStockTransactionSummary] = useState({});
 const [stockTransactionLoading, setStockTransactionLoading] = useState(false);
 
+
+const [challanFromDate, setChallanFromDate] = useState("");
+const [challanToDate, setChallanToDate] = useState("");
 
 // CURRENT STOCK REPORT
 const [currentStockReport, setCurrentStockReport] = useState({
@@ -1827,6 +1956,754 @@ async function apiRequest(url, options = {}) {
 }
 
 
+
+// ======================================
+// MOKAM ACCOUNTS API
+// ======================================
+
+async function loadMokamChallans() {
+  try {
+    setMokamChallanLoading(true);
+    setMokamChallanError("");
+
+    const result = await apiRequest("/mokam-accounts/challans");
+
+    setMokamChallans(result.challans || []);
+  } catch (error) {
+    setMokamChallanError(
+      error.message || "Mokam Challan load করা যায়নি"
+    );
+  } finally {
+    setMokamChallanLoading(false);
+  }
+}
+
+// ======================================
+// MOKAM ACCOUNT CATEGORY LOAD
+// ======================================
+
+async function loadMokamCategories() {
+  try {
+    setMokamCategoryLoading(true);
+
+    const result = await apiRequest("/mokam-account-categories");
+
+    setMokamCategories(
+      Array.isArray(result) ? result : result.categories || []
+    );
+  } catch (error) {
+    toast.error(error.message || "Category লোড করা যায়নি।");
+  } finally {
+    setMokamCategoryLoading(false);
+  }
+}
+
+async function loadMokamTransactions() {
+  try {
+    setMokamTransactionLoading(true);
+
+    const result = await apiRequest("/mokam-accounts/transactions");
+
+    setMokamTransactions(
+      Array.isArray(result.transactions) ? result.transactions : []
+    );
+  } catch (error) {
+    toast.error(error.message || "Transaction History লোড হয়নি।");
+  } finally {
+    setMokamTransactionLoading(false);
+  }
+}
+
+
+async function submitMokamMoneyReceived(e) {
+  e.preventDefault();
+
+  if (!mokamDepositCategory) {
+    toast.error("Deposit Category নির্বাচন করুন।");
+    return;
+  }
+
+  if (Number(mokamDepositAmount) <= 0) {
+    toast.error("সঠিক Amount লিখুন।");
+    return;
+  }
+
+  try {
+    setMokamDepositSaving(true);
+
+    const result = await apiRequest("/mokam-accounts/money-received", {
+      method: "POST",
+      body: JSON.stringify({
+        categoryId: mokamDepositCategory,
+        amount: Number(mokamDepositAmount),
+        transactionDate: mokamDepositDate,
+        paymentMethod: mokamDepositMethod,
+        notes: mokamDepositNotes,
+      }),
+    });
+
+    toast.success(result.message || "টাকা জমা হয়েছে।");
+
+    setMokamDepositCategory("");
+    setMokamDepositAmount("");
+    setMokamDepositDate(new Date().toISOString().slice(0, 10));
+    setMokamDepositMethod("CASH");
+    setMokamDepositNotes("");
+  } catch (error) {
+    toast.error(error.message || "টাকা জমা করা যায়নি।");
+  } finally {
+    setMokamDepositSaving(false);
+  }
+}
+
+
+
+async function submitMokamOtherExpense(e) {
+  e.preventDefault();
+
+  if (!mokamExpenseCategory || Number(mokamExpenseAmount) <= 0) {
+    toast.error("Category ও সঠিক Amount দিন।");
+    return;
+  }
+
+  try {
+    setMokamExpenseSaving(true);
+
+    const result = await apiRequest("/mokam-accounts/other-expenses", {
+      method: "POST",
+      body: JSON.stringify({
+        categoryId: mokamExpenseCategory,
+        amount: Number(mokamExpenseAmount),
+        transactionDate: mokamExpenseDate,
+        paymentMethod: mokamExpenseMethod,
+        notes: mokamExpenseNotes,
+      }),
+    });
+
+    toast.success(result.message || "খরচ সংরক্ষণ হয়েছে।");
+
+    setMokamExpenseCategory("");
+    setMokamExpenseAmount("");
+    setMokamExpenseDate(new Date().toISOString().slice(0, 10));
+    setMokamExpenseMethod("CASH");
+    setMokamExpenseNotes("");
+  } catch (error) {
+    toast.error(error.message || "খরচ সংরক্ষণ করা যায়নি।");
+  } finally {
+    setMokamExpenseSaving(false);
+  }
+}
+
+function renderMokamOtherExpenses() {
+  const categories = mokamCategories.filter(
+    (item) => item.categoryType === "EXPENSE" && item.isActive !== false
+  );
+
+  return (
+    <div className="mokam-deposit-page">
+      <div className="mokam-deposit-header">
+        <div>
+          <h2>Other Expenses</h2>
+          <p>মোকামের অন্যান্য খরচের হিসাব</p>
+        </div>
+      </div>
+
+      <form className="mokam-deposit-card" onSubmit={submitMokamOtherExpense}>
+        <h3>নতুন খরচ এন্ট্রি</h3>
+
+        <div className="mokam-deposit-grid">
+          <div className="mokam-deposit-field">
+            <label>Expense Category *</label>
+            <select
+              value={mokamExpenseCategory}
+              onChange={(e) => setMokamExpenseCategory(e.target.value)}
+              required
+            >
+              <option value="">ক্যাটাগরি নির্বাচন করুন</option>
+              {categories.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.categoryName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="mokam-deposit-field">
+            <label>Amount (৳) *</label>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={mokamExpenseAmount}
+              onChange={(e) => setMokamExpenseAmount(e.target.value)}
+              placeholder="টাকার পরিমাণ"
+              required
+            />
+          </div>
+
+          <div className="mokam-deposit-field">
+            <label>Date *</label>
+            <input
+              type="date"
+              value={mokamExpenseDate}
+              onChange={(e) => setMokamExpenseDate(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="mokam-deposit-field">
+            <label>Payment Method *</label>
+            <select
+              value={mokamExpenseMethod}
+              onChange={(e) => setMokamExpenseMethod(e.target.value)}
+              required
+            >
+              <option value="CASH">Cash</option>
+              <option value="BANK">Bank</option>
+              <option value="BKASH">bKash</option>
+              <option value="NAGAD">Nagad</option>
+              <option value="ROCKET">Rocket</option>
+            </select>
+          </div>
+
+          <div className="mokam-deposit-field mokam-deposit-full">
+            <label>Note (Optional)</label>
+            <textarea
+              rows="3"
+              value={mokamExpenseNotes}
+              onChange={(e) => setMokamExpenseNotes(e.target.value)}
+              placeholder="খরচের বিবরণ..."
+            />
+          </div>
+        </div>
+
+        <div className="mokam-deposit-footer">
+          <button
+            type="submit"
+            className="mokam-deposit-save"
+            disabled={mokamExpenseSaving}
+          >
+            {mokamExpenseSaving ? "Saving..." : "খরচ সংরক্ষণ করুন"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+
+
+function renderMokamTransactionHistory() {
+  const money = (value) =>
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
+  const typeLabels = {
+    MONEY_RECEIVED: "জমা",
+    CHALLAN_EXPENSE: "চালান খরচ",
+    CHALLAN_PAYMENT: "চালান পেমেন্ট",
+    PURCHASE_PAYMENT: "Purchase Payment",
+    OTHER_EXPENSE: "অন্যান্য খরচ",
+    LOAN_REPAYMENT: "ঋণ পরিশোধ",
+  };
+
+  const searchText = mokamTransactionSearch.trim().toLowerCase();
+
+  const filteredTransactions = mokamTransactions.filter((item) => {
+    if (
+      mokamTransactionFilter !== "ALL" &&
+      item.transactionType !== mokamTransactionFilter
+    ) return false;
+
+    if (
+      mokamTransactionPayment !== "ALL" &&
+      item.paymentMethod !== mokamTransactionPayment
+    ) return false;
+
+    const date = item.transactionDate
+      ? new Date(item.transactionDate)
+      : null;
+
+    if (mokamTransactionDateFrom && date) {
+      const from = new Date(`${mokamTransactionDateFrom}T00:00:00`);
+      if (date < from) return false;
+    }
+
+    if (mokamTransactionDateTo && date) {
+      const to = new Date(`${mokamTransactionDateTo}T23:59:59`);
+      if (date > to) return false;
+    }
+
+    if (searchText) {
+      const searchable = [
+        item.transactionNumber,
+        item.transactionType,
+        item.partyName,
+        item.purchaseNumber,
+        item.purchaseProductName,
+        item.challanNumber,
+        item.expenseCategory,
+        item.description,
+        item.notes,
+        item.categoryId?.categoryName,
+      ].join(" ").toLowerCase();
+
+      if (!searchable.includes(searchText)) return false;
+    }
+
+    return true;
+  });
+
+  // একই Purchase / Challan-এর লেনদেন একসঙ্গে দেখানো হবে।
+  // Original transaction records অপরিবর্তিত থাকবে।
+  const groups = new Map();
+
+  filteredTransactions.forEach((item) => {
+    let key = item._id;
+
+    if (item.transactionType === "PURCHASE_PAYMENT" && item.purchaseId) {
+      key = `PURCHASE_${item.purchaseId}`;
+    } else if (
+      ["CHALLAN_EXPENSE", "CHALLAN_PAYMENT"].includes(item.transactionType) &&
+      item.challanId
+    ) {
+      key = `CHALLAN_${item.challanId}`;
+    } else if (
+      item.transactionType === "MONEY_RECEIVED" &&
+      item.partyName
+    ) {
+      key = `RECEIVED_${item.partyName.toLowerCase()}`;
+    } else if (
+      item.transactionType === "OTHER_EXPENSE" &&
+      item.expenseCategory
+    ) {
+      key = `OTHER_${item.expenseCategory.toLowerCase()}`;
+    }
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        items: [],
+        transactionType: item.transactionType,
+        purchaseNumber: item.purchaseNumber || "",
+        purchaseProductName: item.purchaseProductName || "",
+        challanNumber: item.challanNumber || "",
+        partyName: item.partyName || "",
+        category:
+          item.categoryId?.categoryName ||
+          item.expenseCategory ||
+          item.description ||
+          "-",
+      });
+    }
+
+    groups.get(key).items.push(item);
+  });
+
+  const groupedTransactions = Array.from(groups.values()).map((group) => {
+    const items = group.items;
+    const total = items.reduce(
+      (sum, item) => sum + Number(item.amount || 0),
+      0
+    );
+
+    const dates = items
+      .map((item) => new Date(item.transactionDate))
+      .filter((date) => !Number.isNaN(date.getTime()));
+
+    return {
+      ...group,
+      total,
+      count: items.length,
+      date: dates.length
+        ? new Date(Math.min(...dates.map((date) => date.getTime())))
+        : null,
+      paymentMethods: [...new Set(items.map((item) => item.paymentMethod).filter(Boolean))],
+    };
+  });
+
+  const totalReceived = filteredTransactions
+    .filter((item) => item.transactionType === "MONEY_RECEIVED")
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+  const totalExpense = filteredTransactions
+    .filter((item) =>
+      [
+        "OTHER_EXPENSE",
+        "CHALLAN_EXPENSE",
+        "CHALLAN_PAYMENT",
+        "PURCHASE_PAYMENT",
+        "LOAN_REPAYMENT",
+      ].includes(item.transactionType)
+    )
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+  return (
+    <div className="mokam-deposit-page">
+      <div className="mokam-deposit-header">
+        <div>
+          <h2>Mokam Transaction History</h2>
+          <p>মোকামের সকল জমা ও খরচের বিস্তারিত হিসাব</p>
+        </div>
+
+        <button
+          className="mokam-deposit-save"
+          type="button"
+          onClick={loadMokamTransactions}
+          disabled={mokamTransactionLoading}
+        >
+          Refresh
+        </button>
+      </div>
+
+      <div className="mokam-history-summary">
+        <div className="mokam-history-summary-card">
+          <span>মোট জমা</span>
+          <strong className="mokam-history-income">{money(totalReceived)}</strong>
+        </div>
+        <div className="mokam-history-summary-card">
+          <span>মোট খরচ</span>
+          <strong className="mokam-history-expense">{money(totalExpense)}</strong>
+        </div>
+        <div className="mokam-history-summary-card">
+          <span>নিট টাকা</span>
+          <strong>{money(totalReceived - totalExpense)}</strong>
+        </div>
+      </div>
+
+      <div className="mokam-deposit-card mokam-history-card">
+        <div className="mokam-history-toolbar">
+          <h3>Transaction List ({groupedTransactions.length})</h3>
+
+          <select
+            value={mokamTransactionFilter}
+            onChange={(e) => setMokamTransactionFilter(e.target.value)}
+          >
+            <option value="ALL">সকল লেনদেন</option>
+            <option value="MONEY_RECEIVED">শুধু জমা</option>
+            <option value="CHALLAN_EXPENSE">শুধু চালান খরচ</option>
+            <option value="CHALLAN_PAYMENT">শুধু চালান পেমেন্ট</option>
+            <option value="PURCHASE_PAYMENT">শুধু Purchase Payment</option>
+            <option value="OTHER_EXPENSE">শুধু অন্যান্য খরচ</option>
+            <option value="LOAN_REPAYMENT">ঋণ পরিশোধ</option>
+          </select>
+        </div>
+
+        <div className="mokam-history-toolbar">
+          <input
+            type="text"
+            placeholder="Search: Mokam, Purchase, Challan, Party..."
+            value={mokamTransactionSearch}
+            onChange={(e) => setMokamTransactionSearch(e.target.value)}
+          />
+
+          <input
+            type="date"
+            value={mokamTransactionDateFrom}
+            onChange={(e) => setMokamTransactionDateFrom(e.target.value)}
+          />
+
+          <input
+            type="date"
+            value={mokamTransactionDateTo}
+            onChange={(e) => setMokamTransactionDateTo(e.target.value)}
+          />
+
+          <select
+            value={mokamTransactionPayment}
+            onChange={(e) => setMokamTransactionPayment(e.target.value)}
+          >
+            <option value="ALL">সব Payment Method</option>
+            <option value="CASH">CASH</option>
+            <option value="BANK">BANK</option>
+            <option value="BKASH">BKASH</option>
+            <option value="NAGAD">NAGAD</option>
+            <option value="ROCKET">ROCKET</option>
+            <option value="OTHER">OTHER</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMokamTransactionSearch("");
+              setMokamTransactionDateFrom("");
+              setMokamTransactionDateTo("");
+              setMokamTransactionPayment("ALL");
+              setMokamTransactionFilter("ALL");
+            }}
+          >
+            Reset Filter
+          </button>
+        </div>
+
+        {mokamTransactionLoading ? (
+          <p>লোড হচ্ছে...</p>
+        ) : (
+          <div className="mokam-history-table-wrap">
+            <table className="mokam-history-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Purchase / Challan / Category</th>
+                  <th>Party</th>
+                  <th>Transactions</th>
+                  <th>Total Amount</th>
+                  <th>Payment</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {groupedTransactions.map((group) => (
+                  <tr key={group.key}>
+                    <td>
+                      {group.date
+                        ? group.date.toLocaleDateString("en-GB")
+                        : "-"}
+                    </td>
+                    <td>
+                      <span className="mokam-history-type expense">
+                        {typeLabels[group.transactionType] || group.transactionType}
+                      </span>
+                    </td>
+                    <td>
+                      {group.purchaseNumber ||
+                        group.challanNumber ||
+                        group.category}
+                      {group.purchaseProductName && (
+                        <div>{group.purchaseProductName}</div>
+                      )}
+                    </td>
+                    <td>{group.partyName || "-"}</td>
+                    <td>{group.count} টি</td>
+                    <td className="mokam-history-amount">{money(group.total)}</td>
+                    <td>{group.paymentMethods.join(", ") || "-"}</td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMokamTransactionGroup(group)}
+                      >
+                        View Details
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+
+                {!groupedTransactions.length && (
+                  <tr>
+                    <td colSpan="8" className="mokam-history-empty">
+                      কোনো Transaction পাওয়া যায়নি।
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+     
+{selectedMokamTransactionGroup && (
+  <div
+    className="mokam-tx-modal-overlay"
+    onClick={() => setSelectedMokamTransactionGroup(null)}
+  >
+    <div
+      className="mokam-tx-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="mokam-tx-modal-header">
+        <div>
+          <span className="mokam-tx-eyebrow">MOKAM ACCOUNTS</span>
+          <h2>Transaction Details</h2>
+          <p>
+            {selectedMokamTransactionGroup.purchaseNumber ||
+              selectedMokamTransactionGroup.challanNumber ||
+              selectedMokamTransactionGroup.category}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="mokam-tx-close"
+          onClick={() => setSelectedMokamTransactionGroup(null)}
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className="mokam-tx-summary">
+        <div className="mokam-tx-summary-card">
+          <span>Total Amount</span>
+          <strong>{money(selectedMokamTransactionGroup.total)}</strong>
+        </div>
+
+        <div className="mokam-tx-summary-card">
+          <span>Total Transactions</span>
+          <strong>{selectedMokamTransactionGroup.count}</strong>
+        </div>
+
+        <div className="mokam-tx-summary-card">
+          <span>Payment Method</span>
+          <strong>
+            {selectedMokamTransactionGroup.paymentMethods.join(", ") || "-"}
+          </strong>
+        </div>
+      </div>
+
+      <div className="mokam-tx-info">
+        <div>
+          <span>Transaction Type</span>
+          <strong>
+            {typeLabels[selectedMokamTransactionGroup.transactionType] ||
+              selectedMokamTransactionGroup.transactionType}
+          </strong>
+        </div>
+
+        <div>
+          <span>Party / Supplier</span>
+          <strong>{selectedMokamTransactionGroup.partyName || "-"}</strong>
+        </div>
+
+        <div>
+          <span>Product</span>
+          <strong>
+            {selectedMokamTransactionGroup.purchaseProductName || "-"}
+          </strong>
+        </div>
+      </div>
+
+      <div className="mokam-tx-section-header">
+        <div>
+          <h3>Payment History</h3>
+          <p>প্রতিটি লেনদেনের বিস্তারিত হিসাব</p>
+        </div>
+
+        <button
+          type="button"
+          className="mokam-tx-print"
+          onClick={() => window.print()}
+        >
+          Print
+        </button>
+      </div>
+
+      <div className="mokam-tx-table-wrap">
+        <table className="mokam-tx-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Transaction ID</th>
+              <th>Type</th>
+              <th>Payment Method</th>
+              <th>Note</th>
+              <th className="text-right">Amount</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {selectedMokamTransactionGroup.items.map((item) => (
+              <tr key={item._id}>
+                <td>
+                  {item.transactionDate
+                    ? new Date(item.transactionDate).toLocaleDateString("en-GB")
+                    : "-"}
+                </td>
+                <td>{item.transactionNumber || "-"}</td>
+                <td>
+                  {typeLabels[item.transactionType] || item.transactionType}
+                </td>
+                <td>
+                  <span className="mokam-tx-payment-badge">
+                    {item.paymentMethod || "-"}
+                  </span>
+                </td>
+                <td>{item.notes || item.description || "-"}</td>
+                <td className="mokam-tx-amount">{money(item.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+
+          <tfoot>
+            <tr>
+              <td colSpan="5">Grand Total</td>
+              <td className="mokam-tx-amount">
+                {money(selectedMokamTransactionGroup.total)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div className="mokam-tx-footer">
+        <span>
+          Showing {selectedMokamTransactionGroup.count} transaction(s)
+        </span>
+
+        <button
+          type="button"
+          onClick={() => setSelectedMokamTransactionGroup(null)}
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
+    </div>
+  );
+}
+
+
+async function submitMokamChallanPayment() {
+  if (!selectedMokamChallan) {
+    toast.error("প্রথমে Challan নির্বাচন করুন।");
+    return;
+  }
+
+  const amount = Number(mokamPaymentAmount || 0);
+
+  if (amount <= 0) {
+    toast.error("সঠিক Payment Amount লিখুন।");
+    return;
+  }
+
+  try {
+    setMokamPaymentSaving(true);
+
+    await apiRequest(
+      `/mokam-accounts/challans/${selectedMokamChallan._id}/pay`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          amount,
+          paymentMethod: mokamPaymentMethod,
+          transactionDate: mokamPaymentDate,
+          notes: mokamPaymentNotes,
+        }),
+      }
+    );
+
+    toast.success("Challan Payment সফলভাবে সংরক্ষণ হয়েছে।");
+
+    setSelectedMokamChallan(null);
+    setMokamPaymentAmount("");
+    setMokamPaymentMethod("CASH");
+    setMokamPaymentDate(new Date().toISOString().slice(0, 10));
+    setMokamPaymentNotes("");
+
+    await loadMokamChallans();
+  } catch (error) {
+    toast.error(error.message || "Payment সংরক্ষণ করা যায়নি।");
+  } finally {
+    setMokamPaymentSaving(false);
+  }
+}
+
 // ======================================
 // EXPENSE CATEGORY API
 // ======================================
@@ -2448,12 +3325,19 @@ useEffect(() => {
   if (activePage === "New Expense Entry") {
     loadAccounts();
   }
+
+if (activePage === "Mokam Transaction History") {
+  loadMokamTransactions();
+}
+
 }, [activePage]);
 
 // AUTO LOAD EXPENSE CATEGORIES
 useEffect(() => {
   loadExpenseCategories();
 }, []);
+
+
 // ======================================
 // SAVE LOAN PROVIDER
 // ======================================
@@ -12721,7 +13605,7 @@ const getSupplierName = (supplierId) => {
 
 
   return (
-    <div className="modal-overlay">
+    <div className="mokam-payment-overlay">
       <div
         className="modal-content"
         style={{
@@ -13418,6 +14302,231 @@ const stats = [
     );
   }
 
+
+
+function renderMokamAccountsDashboard() {
+  const money = (value) =>
+    "৳ " + Number(value || 0).toLocaleString("en-BD", {
+      maximumFractionDigits: 2,
+    });
+
+  const totalExpense = mokamChallans.reduce(
+    (sum, item) => sum + Number(item.totalExpense || 0),
+    0
+  );
+
+  const previousPaid = mokamChallans.reduce(
+    (sum, item) => sum + Number(item.previousCash || 0),
+    0
+  );
+
+  const newPayments = mokamChallans.reduce(
+    (sum, item) => sum + Number(item.newPayments || 0),
+    0
+  );
+
+  const totalDue = mokamChallans.reduce(
+    (sum, item) => sum + Number(item.dueAmount || 0),
+    0
+  );
+
+  const totalReceived = mokamTransactions
+    .filter((item) => item.transactionType === "MONEY_RECEIVED")
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+  const otherExpenses = mokamTransactions
+  .filter((item) => item.transactionType === "OTHER_EXPENSE")
+  .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+const purchasePayments = mokamTransactions
+  .filter((item) => item.transactionType === "PURCHASE_PAYMENT")
+  .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+// Previous Cash বাদ: এটি আগেই পরিশোধিত
+const remainingCash =
+  totalReceived - newPayments - otherExpenses - purchasePayments;
+  const stats = [
+    {
+      title: "Total Money Received",
+      value: money(totalReceived),
+      color: "green",
+      icon: TrendingUp,
+    },
+    {
+      title: "Total Challan Expenses",
+      value: money(totalExpense),
+      color: "orange",
+      icon: ClipboardList,
+    },
+    {
+      title: "Previously Paid",
+      value: money(previousPaid),
+      color: "blue",
+      icon: Wallet,
+    },
+    {
+      title: "New Challan Payments",
+      value: money(newPayments),
+      color: "green",
+      icon: TrendingUp,
+    },
+    {
+      title: "Other Expenses",
+      value: money(otherExpenses),
+      color: "orange",
+      icon: Wallet,
+    },
+    {
+      title: "Challan Due",
+      value: money(totalDue),
+      color: "purple",
+      icon: CircleAlert,
+    },
+    {
+      title: "Remaining Mokam Cash",
+      value: money(remainingCash),
+      color: remainingCash < 0 ? "purple" : "green",
+      icon: Wallet,
+    },
+  ];
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h2>Mokam Accounts Dashboard</h2>
+          <p>Complete Mokam money received and expense overview.</p>
+        </div>
+
+        <div className="heading-actions">
+          <button
+            className="primary-button"
+            onClick={() => setActivePage("Money Received")}
+          >
+            <TrendingUp size={18} />
+            Money Received
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={() => setActivePage("Other Expenses")}
+          >
+            <Wallet size={18} />
+            Other Expenses
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={() => setActivePage("Challan Expenses")}
+          >
+            <ClipboardList size={18} />
+            Challan Expenses
+          </button>
+        </div>
+      </div>
+
+      {(mokamChallanLoading || mokamTransactionLoading) && (
+        <div className="panel" style={{ padding: 14, marginBottom: 16 }}>
+          Loading Mokam Accounts data...
+        </div>
+      )}
+
+      {mokamChallanError && (
+        <div
+          className="panel"
+          style={{ padding: 14, marginBottom: 16, color: "#b45309" }}
+        >
+          {mokamChallanError}
+        </div>
+      )}
+
+      <section className="stats-grid">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+
+          return (
+            <div className="stat-card" key={stat.title}>
+              <div className="stat-top">
+                <div className={"stat-icon " + stat.color}>
+                  <Icon size={21} />
+                </div>
+              </div>
+
+              <p className="stat-title">{stat.title}</p>
+              <h3>{stat.value}</h3>
+
+              <div className="stat-footer">
+                <span>Mokam Accounts</span>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <div className="panel" style={{ marginTop: 20, padding: 18 }}>
+        <div className="panel-header">
+          <div>
+            <h3>Challan Payment Summary</h3>
+            <p>Completed Challan expenses and payment status</p>
+          </div>
+        </div>
+
+        <div style={{ overflowX: "auto" }}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Challan No.</th>
+                <th>Date</th>
+                <th>Total Expense</th>
+                <th>Previously Paid</th>
+                <th>New Payment</th>
+                <th>Due</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {mokamChallans.length ? (
+                mokamChallans.slice(0, 10).map((item) => (
+                  <tr key={item._id}>
+                    <td>{item.chalanNumber || "—"}</td>
+                    <td>
+                      {item.chalanDate
+                        ? new Date(item.chalanDate).toLocaleDateString("en-GB")
+                        : "—"}
+                    </td>
+                    <td>{money(item.totalExpense)}</td>
+                    <td>{money(item.previousCash)}</td>
+                    <td>{money(item.newPayments)}</td>
+                    <td
+                      style={{
+                        color:
+                          Number(item.dueAmount || 0) > 0
+                            ? "#dc2626"
+                            : "#16a34a",
+                      }}
+                    >
+                      {money(item.dueAmount)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="6" style={{ textAlign: "center", padding: 24 }}>
+                    {mokamChallanLoading
+                      ? "Loading..."
+                      : "No completed Challan found."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+
 function renderInventoryDashboard() {
   return (
     <>
@@ -13540,6 +14649,634 @@ function renderInventoryDashboard() {
   );
 }
 
+
+function renderMokamMoneyReceived() {
+  const depositCategories = mokamCategories.filter(
+    (category) =>
+      category.categoryType === "DEPOSIT" &&
+      category.isActive !== false
+  );
+
+  return (
+    <div className="mokam-deposit-page">
+      <div className="mokam-deposit-header">
+        <div>
+          <h2>Money Received</h2>
+          <p>মহাজন অথবা অন্যান্য উৎস থেকে টাকা জমার হিসাব</p>
+        </div>
+      </div>
+
+      <form
+        className="mokam-deposit-card"
+        onSubmit={submitMokamMoneyReceived}
+      >
+        <h3>টাকা জমা এন্ট্রি</h3>
+
+        <div className="mokam-deposit-grid">
+          <div className="mokam-deposit-field">
+            <label>Deposit Category *</label>
+            <select
+              value={mokamDepositCategory}
+              onChange={(e) => setMokamDepositCategory(e.target.value)}
+              required
+            >
+              <option value="">ক্যাটাগরি নির্বাচন করুন</option>
+              {depositCategories.map((category) => (
+                <option key={category._id} value={category._id}>
+                  {category.categoryName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="mokam-deposit-field">
+            <label>Amount (৳) *</label>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={mokamDepositAmount}
+              onChange={(e) => setMokamDepositAmount(e.target.value)}
+              placeholder="টাকার পরিমাণ লিখুন"
+              required
+            />
+          </div>
+
+          <div className="mokam-deposit-field">
+            <label>Date *</label>
+            <input
+              type="date"
+              value={mokamDepositDate}
+              onChange={(e) => setMokamDepositDate(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="mokam-deposit-field">
+            <label>Payment Method *</label>
+            <select
+              value={mokamDepositMethod}
+              onChange={(e) => setMokamDepositMethod(e.target.value)}
+              required
+            >
+              <option value="CASH">Cash</option>
+              <option value="BANK">Bank</option>
+              <option value="BKASH">bKash</option>
+              <option value="NAGAD">Nagad</option>
+              <option value="ROCKET">Rocket</option>
+            </select>
+          </div>
+
+          <div className="mokam-deposit-field mokam-deposit-full">
+            <label>Note (Optional)</label>
+            <textarea
+              value={mokamDepositNotes}
+              onChange={(e) => setMokamDepositNotes(e.target.value)}
+              placeholder="প্রয়োজনীয় নোট লিখুন..."
+              rows="3"
+            />
+          </div>
+        </div>
+
+        <div className="mokam-deposit-footer">
+          <button
+            type="submit"
+            className="mokam-deposit-save"
+            disabled={mokamDepositSaving}
+          >
+            {mokamDepositSaving ? "Saving..." : "টাকা জমা করুন"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function renderMokamCategories() {
+  const handleSaveCategory = async () => {
+    const categoryName = mokamCategoryName.trim();
+
+    if (!categoryName) {
+      toast.error("Category name লিখুন।");
+      return;
+    }
+
+    try {
+      const url = editingMokamCategory
+        ? `/mokam-account-categories/${editingMokamCategory._id}`
+        : "/mokam-account-categories";
+
+      await apiRequest(url, {
+        method: editingMokamCategory ? "PUT" : "POST",
+        body: JSON.stringify({
+          categoryType: mokamCategoryType,
+          categoryName,
+        }),
+      });
+
+      toast.success(
+        editingMokamCategory
+          ? "Category আপডেট হয়েছে।"
+          : "Category যোগ হয়েছে।"
+      );
+
+      setMokamCategoryName("");
+      setEditingMokamCategory(null);
+
+      await loadMokamCategories();
+    } catch (error) {
+      toast.error(error.message || "Category সংরক্ষণ হয়নি।");
+    }
+  };
+
+  const handleEditCategory = (category) => {
+    setEditingMokamCategory(category);
+    setMokamCategoryType(category.categoryType);
+    setMokamCategoryName(category.categoryName);
+  };
+
+  const handleDeleteCategory = async (category) => {
+    if (!window.confirm(`"${category.categoryName}" Delete করবেন?`)) {
+      return;
+    }
+
+    try {
+      await apiRequest(
+        `/mokam-account-categories/${category._id}`,
+        { method: "DELETE" }
+      );
+
+      toast.success("Category Delete হয়েছে।");
+      await loadMokamCategories();
+    } catch (error) {
+      toast.error(error.message || "Category Delete করা যায়নি।");
+    }
+  };
+
+  const filteredCategories = mokamCategories.filter(
+    (category) => category.categoryType === mokamCategoryType
+  );
+
+  return (
+    <div className="mokam-category-page">
+
+      {/* PAGE HEADER */}
+      <div className="mokam-category-header">
+        <div>
+          <h2>Mokam Categories</h2>
+          <p>
+            Deposit এবং Expense-এর Category তৈরি ও পরিচালনা করুন।
+          </p>
+        </div>
+
+        <button
+          className="primary-button"
+          onClick={loadMokamCategories}
+          disabled={mokamCategoryLoading}
+        >
+          <RefreshCw size={16} />
+          Refresh
+        </button>
+      </div>
+
+      {/* CATEGORY FORM */}
+      <div className="mokam-category-card">
+        <h3>
+          {editingMokamCategory ? "Edit Category" : "Create New Category"}
+        </h3>
+
+        <div className="mokam-category-type-switch">
+          <button
+            type="button"
+            className={mokamCategoryType === "DEPOSIT" ? "active" : ""}
+            onClick={() => {
+              setMokamCategoryType("DEPOSIT");
+              setEditingMokamCategory(null);
+              setMokamCategoryName("");
+            }}
+          >
+            + Deposit Category
+          </button>
+
+          <button
+            type="button"
+            className={mokamCategoryType === "EXPENSE" ? "active" : ""}
+            onClick={() => {
+              setMokamCategoryType("EXPENSE");
+              setEditingMokamCategory(null);
+              setMokamCategoryName("");
+            }}
+          >
+            − Expense Category
+          </button>
+        </div>
+
+        <div className="mokam-category-form">
+
+          <div className="mokam-category-field">
+            <label>Category Type</label>
+            <input
+              value={
+                mokamCategoryType === "DEPOSIT"
+                  ? "Deposit"
+                  : "Expense"
+              }
+              readOnly
+            />
+          </div>
+
+          <div className="mokam-category-field">
+            <label>Category Name *</label>
+            <input
+              type="text"
+              value={mokamCategoryName}
+              onChange={(e) => setMokamCategoryName(e.target.value)}
+              placeholder="যেমন: Mohajon, Transport..."
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleSaveCategory();
+              }}
+            />
+          </div>
+
+          <div className="mokam-category-actions">
+            <button
+              type="button"
+              className="mokam-category-save"
+              onClick={handleSaveCategory}
+            >
+              {editingMokamCategory ? "Update Category" : "Save Category"}
+            </button>
+
+            {editingMokamCategory && (
+              <button
+                type="button"
+                className="mokam-category-cancel"
+                onClick={() => {
+                  setEditingMokamCategory(null);
+                  setMokamCategoryName("");
+                }}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+
+        </div>
+      </div>
+
+      {/* CATEGORY LIST */}
+      <div className="mokam-category-card">
+
+        <div className="mokam-category-list-header">
+          <div>
+            <h3>Category List</h3>
+            <p style={{ color: "#64748b", fontSize: 13, margin: "6px 0 0" }}>
+              আপনার তৈরি করা Category-গুলো এখানে দেখুন।
+            </p>
+          </div>
+
+          <span className="mokam-category-count">
+            {filteredCategories.length} Categories
+          </span>
+        </div>
+
+        <div className="mokam-category-type-switch">
+          <button
+            type="button"
+            className={mokamCategoryType === "DEPOSIT" ? "active" : ""}
+            onClick={() => {
+              setMokamCategoryType("DEPOSIT");
+              setEditingMokamCategory(null);
+              setMokamCategoryName("");
+            }}
+          >
+            Deposit ({mokamCategories.filter(c => c.categoryType === "DEPOSIT").length})
+          </button>
+
+          <button
+            type="button"
+            className={mokamCategoryType === "EXPENSE" ? "active" : ""}
+            onClick={() => {
+              setMokamCategoryType("EXPENSE");
+              setEditingMokamCategory(null);
+              setMokamCategoryName("");
+            }}
+          >
+            Expense ({mokamCategories.filter(c => c.categoryType === "EXPENSE").length})
+          </button>
+        </div>
+
+        {mokamCategoryLoading ? (
+          <div className="mokam-category-empty">
+            Loading categories...
+          </div>
+        ) : filteredCategories.length === 0 ? (
+          <div className="mokam-category-empty">
+            <div style={{ fontSize: 32, marginBottom: 10 }}>📂</div>
+            <strong style={{ color: "#475569" }}>
+              No Categories Found
+            </strong>
+            <p style={{ fontSize: 13, marginBottom: 0 }}>
+              উপরের Form ব্যবহার করে নতুন Category তৈরি করুন।
+            </p>
+          </div>
+        ) : (
+          <div className="mokam-category-table-wrap">
+            <table className="mokam-category-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 70 }}>SL</th>
+                  <th>Category Name</th>
+                  <th>Category Type</th>
+                  <th style={{ width: 130 }}>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {filteredCategories.map((category, index) => (
+                  <tr key={category._id}>
+                    <td>{index + 1}</td>
+
+                    <td>
+                      <strong style={{ color: "#172554" }}>
+                        {category.categoryName}
+                      </strong>
+                    </td>
+
+                    <td>
+                      <span
+                        className={`mokam-category-badge ${
+                          category.categoryType === "EXPENSE"
+                            ? "expense"
+                            : ""
+                        }`}
+                      >
+                        {category.categoryType}
+                      </span>
+                    </td>
+
+                    <td>
+                      <button
+                        type="button"
+                        className="mokam-category-icon-btn"
+                        title="Edit Category"
+                        onClick={() => handleEditCategory(category)}
+                      >
+                        <Edit size={16} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="mokam-category-icon-btn delete"
+                        title="Delete Category"
+                        onClick={() => handleDeleteCategory(category)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+
+function renderChallanExpenses() {
+  const money = (value) =>
+    "৳ " + Number(value || 0).toLocaleString("en-BD", {
+      maximumFractionDigits: 2,
+    });
+
+  const openPayment = (challan) => {
+    setSelectedMokamChallan(challan);
+    setMokamPaymentAmount(
+      Number(challan.dueAmount || 0).toString()
+    );
+    setMokamPaymentMethod("CASH");
+    setMokamPaymentDate(new Date().toISOString().slice(0, 10));
+    setMokamPaymentNotes("");
+  };
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h2>Challan Expenses</h2>
+          <p>Manage completed Challan expenses and payments.</p>
+        </div>
+        <div className="heading-actions">
+          <button
+            className="primary-button"
+            onClick={() => loadMokamChallans()}
+            disabled={mokamChallanLoading}
+          >
+            <RefreshCw size={17} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {mokamChallanError && (
+        <div className="panel" style={{ padding: 14, marginBottom: 16, color: "#b45309" }}>
+          {mokamChallanError}
+        </div>
+      )}
+
+      <div className="panel" style={{ padding: 18 }}>
+        <div className="panel-header">
+          <div>
+            <h3>Completed Challan List</h3>
+            <p>Payment can only be recorded from Mokam Accounts.</p>
+          </div>
+          <span>{mokamChallans.length} Challans</span>
+        </div>
+
+        <div style={{ overflowX: "auto" }}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Challan No.</th>
+                <th>Date</th>
+                <th>Total Expense</th>
+                <th>Previously Paid</th>
+                <th>New Payment</th>
+                <th>Total Paid</th>
+                <th>Due</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {mokamChallans.length > 0 ? (
+                mokamChallans.map((challan) => (
+                  <tr key={challan._id}>
+                    <td>{challan.chalanNumber || "—"}</td>
+                    <td>
+                      {challan.chalanDate
+                        ? new Date(challan.chalanDate).toLocaleDateString("en-GB")
+                        : "—"}
+                    </td>
+                    <td>{money(challan.totalExpense)}</td>
+                    <td>{money(challan.previousCash)}</td>
+                    <td>{money(challan.newPayments)}</td>
+                    <td>{money(challan.totalPaid)}</td>
+                    <td style={{
+                      color: Number(challan.dueAmount || 0) > 0 ? "#dc2626" : "#16a34a",
+                      fontWeight: 600
+                    }}>
+                      {money(challan.dueAmount)}
+                    </td>
+                    <td>
+                      {Number(challan.dueAmount || 0) > 0 ? (
+                        <button
+                          className="primary-button"
+                          style={{ padding: "7px 12px", fontSize: 12 }}
+                          onClick={() => openPayment(challan)}
+                        >
+                          <Wallet size={15} />
+                          Pay Due
+                        </button>
+                      ) : (
+                        <span style={{ color: "#16a34a", fontWeight: 600 }}>
+                          Paid
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="8" style={{ textAlign: "center", padding: 28 }}>
+                    {mokamChallanLoading
+                      ? "Loading Challans..."
+                      : "No completed Challan found."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selectedMokamChallan && (
+        <div className="modal-overlay">
+        <div className="mokam-payment-modal">
+            <div className="modal-header">
+              <div>
+                <h3>Challan Payment</h3>
+                <p>
+                  Challan: {selectedMokamChallan.chalanNumber || "—"}
+                </p>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setSelectedMokamChallan(null)}
+                disabled={mokamPaymentSaving}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="form-grid">
+              <div className="form-group">
+                <label>Total Expense</label>
+                <input
+                  value={money(selectedMokamChallan.totalExpense)}
+                  readOnly
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Previously Paid</label>
+                <input
+                  value={money(selectedMokamChallan.previousCash)}
+                  readOnly
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Current Due</label>
+                <input
+                  value={money(selectedMokamChallan.dueAmount)}
+                  readOnly
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Payment Amount *</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  max={Number(selectedMokamChallan.dueAmount || 0)}
+                  step="0.01"
+                  value={mokamPaymentAmount}
+                  onChange={(e) => setMokamPaymentAmount(e.target.value)}
+                  placeholder="Enter payment amount"
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Payment Method *</label>
+                <select
+                  value={mokamPaymentMethod}
+                  onChange={(e) => setMokamPaymentMethod(e.target.value)}
+                >
+                  <option value="CASH">Cash</option>
+                  <option value="BANK">Bank</option>
+                  <option value="BKASH">bKash</option>
+                  <option value="NAGAD">Nagad</option>
+                  <option value="ROCKET">Rocket</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Payment Date *</label>
+                <input
+                  type="date"
+                  value={mokamPaymentDate}
+                  onChange={(e) => setMokamPaymentDate(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group full-width">
+                <label>Notes</label>
+                <textarea
+                  value={mokamPaymentNotes}
+                  onChange={(e) => setMokamPaymentNotes(e.target.value)}
+                  placeholder="Optional notes"
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button
+                className="secondary-button"
+                onClick={() => setSelectedMokamChallan(null)}
+                disabled={mokamPaymentSaving}
+              >
+                Cancel
+              </button>
+              <button
+                className="primary-button"
+                onClick={submitMokamChallanPayment}
+                disabled={mokamPaymentSaving}
+              >
+                {mokamPaymentSaving ? "Saving..." : "Save Payment"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 function renderProducts() {
   return (
@@ -38079,9 +39816,26 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
   item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())
 );
 
-  return (
+
+
+
+
+return (
     <div className="erp-app">
-      <Toaster position="top-right" />
+    <Toaster
+  position="top-center"
+  containerStyle={{
+    top: 100,
+    zIndex: 9999999,
+  }}
+  toastOptions={{
+    duration: 6000,
+    style: {
+      zIndex: 9999999,
+      marginTop: 10,
+    },
+  }}
+/>
 
       {sidebarOpen && (
         <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
@@ -38363,6 +40117,16 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
   {activePage === "Business Overview" && renderBusinessOverview()}
   {activePage === "Inventory Dashboard" && renderInventoryDashboard()}
   {activePage === "Products" && renderProducts()}
+{activePage === "Mokam Accounts Dashboard" && renderMokamAccountsDashboard()}
+{activePage === "Mokam Categories" && renderMokamCategories()}
+{activePage === "Money Received" && renderMokamMoneyReceived()}
+{activePage === "Other Expenses" && renderMokamOtherExpenses()}
+{activePage === "Mokam Transaction History" &&
+  renderMokamTransactionHistory()}
+{activePage === "Challan Expenses" && renderChallanExpenses()}
+{activePage === "Challan Invoice" && (
+  <MokamChallanInvoice apiRequest={apiRequest} />
+)}
 {activePage === "Add Account" && renderAccounts()}
 {activePage === "New Expense Entry" && renderNewExpenseEntry()}
 {activePage === "Expense Categories" && renderExpenseCategories()}
@@ -38411,6 +40175,39 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
   ].includes(activePage) && renderSales()}
 
 
+{activePage === "Purchase Entry" && (
+  <MokamPurchaseEntry apiRequest={apiRequest} />
+)}
+{activePage === "Purchase Entry New" && (
+  <MokamPurchaseEntryNew
+    apiRequest={apiRequest}
+    editPurchase={selectedMokamPurchase}
+    onEditComplete={() => setSelectedMokamPurchase(null)}
+  />
+)}
+
+{activePage === "Purchase History" && (
+  <MokamPurchaseHistory
+    apiRequest={apiRequest}
+    onEdit={(purchase) => {
+      setSelectedMokamPurchase(purchase);
+      setActivePage("Purchase Entry New");
+    }}
+  />
+)}
+{activePage === "Challan History" && (
+  <ChallanHistory apiRequest={apiRequest} />
+)}
+{activePage === "Stock Location" && (
+  <MokamLocationManager apiRequest={apiRequest} />
+)}
+{activePage === "Mokam Due List" && (
+  <MokamDueList apiRequest={apiRequest} />
+)}
+
+{activePage === "Master Mokam Invoice" && (
+  <MokamMasterInvoice apiRequest={apiRequest} />
+)}
 {activePage === "Purchases" && renderPurchases()}
 
 {(activePage === "Stock In" || activePage === "Stock Out") &&
@@ -38615,6 +40412,10 @@ const modalFooterStyle = {
 };
 
 export default App;
+
+
+
+
 
 
 

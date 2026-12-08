@@ -20,58 +20,54 @@ import toast, { Toaster } from "react-hot-toast";
 import "./App.css";
 import AdminLogin from "./components/AdminLogin";
 import FinancialSummary from "./components/FinancialSummary";
+import MokamLocationManager from "./components/MokamPurchase/MokamLocationManager";
+import MokamPurchaseEntry from "./components/MokamPurchase/MokamPurchaseEntry";
+import MokamPurchaseHistory from "./components/MokamPurchase/MokamPurchaseHistory";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
+const API = "/api";
+// Keep numeric inputs English-digit only without affecting Bangla text fields.
 
+function handleEnglishNumericInput(event) {
+  const input = event.currentTarget;
+  const raw = String(input.value ?? "");
 
+  const banglaDigits = "০১২৩৪৫৬৭৮৯";
+  const englishDigits = "0123456789";
 
-const API = "http://localhost:5000/api";
+  let value = raw.replace(/[০-৯]/g, (digit) =>
+    englishDigits[banglaDigits.indexOf(digit)]
+  );
 
+  if (input.dataset.numericKind === "digits") {
+    value = value.replace(/[^0-9]/g, "");
+  } else {
+    value = value.replace(/[^0-9.-]/g, "");
+
+    const negative = value.startsWith("-");
+    value = value.replace(/-/g, "");
+
+    const parts = value.split(".");
+    value = parts.shift() + (parts.length ? "." + parts.join("") : "");
+
+    value = (negative ? "-" : "") + value;
+  }
+
+  input.value = value;
+}
 
 const navigation = [
+  
   {
     title: "MAIN MENU",
     items: [
       { label: "Dashboard", icon: LayoutDashboard },
+      { label: "Business Overview", icon: BarChart3 },
       { label: "Products", icon: Package },
-      { label: "Categories", icon: Tags },
-     
-
-{
-  label: "Sales",
-  icon: ShoppingCart,
-  children: [
-    { label: "Sales Dashboard", icon: LayoutDashboard },
-    { label: "New Sales Invoice", icon: Plus },
-    { label: "Sales Invoice History", icon: ClipboardList },
-    { label: "Sales Collection", icon: Wallet },
-
-    { label: "Daily Sales Summary", icon: BarChart3 },
-    { label: "Weekly Sales Summary", icon: BarChart3 },
-    { label: "Monthly Sales Summary", icon: BarChart3 },
-    { label: "Yearly Sales Summary", icon: BarChart3 },
-
-    { label: "Lot Wise Sales", icon: Package },
-    { label: "Product Wise Sales", icon: Package },
-    { label: "Category Wise Sales", icon: Tags },
-    { label: "Supplier Wise Sales", icon: Truck },
-    { label: "OWN Profit / Loss", icon: Wallet },
-  ],
-},
-{
-  label: "Daily Cash Book",
-  icon: CalendarDays,
-  children: [
-    { label: "Cash Book Report", icon: ClipboardList },
-        { label: "Daily Stock Checking", icon: ClipboardList },
-      { label: "Daily Account Closing", icon: ClipboardList },
-           { label: "Financial Summary", icon: Wallet },
-  ],
-},
-
       { label: "Purchases", icon: ShoppingBag },
-{
+      { label: "Categories", icon: Tags },
+     {
   label: "Customers",
   icon: Users,
   children: [
@@ -80,14 +76,71 @@ const navigation = [
   { label: "Customer Payment", icon: Wallet },
   ],
 },
-      { label: "Suppliers", icon: Truck },
+{ label: "Suppliers", icon: Truck },
+
+{
+  label: "Sales",
+  icon: ShoppingCart,
+  children: [
+    { label: "Sales Dashboard", icon: LayoutDashboard },
+    { label: "New Sales Invoice", icon: Plus },
+    { label: "Sales Invoice History", icon: ClipboardList },
+  ],
+},
+  {
+        label: "Commission",
+        icon: FileText,
+        children: [
+          { label: "Commission Management", icon: FileText },
+          { label: "Commission History", icon: ClipboardList },
+          { label: "Commission Reports", icon: BarChart3 },
+        ],
+      },
+
+{
+  label: "Expenses",
+  icon: Wallet,
+  children: [
+  { label: "New Expense Entry", icon: Plus },
+  { label: "Expense Categories", icon: Tags },
+  { label: "Expense History & Search", icon: ClipboardList },
+  { label: "Date-wise Expense Report", icon: CalendarDays },
+{ label: "Category-wise Expense Report", icon: ChartNoAxesColumn },
+],
+},
     ],
   },
-  {
+
+
+    {
+    title: "MOKAM PURCHASE",
+    items: [
+      {
+        label: "Mokam Purchase",
+        icon: Warehouse,
+  children: [
+  { label: "Purchase Entry", icon: Warehouse },
+  { label: "Purchase History", icon: ClipboardList },
+  { label: "Stock Location", icon: MapPin },
+      ],
+      },
+    ],
+  },
+{
     title: "MANAGEMENT",
     items: [
-  
-      {
+{
+  label: "Daily Cash Book",
+  icon: CalendarDays,
+  children: [
+    { label: "Cash Book Report", icon: ClipboardList },
+    { label: "Daily Stock Checking", icon: ClipboardList },
+    { label: "Daily Account Closing", icon: ClipboardList },
+    { label: "Financial Summary", icon: Wallet },
+  ],
+},  
+
+{
   label: "Inventory",
   icon: Warehouse,
   children: [
@@ -101,17 +154,8 @@ const navigation = [
   
   ],
 },
-      {
-        label: "Commission",
-        icon: FileText,
-        children: [
-          { label: "Commission Management", icon: FileText },
-          { label: "Commission History", icon: ClipboardList },
-          { label: "Commission Reports", icon: BarChart3 },
-        ],
-      },
-     
-      {
+    
+{
   label: "Accounts",
   icon: Wallet,
   children: [
@@ -119,20 +163,6 @@ const navigation = [
   { label: "Account Transactions", icon: Wallet },
   { label: "Transaction History", icon: ClipboardList },
   { label: "Account Statement & Reports", icon: ClipboardList },
-],
-},
-
-
-
-{
-  label: "Expenses",
-  icon: Wallet,
-  children: [
-  { label: "New Expense Entry", icon: Plus },
-  { label: "Expense Categories", icon: Tags },
-  { label: "Expense History & Search", icon: ClipboardList },
-  { label: "Date-wise Expense Report", icon: CalendarDays },
-{ label: "Category-wise Expense Report", icon: ChartNoAxesColumn },
 ],
 },
 
@@ -149,12 +179,129 @@ const navigation = [
     { label: "Loan Adjustment & Correction", icon: ClipboardList },
   ],
 },
-      { label: "Reports", icon: BarChart3 },
+
+
+{
+  label: "Sales Reports",
+  icon: CalendarDays,
+  children: [
+     
+
+    { label: "Daily Sales Summary", icon: BarChart3 },
+    { label: "Weekly Sales Summary", icon: BarChart3 },
+    { label: "Monthly Sales Summary", icon: BarChart3 },
+    { label: "Yearly Sales Summary", icon: BarChart3 },
+
+    { label: "Lot Wise Sales", icon: Package },
+    { label: "Product Wise Sales", icon: Package },
+    { label: "Category Wise Sales", icon: Tags },
+    { label: "Supplier Wise Sales", icon: Truck },
+    { label: "OWN Profit / Loss", icon: Wallet },
+
+  ],
+},  
+
       { label: "Activity Log", icon: ClipboardList },
-      { label: "Settings", icon: Settings },
+      { label: "Settings", icon: Settings, children: [{ label: "Manager Management", icon: Users }] },
     ],
   },
-];
+ ];
+
+
+
+
+
+
+const MANAGER_MODULE_KEYS = {
+  "Dashboard": "dashboard",
+  "Business Overview": "businessOverview",
+  "Products": "products",
+  "Categories": "categories",
+  "Sales": "sales",
+  "Daily Cash Book": "dailyCashBook",
+  "Purchases": "purchases",
+  "Customers": "customers",
+  "Suppliers": "suppliers",
+  "Inventory": "inventory",
+  "Commission": "commission",
+  "Accounts": "accounts",
+  "Expenses": "expenses",
+  "Loan Management": "loanManagement",
+  "Reports": "reports",
+  "Activity Log": "activityLog",
+  "Mokam Purchase": "mokamPurchase",
+};
+
+const MANAGER_FEATURES = {
+  
+  customers: [
+    ["create", "Create Customer"], ["view", "View Customer"],
+    ["edit", "Edit Customer"], ["delete", "Delete Customer"],
+    ["allReport", "All Customer Report"], ["dueSummary", "Due Summary"],
+    ["payments", "Add Payment"], ["editPayment", "Edit Payment"],
+    ["voidPayment", "Void Payment"], ["statement", "Statement"], ["ledger", "Ledger"],
+  ],
+  suppliers: [
+    ["create", "Create Supplier"], ["view", "View Supplier"],
+    ["edit", "Edit Supplier"], ["delete", "Delete Supplier"],
+    ["allReport", "All Supplier Report"], ["payments", "Add Payment"],
+    ["editPayment", "Edit Payment"], ["voidPayment", "Void Payment"],
+    ["statement", "Statement"], ["ledger", "Ledger"],
+  ],
+  products: [["create", "Create Product"], ["view", "View Products"], ["edit", "Edit Product"], ["delete", "Delete Product"]],
+  categories: [["view", "View Categories"], ["create", "Create Category"], ["edit", "Edit Category"], ["delete", "Delete Category"]],
+  sales: [["view", "View Sales"], ["create", "Create Invoice"], ["edit", "Edit Invoice"], ["cancel", "Cancel Invoice"], ["collections", "Sales Collections"], ["returns", "Sales Returns"]],
+  inventory: [["view", "View Stock"], ["stockIn", "Stock In"], ["stockOut", "Stock Out"], ["editStock", "Edit Stock"], ["stockReturn", "Stock Return"]],
+  commission: [["view", "View Commission"], ["create", "Create Commission Invoice"], ["edit", "Edit Commission Invoice"], ["cancel", "Cancel Commission Invoice"], ["reports", "Commission Reports"]],
+  accounts: [["view", "View Accounts"], ["create", "Create Account"], ["edit", "Edit Account"], ["transactions", "Account Transactions"], ["editTransaction", "Edit Transaction"], ["voidTransaction", "Void Transaction"], ["statement", "Account Statement"], ["dailyClosing", "Daily Closing"], ["ownerCapital", "Owner Capital"]],
+  dailyCashBook: [["financialSummary", "Financial Summary"]],
+  expenses: [["view", "View Expenses"], ["create", "Create Expense"], ["edit", "Edit Expense"], ["reports", "Expense Reports"], ["categories", "Expense Categories"]],
+  loanManagement: [["view", "View Loan Data"], ["providers", "Manage Providers"], ["received", "Loan Received"], ["repayment", "Loan Repayment"], ["adjustment", "Loan Adjustment"]],
+  reports: [["ownSales", "Own Sales Reports"], ["inventory", "Inventory Reports"], ["dailyStockCheck", "Daily Stock Checking"]],
+  activityLog: [["view", "View Activity Log"]],
+  businessOverview: [["view", "View Business Overview"]],
+};
+
+const MANAGER_PERMISSION_MODULES = navigation.flatMap((group) =>
+  group.items
+    .filter((item) => MANAGER_MODULE_KEYS[item.label])
+    .map((item) => ({
+      key: MANAGER_MODULE_KEYS[item.label],
+      label: item.label,
+      pages: item.children ? item.children.map((child) => child.label) : [item.label],
+    }))
+);
+
+function createEmptyManagerPermissions() {
+  return Object.fromEntries(MANAGER_PERMISSION_MODULES.map((module) => [
+    module.key, {
+      enabled: false,
+      pages: Object.fromEntries(module.pages.map((page) => [page, false])),
+      features: Object.fromEntries((MANAGER_FEATURES[module.key] || []).map(([key]) => [key, false])),
+    },
+  ]));
+}
+
+function getNavigationForUser(user) {
+  const role = String(user?.role || "").toUpperCase();
+  if (role === "ADMIN" || role === "SUPER_ADMIN") return navigation;
+  const permissions = user?.permissions || {};
+  return navigation.map((group) => ({
+    ...group,
+    items: group.items.flatMap((item) => {
+      if (item.label === "Settings") return [];
+      const moduleKey = MANAGER_MODULE_KEYS[item.label];
+      if (!moduleKey) return [];
+      const permission = permissions[moduleKey];
+      if (!permission?.enabled) return [];
+      if (item.children) {
+        const children = item.children.filter((child) => permission.pages?.[child.label] === true);
+        return children.length ? [{ ...item, children }] : [];
+      }
+      return permission.pages?.[item.label] === true ? [item] : [];
+    }),
+  })).filter((group) => group.items.length > 0);
+}
 
 
 const chartData = [
@@ -173,17 +320,17 @@ const chartData = [
 ];
 
 const stats = [
-  { title: "Total Sales", value: "à§³ 4,85,250", change: "+12.8%", icon: ShoppingCart, color: "orange" },
-  { title: "Total Purchase", value: "à§³ 2,45,800", change: "+8.2%", icon: ShoppingBag, color: "blue" },
+  { title: "Total Sales", value: "৳ 4,85,250", change: "+12.8%", icon: ShoppingCart, color: "orange" },
+  { title: "Total Purchase", value: "৳ 2,45,800", change: "+8.2%", icon: ShoppingBag, color: "blue" },
   { title: "Total Products", value: "1,250", change: "+5.4%", icon: Package, color: "purple" },
   { title: "Total Customers", value: "850", change: "+10.5%", icon: Users, color: "green" },
 ];
 
 const transactions = [
-  { id: "#INV-1025", customer: "Rahim Ahmed", date: "14 Nov 2026", amount: "à§³ 12,500", status: "Paid" },
-  { id: "#INV-1024", customer: "Karim Traders", date: "14 Nov 2026", amount: "à§³ 8,200", status: "Pending" },
-  { id: "#INV-1023", customer: "Sadia Enterprise", date: "13 Nov 2026", amount: "à§³ 15,750", status: "Paid" },
-  { id: "#INV-1022", customer: "Hasan Store", date: "13 Nov 2026", amount: "à§³ 5,400", status: "Overdue" },
+  { id: "#INV-1025", customer: "Rahim Ahmed", date: "14 Nov 2026", amount: "৳ 12,500", status: "Paid" },
+  { id: "#INV-1024", customer: "Karim Traders", date: "14 Nov 2026", amount: "৳ 8,200", status: "Pending" },
+  { id: "#INV-1023", customer: "Sadia Enterprise", date: "13 Nov 2026", amount: "৳ 15,750", status: "Paid" },
+  { id: "#INV-1022", customer: "Hasan Store", date: "13 Nov 2026", amount: "৳ 5,400", status: "Overdue" },
 ];
 
 const emptyProduct = {
@@ -232,6 +379,250 @@ const fieldStyle = {
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+const [globalSearch, setGlobalSearch] = useState("");
+const [globalSearchIndex, setGlobalSearchIndex] = useState(0);
+  const [dashboardLiveData, setDashboardLiveData] = useState(null);
+ const [adminUser, setAdminUser] = useState(null);
+const [authChecking, setAuthChecking] = useState(true);
+ 
+useEffect(() => {
+  if (authChecking || !adminUser) return;
+
+const IDLE_LIMIT = 5 * 60 * 1000;
+  const ACTIVITY_INTERVAL = 60 * 1000;
+
+  let idleTimer;
+  let lastActivitySent = 0;
+  let loggedOut = false;
+
+  const logoutFromIdle = () => {
+    if (loggedOut) return;
+    loggedOut = true;
+    setAdminUser(null);
+  };
+
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+
+    idleTimer = setTimeout(() => {
+      logoutFromIdle();
+    }, IDLE_LIMIT);
+  };
+
+  const handleActivity = () => {
+    resetIdleTimer();
+
+    const now = Date.now();
+
+    if (now - lastActivitySent < ACTIVITY_INTERVAL) return;
+
+    lastActivitySent = now;
+
+    apiRequest("/auth/activity", {
+      method: "POST",
+    }).catch(() => {
+      logoutFromIdle();
+    });
+  };
+
+  const events = [
+    "click",
+    "keydown",
+    "input",
+    "change",
+    "scroll",
+    "touchstart",
+    "pointerdown",
+  ];
+
+  events.forEach((event) => {
+    window.addEventListener(event, handleActivity, { passive: true });
+  });
+
+  resetIdleTimer();
+
+  return () => {
+    clearTimeout(idleTimer);
+
+    events.forEach((event) => {
+      window.removeEventListener(event, handleActivity);
+    });
+  };
+}, [adminUser, authChecking]);
+
+
+
+const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
+  const [dashboardLiveError, setDashboardLiveError] = useState("");
+
+  const getBusinessBDDate = () => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
+  const [businessOverview, setBusinessOverview] = useState(null);
+  const [businessOverviewLoading, setBusinessOverviewLoading] = useState(false);
+  const [businessOverviewError, setBusinessOverviewError] = useState("");
+  const [businessOverviewEndDate, setBusinessOverviewEndDate] = useState(getBusinessBDDate);
+  const [businessOverviewStartDate, setBusinessOverviewStartDate] = useState(() => getBusinessBDDate().slice(0, 7) + "-01");
+  const [businessOverviewSearch, setBusinessOverviewSearch] = useState("");
+  const [businessOverviewSearchInput, setBusinessOverviewSearchInput] = useState("");
+
+  async function loadBusinessOverview(startDate = businessOverviewStartDate, endDate = businessOverviewEndDate, search = businessOverviewSearch) {
+    setBusinessOverviewLoading(true);
+    setBusinessOverviewError("");
+    try {
+      const params = new URLSearchParams({ startDate, endDate });
+      if (search.trim()) params.set("search", search.trim());
+      const result = await apiRequest(`/business-overview?${params.toString()}`);
+      setBusinessOverview(result.data || null);
+    } catch (error) {
+      setBusinessOverviewError(error.message || "Business Overview load করা যায়নি");
+    } finally {
+      setBusinessOverviewLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activePage === "Business Overview") loadBusinessOverview();
+  }, [activePage]);
+
+  useEffect(() => {
+if (authChecking || !adminUser || activePage !== "Dashboard") return;
+    let cancelled = false;
+
+  
+async function loadDashboardLiveData() {
+  setDashboardLiveLoading(true);
+  setDashboardLiveError("");
+
+  try {
+    const now = new Date();
+    const bdNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    const today = bdNow.toISOString().slice(0, 10);
+    const yearStart = bdNow.getUTCFullYear() + "-01-01";
+
+    const twelveMonthStartDate = new Date(Date.UTC(
+      bdNow.getUTCFullYear(),
+      bdNow.getUTCMonth() - 11,
+      1
+    ));
+
+    const twelveMonthStart =
+      twelveMonthStartDate.getUTCFullYear() + "-" +
+      String(twelveMonthStartDate.getUTCMonth() + 1).padStart(2, "0") + "-01";
+
+    const results = await Promise.allSettled([
+      // Last 12 months summary
+      apiRequest(
+        "/sales/dashboard/summary?from=" +
+        twelveMonthStart + "&to=" + today + "&period=365"
+      ),
+
+      // Today's summary only
+      apiRequest(
+        "/sales/dashboard/summary?from=" +
+        today + "&to=" + today + "&period=7"
+      ),
+
+      apiRequest("/financial-summary?from=" + yearStart + "&to=" + today),
+      apiRequest("/products"),
+      apiRequest("/customers"),
+      apiRequest("/sales")
+    ]);
+
+    if (cancelled) return;
+
+    const valueAt = (index) =>
+      results[index].status === "fulfilled"
+        ? results[index].value
+        : null;
+
+    const errors = results.map((result, index) => {
+      if (result.status === "fulfilled") return null;
+
+      const names = [
+        "Sales Summary",
+        "Today's Summary",
+        "Financial Summary",
+        "Products",
+        "Customers",
+        "Invoices"
+      ];
+
+      return names[index] + ": " +
+        (result.reason?.message || "লোড হয়নি");
+    }).filter(Boolean);
+
+    const rangeSummary = valueAt(0)?.data || {};
+    const dailySummary = valueAt(1)?.data || {};
+
+    // 12-month data থাকবে, কিন্তু today হবে শুধু আজকের হিসাব
+    const salesSummary = {
+      ...rangeSummary,
+      today: dailySummary.today || {}
+    };
+
+    const financialSummary = valueAt(2) || {};
+    const products = valueAt(3)?.products || [];
+    const customers = valueAt(4)?.customers || [];
+    const invoices = valueAt(5)?.data || [];
+
+    const monthBuckets = Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(
+        bdNow.getUTCFullYear(),
+        bdNow.getUTCMonth() - 11 + index,
+        1
+      );
+
+      return {
+        key: date.getFullYear() + "-" +
+          String(date.getMonth() + 1).padStart(2, "0"),
+        month: date.toLocaleString("en", { month: "short" }),
+        sales: 0
+      };
+    });
+
+    const monthMap = new Map(
+      monthBuckets.map((item) => [item.key, item])
+    );
+
+    (rangeSummary.salesTrend || []).forEach((item) => {
+      const month = monthMap.get(
+        String(item.date || "").slice(0, 7)
+      );
+
+      if (month) {
+        month.sales += Number(item.netSales ?? item.sales ?? 0);
+      }
+    });
+
+    setDashboardLiveData({
+      salesSummary,
+      financialSummary,
+      products: Array.isArray(products) ? products : [],
+      customers: Array.isArray(customers) ? customers : [],
+      invoices: Array.isArray(invoices) ? invoices.slice(0, 5) : [],
+      monthlySales: monthBuckets
+    });
+
+    setDashboardLiveError(errors.join(" | "));
+  } catch (error) {
+    if (!cancelled) {
+      setDashboardLiveError(
+        error.message || "Dashboard data load failed"
+      );
+    }
+  } finally {
+    if (!cancelled) {
+      setDashboardLiveLoading(false);
+    }
+  }
+}
+
+
+    loadDashboardLiveData();
+    return () => { cancelled = true; };
+}, [activePage, adminUser, authChecking]);
+
 
 
 // ======================================
@@ -261,7 +652,7 @@ const [loanProviderForm, setLoanProviderForm] = useState({
   accountNumber: "",
   branchName: "",
   openingBalance: "0",
-  openingBalanceDate: new Date().toISOString().slice(0, 10),
+  openingBalanceDate: getLocalDate(),
   notes: "",
 });
 
@@ -349,8 +740,7 @@ const [accountForm, setAccountForm] = useState({
   accountNumber: "",
   branchName: "",
   openingBalance: "0",
-  openingBalanceDate: new Date().toISOString().slice(0, 10),
-  notes: "",
+  openingBalanceDate: getLocalDate(),
 });
 
 // ========================================
@@ -543,7 +933,7 @@ useEffect(() => {
   const handleGlobalShortcut = (e) => {
     if (!e.altKey || !e.shiftKey) return;
 
-    // Typing fields à¦ à¦¥à¦¾à¦•à¦²à§‡ shortcut à¦¬à¦¨à§à¦§
+    // Typing fields এ থাকলে shortcut বন্ধ
     const tag = e.target?.tagName?.toLowerCase();
 
     if (
@@ -558,6 +948,7 @@ useEffect(() => {
     const shortcuts = {
       d: "Dashboard",
       s: "Sales Dashboard",
+      l:"Sales Invoice History",
       n: "New Sales Invoice",
       p: "Purchases",
       i: "Inventory Dashboard",
@@ -654,6 +1045,15 @@ useEffect(() => {
   }
 }, [activePage]);
 
+useEffect(() => {
+  if (
+    activePage === "Sales" ||
+    activePage === "Sales Invoice History"
+  ) {
+    loadSalesInvoices();
+  }
+}, [activePage]);
+
 // ======================================
 // AUTO LOAD EXPENSE HISTORY
 // ======================================
@@ -666,8 +1066,20 @@ useEffect(() => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 // ADMIN AUTHENTICATION
-const [adminUser, setAdminUser] = useState(null);
-const [authChecking, setAuthChecking] = useState(true);
+
+
+// MANAGER MANAGEMENT
+const [managers, setManagers] = useState([]);
+const [managerLoading, setManagerLoading] = useState(false);
+const [managerSaving, setManagerSaving] = useState(false);
+const [managerEditingId, setManagerEditingId] = useState("");
+const [managerForm, setManagerForm] = useState({
+  name: "", username: "", email: "", password: "",
+  permissions: createEmptyManagerPermissions(),
+});
+const [managerPasswordId, setManagerPasswordId] = useState("");
+const [managerNewPassword, setManagerNewPassword] = useState("");
+const isAdminRole = ["ADMIN", "SUPER_ADMIN"].includes(String(adminUser?.role || "").toUpperCase());
 
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -825,6 +1237,123 @@ useEffect(() => {
     isMounted = false;
   };
 }, []);
+// MANAGER MANAGEMENT API + PERMISSION HELPERS
+async function loadManagers() {
+  if (!isAdminRole) return;
+  setManagerLoading(true);
+  try {
+    const result = await apiRequest("/managers");
+    setManagers(Array.isArray(result.managers) ? result.managers : []);
+  } catch (error) {
+    console.error("Load Managers Error:", error);
+    setManagers([]);
+  } finally {
+    setManagerLoading(false);
+  }
+}
+
+useEffect(() => {
+  if (adminUser && isAdminRole && activePage === "Manager Management") loadManagers();
+}, [adminUser, activePage]);
+
+useEffect(() => {
+  if (!adminUser || isAdminRole) return;
+  const visible = getNavigationForUser(adminUser);
+  const allowed = visible.some((group) => group.items.some((item) =>
+    item.label === activePage || item.children?.some((child) => child.label === activePage)
+  ));
+  if (!allowed) {
+    const first = visible[0]?.items[0];
+    setActivePage(first?.children?.[0]?.label || first?.label || "");
+  }
+}, [adminUser, activePage]);
+
+function resetManagerForm() {
+  setManagerEditingId("");
+  setManagerForm({ name: "", username: "", email: "", password: "", permissions: createEmptyManagerPermissions() });
+}
+
+function updateManagerModule(moduleKey, enabled) {
+  setManagerForm((prev) => {
+    const current = prev.permissions[moduleKey] || { pages: {}, features: {} };
+    const pages = { ...(current.pages || {}) };
+    const features = { ...(current.features || {}) };
+    if (!enabled) {
+      Object.keys(pages).forEach((key) => { pages[key] = false; });
+      Object.keys(features).forEach((key) => { features[key] = false; });
+    }
+    return { ...prev, permissions: { ...prev.permissions, [moduleKey]: { ...current, enabled, pages, features } } };
+  });
+}
+
+function updateManagerPage(moduleKey, page, checked) {
+  setManagerForm((prev) => {
+    const current = prev.permissions[moduleKey] || { enabled: false, pages: {}, features: {} };
+    return { ...prev, permissions: { ...prev.permissions, [moduleKey]: { ...current, enabled: checked ? true : current.enabled, pages: { ...(current.pages || {}), [page]: checked } } } };
+  });
+}
+
+function updateManagerFeature(moduleKey, feature, checked) {
+  setManagerForm((prev) => {
+    const current = prev.permissions[moduleKey] || { enabled: false, pages: {}, features: {} };
+    return { ...prev, permissions: { ...prev.permissions, [moduleKey]: { ...current, enabled: checked ? true : current.enabled, features: { ...(current.features || {}), [feature]: checked } } } };
+  });
+}
+
+async function saveManager(event) {
+  event?.preventDefault?.();
+  if (!managerForm.name.trim() || !managerForm.username.trim() || (!managerEditingId && !managerForm.password)) {
+    toast.error("Name, username এবং password দিন");
+    return;
+  }
+  setManagerSaving(true);
+  try {
+    const payload = { name: managerForm.name.trim(), username: managerForm.username.trim(), email: managerForm.email.trim(), permissions: managerForm.permissions };
+    if (!managerEditingId) payload.password = managerForm.password;
+    await apiRequest(managerEditingId ? `/managers/${managerEditingId}` : "/managers", {
+      method: managerEditingId ? "PUT" : "POST", body: JSON.stringify(payload),
+    });
+    toast.success(managerEditingId ? "Manager update হয়েছে" : "Manager তৈরি হয়েছে");
+    resetManagerForm();
+    await loadManagers();
+  } catch (error) {
+    toast.error(error.message || "Manager save করা যায়নি");
+  } finally { setManagerSaving(false); }
+}
+
+function editManager(manager) {
+  const defaults = createEmptyManagerPermissions();
+  const permissions = { ...defaults, ...(manager.permissions || {}) };
+  MANAGER_PERMISSION_MODULES.forEach((module) => {
+    const old = permissions[module.key] || {};
+    permissions[module.key] = {
+      enabled: old.enabled === true,
+      pages: { ...defaults[module.key].pages, ...(old.pages || {}) },
+      features: { ...defaults[module.key].features, ...(old.features || {}) },
+    };
+  });
+  setManagerEditingId(manager.id || manager._id);
+  setManagerForm({ name: manager.name || "", username: manager.username || "", email: manager.email || "", password: "", permissions });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function toggleManagerStatus(manager) {
+  try {
+    await apiRequest(`/managers/${manager.id || manager._id}/status`, { method: "PATCH", body: JSON.stringify({ isActive: !manager.isActive }) });
+    toast.success(manager.isActive ? "Manager deactivate হয়েছে" : "Manager activate হয়েছে");
+    await loadManagers();
+  } catch (error) { toast.error(error.message || "Status update করা যায়নি"); }
+}
+
+async function changeManagerPassword(managerId) {
+  if (!managerNewPassword || managerNewPassword.length < 6) { toast.error("নতুন password কমপক্ষে ৬ অক্ষরের দিন"); return; }
+  try {
+    await apiRequest(`/managers/${managerId}/password`, { method: "PATCH", body: JSON.stringify({ password: managerNewPassword }) });
+    toast.success("Password পরিবর্তন হয়েছে");
+    setManagerPasswordId(""); setManagerNewPassword("");
+  } catch (error) { toast.error(error.message || "Password পরিবর্তন করা যায়নি"); }
+}
+
 // LOAD ACCOUNTS FOR SALES PAYMENT
 useEffect(() => {
   if (!adminUser) {
@@ -890,7 +1419,7 @@ const [customerPaymentForm, setCustomerPaymentForm] = useState({
   paymentMethod: "CASH",
   accountId: "",
   transactionId: "",
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: getLocalDate(),
   notes: "",
 });
 
@@ -909,7 +1438,7 @@ const [paymentForm, setPaymentForm] = useState({
   paymentMethod: "CASH",
   accountId: "",
   transactionId: "",
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: getLocalDate(),
   notes: "",
 });
 
@@ -1078,7 +1607,7 @@ const [showPurchaseForm, setShowPurchaseForm] = useState(false);
 const [purchaseForm, setPurchaseForm] = useState({
   supplierId: "",
   productId: "",
-  purchaseDate: new Date().toISOString().split("T")[0],
+ purchaseDate: getLocalDate(),
   bagsReceived: "",
   totalWeightKg: "",
   purchasePricePerKg: "",
@@ -1120,7 +1649,7 @@ const [returnLoading, setReturnLoading] = useState(false);
 const [returnForm, setReturnForm] = useState({
   bagsReturned: "0",
   weightReturnedKg: "",
-  returnDate: new Date().toISOString().split("T")[0],
+  returnDate: getLocalDate(),
   notes: "",
 });
 
@@ -1209,7 +1738,8 @@ const requiresCollectionAccount = ["CASH", "BANK", "BKASH"].includes(
 
 const filteredCollectionAccounts = collectionAccounts.filter(
   (account) =>
-    account.accountType === collectionPaymentMethod &&
+    String(account.accountType || "").trim().toUpperCase() ===
+      String(collectionPaymentMethod || "").trim().toUpperCase() &&
     account.isActive !== false
 );
 const [collectionLoading, setCollectionLoading] = useState(false);
@@ -1241,7 +1771,15 @@ const [salesItems, setSalesItems] = useState([]);
 
 // Invoice Additional Information
 const [salesForm, setSalesForm] = useState({
-  invoiceDate: new Date().toISOString().split("T")[0],
+  invoiceDate: (() => {
+    const today = new Date();
+
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  })(),
   otherCost: "0",
   discount: "0",
   paidAmount: "0",
@@ -1293,7 +1831,7 @@ async function apiRequest(url, options = {}) {
     data = responseText ? JSON.parse(responseText) : {};
   } catch (error) {
     throw new Error(
-      `Server JSON à¦ªà¦¾à¦ à¦¾à§Ÿà¦¨à¦¿! HTTP ${response.status}: ${responseText.slice(0, 250)}`
+      `Server JSON পাঠায়নি! HTTP ${response.status}: ${responseText.slice(0, 250)}`
     );
   }
 
@@ -1450,7 +1988,7 @@ async function loadCategoryWiseExpenseReport(
 // ADD / UPDATE EXPENSE CATEGORY
 async function saveExpenseCategory() {
   if (!expenseCategoryForm.name.trim()) {
-    toast.error("Category Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Category Name দিতে হবে");
     return;
   }
 
@@ -1537,18 +2075,18 @@ async function toggleExpenseCategoryStatus(category) {
 // SAVE NEW EXPENSE
 async function saveExpense() {
   if (!expenseForm.categoryId) {
-    toast.error("Expense Category à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Expense Category নির্বাচন করুন");
     return;
   }
 
   if (!expenseForm.accountId) {
-    toast.error("Payment Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Payment Account নির্বাচন করুন");
     return;
   }
 
   const amount = Number(expenseForm.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Expense Amount à¦²à¦¿à¦–à§à¦¨");
+    toast.error("সঠিক Expense Amount লিখুন");
     return;
   }
 
@@ -1560,7 +2098,7 @@ async function saveExpense() {
   );
 
   if (!selectedCategory || !selectedAccount) {
-    toast.error("Category à¦…à¦¥à¦¬à¦¾ Account à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤ Refresh à¦•à¦°à§à¦¨à¥¤");
+    toast.error("Category অথবা Account পাওয়া যায়নি। Refresh করুন।");
     return;
   }
 
@@ -1585,7 +2123,7 @@ async function saveExpense() {
       body: JSON.stringify(payload),
     });
 
-    toast.success(result.message || "Expense à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Save à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success(result.message || "Expense সফলভাবে Save হয়েছে");
 
     setExpenseForm({
       expenseDate: new Date().toISOString().slice(0, 10),
@@ -1599,7 +2137,7 @@ async function saveExpense() {
 
     await loadAccounts();
   } catch (error) {
-    toast.error(error.message || "Expense Save à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Expense Save করা যায়নি");
   } finally {
     setExpenseSaving(false);
   }
@@ -1766,12 +2304,12 @@ async function saveLoanRepayment(e) {
       : 0;
 
   if (!loanRepaymentForm.providerId) {
-    toast.error("Loan Provider à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Loan Provider নির্বাচন করুন");
     return;
   }
 
   if (!loanRepaymentForm.accountId) {
-    toast.error("Payment Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Payment Account নির্বাচন করুন");
     return;
   }
 
@@ -1781,12 +2319,12 @@ async function saveLoanRepayment(e) {
     principalAmount < 0 ||
     interestAmount < 0
   ) {
-    toast.error("à¦¸à¦ à¦¿à¦• Repayment Amount à¦²à¦¿à¦–à§à¦¨");
+    toast.error("সঠিক Repayment Amount লিখুন");
     return;
   }
 
   if (principalAmount + interestAmount <= 0) {
-    toast.error("Principal à¦…à¦¥à¦¬à¦¾ Interest Amount à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Principal অথবা Interest Amount দিতে হবে");
     return;
   }
 
@@ -1794,7 +2332,7 @@ async function saveLoanRepayment(e) {
     selectedProvider?.providerType === "BANK" &&
     principalAmount <= 0
   ) {
-    toast.error("Bank Loan Repayment Amount à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Bank Loan Repayment Amount দিতে হবে");
     return;
   }
 
@@ -1814,7 +2352,7 @@ async function saveLoanRepayment(e) {
       }),
     });
 
-    toast.success(result.message || "Loan Repayment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Save à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success(result.message || "Loan Repayment সফলভাবে Save হয়েছে");
 
     setLoanRepaymentForm({
       providerId: "",
@@ -1828,7 +2366,7 @@ async function saveLoanRepayment(e) {
 
     await loadLoanRepaymentData();
   } catch (error) {
-    toast.error(error.message || "Loan Repayment Save à¦¹à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Loan Repayment Save হয়নি");
   } finally {
     setLoanRepaymentSaving(false);
   }
@@ -1843,17 +2381,17 @@ async function saveLoanReceived(e) {
   const amount = Number(loanReceivedForm.amount);
 
   if (!loanReceivedForm.providerId) {
-    toast.error("Loan Provider à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Loan Provider নির্বাচন করুন");
     return;
   }
 
   if (!loanReceivedForm.accountId) {
-    toast.error("à¦¯à§‡ Account-à¦ à¦Ÿà¦¾à¦•à¦¾ à¦œà¦®à¦¾ à¦¹à¦¬à§‡ à¦¸à§‡à¦Ÿà¦¿ à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("যে Account-এ টাকা জমা হবে সেটি নির্বাচন করুন");
     return;
   }
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Loan Amount à¦²à¦¿à¦–à§à¦¨");
+    toast.error("সঠিক Loan Amount লিখুন");
     return;
   }
 
@@ -1868,7 +2406,7 @@ async function saveLoanReceived(e) {
       }),
     });
 
-    toast.success(result.message || "Loan Received à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Save à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success(result.message || "Loan Received সফলভাবে Save হয়েছে");
 
     setLoanReceivedForm({
       providerId: "",
@@ -1881,7 +2419,7 @@ async function saveLoanReceived(e) {
 
     await loadLoanReceivedData();
   } catch (error) {
-    toast.error(error.message || "Loan Received Save à¦¹à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Loan Received Save হয়নি");
   } finally {
     setLoanReceivedSaving(false);
   }
@@ -1943,7 +2481,7 @@ async function saveLoanProvider(e) {
   e.preventDefault();
 
   if (!loanProviderForm.providerName.trim()) {
-    toast.error("Provider Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Provider Name দিতে হবে");
     return;
   }
 
@@ -1951,14 +2489,14 @@ async function saveLoanProvider(e) {
     loanProviderForm.providerType === "BANK" &&
     !loanProviderForm.bankName.trim()
   ) {
-    toast.error("Bank Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Bank Name দিতে হবে");
     return;
   }
 
   const openingBalance = Number(loanProviderForm.openingBalance || 0);
 
   if (!Number.isFinite(openingBalance) || openingBalance < 0) {
-    toast.error("Opening Loan Balance à¦¸à¦ à¦¿à¦• à¦¨à§Ÿ");
+    toast.error("Opening Loan Balance সঠিক নয়");
     return;
   }
 
@@ -1984,8 +2522,8 @@ async function saveLoanProvider(e) {
     toast.success(
       result.message ||
         (isEditing
-          ? "Loan Provider Update à¦¹à§Ÿà§‡à¦›à§‡"
-          : "Loan Provider à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Save à¦¹à§Ÿà§‡à¦›à§‡")
+          ? "Loan Provider Update হয়েছে"
+          : "Loan Provider সফলভাবে Save হয়েছে")
     );
 
     cancelEditLoanProvider();
@@ -1994,7 +2532,7 @@ async function saveLoanProvider(e) {
     await loadLoanReportData();
 
   } catch (error) {
-    toast.error(error.message || "Loan Provider Save à¦¹à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Loan Provider Save হয়নি");
   } finally {
     setLoanProviderSaving(false);
   }
@@ -2041,7 +2579,7 @@ async function loadAccounts() {
 // LOAD CLOSING PREVIEW
 async function loadDailyClosingPreview() {
   if (!closingAccountId || !closingDate) {
-    toast.error("Account à¦à¦¬à¦‚ Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Account এবং Date নির্বাচন করুন");
     return;
   }
 
@@ -2060,7 +2598,7 @@ async function loadDailyClosingPreview() {
     setClosingPreview(result.data || null);
 
     if (result.data?.alreadyClosed) {
-      toast.error("à¦à¦‡ à¦¤à¦¾à¦°à¦¿à¦–à§‡à¦° Closing à¦‡à¦¤à¦¿à¦®à¦§à§à¦¯à§‡ à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+      toast.error("এই তারিখের Closing ইতিমধ্যে করা হয়েছে");
     }
   } catch (error) {
     setClosingPreview(null);
@@ -2074,12 +2612,12 @@ async function loadDailyClosingPreview() {
 // SAVE DAILY CLOSING
 async function saveDailyAccountClosing() {
   if (!closingAccountId || !closingDate || !closingPreview) {
-    toast.error("à¦ªà§à¦°à¦¥à¦®à§‡ Closing Preview à¦¦à§‡à¦–à§à¦¨");
+    toast.error("প্রথমে Closing Preview দেখুন");
     return;
   }
 
   if (closingPreview.alreadyClosed) {
-    toast.error("à¦à¦‡ à¦¤à¦¾à¦°à¦¿à¦–à§‡à¦° Closing à¦‡à¦¤à¦¿à¦®à¦§à§à¦¯à§‡ à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error("এই তারিখের Closing ইতিমধ্যে করা হয়েছে");
     return;
   }
 
@@ -2091,7 +2629,7 @@ async function saveDailyAccountClosing() {
       Number(actualClosingBalance) < 0
     )
   ) {
-    toast.error("à¦¹à¦¾à¦¤à§‡ à¦¥à¦¾à¦•à¦¾ à¦ªà§à¦°à¦•à§ƒà¦¤ Cash Balance à¦²à¦¿à¦–à§à¦¨");
+    toast.error("হাতে থাকা প্রকৃত Cash Balance লিখুন");
     return;
   }
 
@@ -2115,7 +2653,7 @@ async function saveDailyAccountClosing() {
     );
 
     toast.success(
-      result.message || "Daily Closing à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Daily Closing সফলভাবে সম্পন্ন হয়েছে"
     );
 
     setClosingPreview((prev) =>
@@ -2230,6 +2768,16 @@ async function loadAccountTransactions(page = 1) {
   }
 }
 
+
+function getLocalDate() {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
 // ========================================
 // LOAD DAILY CASH BOOK
 // ========================================
@@ -2362,12 +2910,12 @@ async function loadAccountStatement() {
     const { accountId, fromDate, toDate } = accountStatementFilters;
 
     if (!accountId) {
-      toast.error("à¦à¦•à¦Ÿà¦¿ Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("একটি Account নির্বাচন করুন");
       return;
     }
 
     if (!fromDate || !toDate || fromDate > toDate) {
-      toast.error("à¦¸à¦ à¦¿à¦• From Date à¦“ To Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("সঠিক From Date ও To Date নির্বাচন করুন");
       return;
     }
 
@@ -2400,7 +2948,7 @@ async function loadAccountStatement() {
 
 async function saveAccountTransaction() {
   if (!transactionForm.accountId) {
-    toast.error("Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§‹");
+    toast.error("Account নির্বাচন করো");
     return;
   }
 
@@ -2408,7 +2956,7 @@ async function saveAccountTransaction() {
     transactionForm.transactionType === "TRANSFER" &&
     !transactionForm.relatedAccountId
   ) {
-    toast.error("Destination Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§‹");
+    toast.error("Destination Account নির্বাচন করো");
     return;
   }
 
@@ -2416,14 +2964,14 @@ async function saveAccountTransaction() {
     transactionForm.transactionType === "TRANSFER" &&
     transactionForm.accountId === transactionForm.relatedAccountId
   ) {
-    toast.error("à¦à¦•à¦‡ Account-à¦ Transfer à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("একই Account-এ Transfer করা যাবে না");
     return;
   }
 
   const amount = Number(transactionForm.amount);
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Amount à¦²à¦¿à¦–à§‹");
+    toast.error("সঠিক Amount লিখো");
     return;
   }
 
@@ -2438,7 +2986,7 @@ async function saveAccountTransaction() {
       }),
     });
 
-    toast.success("Transaction à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Transaction সফলভাবে সম্পন্ন হয়েছে");
 
     setTransactionForm({
       transactionType: "DEPOSIT",
@@ -2453,7 +3001,7 @@ async function saveAccountTransaction() {
     await loadAccounts();
     await loadAccountTransactions(1);
   } catch (error) {
-    toast.error(error.message || "Transaction à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦¹à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Transaction সম্পন্ন হয়নি");
   } finally {
     setTransactionSaving(false);
   }
@@ -2467,7 +3015,7 @@ function startEditAccountTransaction(transaction) {
       transaction.transactionType
     )
   ) {
-    toast.error("à¦à¦‡ Transaction Edit à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("এই Transaction Edit করা যাবে না");
     return;
   }
 
@@ -2503,7 +3051,7 @@ async function updateAccountTransaction() {
   if (!editingTransaction) return;
 
   if (!editingTransaction.accountId) {
-    toast.error("Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Account নির্বাচন করুন");
     return;
   }
 
@@ -2511,7 +3059,7 @@ async function updateAccountTransaction() {
     editingTransaction.transactionType === "TRANSFER" &&
     !editingTransaction.relatedAccountId
   ) {
-    toast.error("Destination Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Destination Account নির্বাচন করুন");
     return;
   }
 
@@ -2519,19 +3067,19 @@ async function updateAccountTransaction() {
     editingTransaction.transactionType === "TRANSFER" &&
     editingTransaction.accountId === editingTransaction.relatedAccountId
   ) {
-    toast.error("à¦à¦•à¦‡ Account-à¦ Transfer à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("একই Account-এ Transfer করা যাবে না");
     return;
   }
 
   const amount = Number(editingTransaction.amount);
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Amount à¦²à¦¿à¦–à§à¦¨");
+    toast.error("সঠিক Amount লিখুন");
     return;
   }
 
   if (!editingTransaction.reason?.trim()) {
-    toast.error("Edit à¦•à¦°à¦¾à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à§à¦¨");
+    toast.error("Edit করার কারণ লিখুন");
     return;
   }
 
@@ -2550,7 +3098,7 @@ async function updateAccountTransaction() {
       }
     );
 
-    toast.success("Transaction à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Update à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Transaction সফলভাবে Update হয়েছে");
 
     setEditingTransaction(null);
 
@@ -2559,7 +3107,7 @@ async function updateAccountTransaction() {
       loadAccountTransactions(transactionPagination.currentPage || 1),
     ]);
   } catch (error) {
-    toast.error(error.message || "Transaction Update à¦¹à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Transaction Update হয়নি");
   } finally {
     setTransactionEditSaving(false);
   }
@@ -2571,23 +3119,23 @@ async function voidAccountTransaction(transaction) {
       transaction.transactionType
     )
   ) {
-    toast.error("à¦à¦‡ Transaction à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("এই Transaction বাতিল করা যাবে না");
     return;
   }
 
   const reason = window.prompt(
-    "Transaction à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à§à¦¨:"
+    "Transaction বাতিল করার কারণ লিখুন:"
   );
 
   if (reason === null) return;
 
   if (!reason.trim()) {
-    toast.error("à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("বাতিল করার কারণ লিখতে হবে");
     return;
   }
 
   const confirmed = window.confirm(
-    "à¦†à¦ªà¦¨à¦¿ à¦•à¦¿ à¦¨à¦¿à¦¶à§à¦šà¦¿à¦¤ à¦à¦‡ Transaction à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨? Transfer à¦¹à¦²à§‡ à¦¦à§à¦‡ à¦ªà¦¾à¦¶à§‡à¦° Entry à¦¬à¦¾à¦¤à¦¿à¦² à¦¹à¦¬à§‡à¥¤"
+    "আপনি কি নিশ্চিত এই Transaction বাতিল করতে চান? Transfer হলে দুই পাশের Entry বাতিল হবে।"
   );
 
   if (!confirmed) return;
@@ -2605,14 +3153,14 @@ async function voidAccountTransaction(transaction) {
       }
     );
 
-    toast.success("Transaction à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Transaction বাতিল করা হয়েছে");
 
     await Promise.all([
       loadAccounts(),
       loadAccountTransactions(transactionPagination.currentPage || 1),
     ]);
   } catch (error) {
-    toast.error(error.message || "Transaction à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Transaction বাতিল করা যায়নি");
   } finally {
     setTransactionActionLoading(false);
   }
@@ -2644,7 +3192,7 @@ async function loadSalesInvoices(overrides = {}) {
       params.append("status", status);
     }
 
-    // Search à¦¬à¦¾ Date Range à¦¨à¦¾ à¦¥à¦¾à¦•à¦²à§‡ à¦¶à§à¦§à§ à¦†à¦œà¦•à§‡à¦° Invoice à¦¦à§‡à¦–à¦¾à¦¬à§‡
+    // Search বা Date Range না থাকলে শুধু আজকের Invoice দেখাবে
     if (!startDate && !endDate && !search.trim()) {
       const dateParts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Dhaka",
@@ -2661,12 +3209,15 @@ async function loadSalesInvoices(overrides = {}) {
       if (startDate) params.append("from", startDate);
       if (endDate) params.append("to", endDate);
     }
-
+console.log("SALES API URL:", `/sales?${params.toString()}`);
+console.log("TODAY BD:", new Date().toLocaleString("en-GB", {
+  timeZone: "Asia/Dhaka"
+}));
     const result = await apiRequest(`/sales?${params.toString()}`);
 
     setSalesInvoices(result.data || []);
   } catch (error) {
-    toast.error(error.message || "Sales load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Sales load করা যায়নি");
   } finally {
     setSalesLoading(false);
   }
@@ -2683,11 +3234,11 @@ async function loadSalesDashboard(
 ) {
   try {
     if (!startDate || !endDate) {
-      toast.error("Start Date à¦à¦¬à¦‚ End Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Start Date এবং End Date নির্বাচন করুন");
       return;
     }
     if (startDate > endDate) {
-      toast.error("Start Date, End Date-à¦à¦° à¦ªà¦°à§‡ à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾");
+      toast.error("Start Date, End Date-এর পরে হতে পারবে না");
       return;
     }
 
@@ -2699,7 +3250,7 @@ async function loadSalesDashboard(
 
     setSalesDashboard(result.data || null);
   } catch (error) {
-    toast.error(error.message || "Sales Dashboard load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Sales Dashboard load করা যায়নি");
   } finally {
     setSalesDashboardLoading(false);
   }
@@ -2715,12 +3266,12 @@ async function loadOwnSalesRegister(
 ) {
   try {
     if (!from || !to) {
-      toast.error("Start Date à¦à¦¬à¦‚ End Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Start Date এবং End Date নির্বাচন করুন");
       return;
     }
 
     if (from > to) {
-      toast.error("Start Date, End Date-à¦à¦° à¦ªà¦°à§‡ à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾");
+      toast.error("Start Date, End Date-এর পরে হতে পারবে না");
       return;
     }
 
@@ -2734,7 +3285,7 @@ async function loadOwnSalesRegister(
 
     setOwnSalesRegister(result || null);
   } catch (error) {
-    toast.error(error.message || "OWN Sales Register load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "OWN Sales Register load করা যায়নি");
   } finally {
     setOwnSalesReportLoading(false);
   }
@@ -2751,12 +3302,12 @@ async function loadOwnSalesReport(
 ) {
   try {
     if (!from || !to) {
-      toast.error("Start Date à¦à¦¬à¦‚ End Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Start Date এবং End Date নির্বাচন করুন");
       return;
     }
 
     if (from > to) {
-      toast.error("Start Date, End Date-à¦à¦° à¦ªà¦°à§‡ à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾");
+      toast.error("Start Date, End Date-এর পরে হতে পারবে না");
       return;
     }
 
@@ -2769,7 +3320,7 @@ async function loadOwnSalesReport(
   setOwnSalesReport(result || null);
   } catch (error) {
     toast.error(
-      error.message || "OWN Sales Report load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "OWN Sales Report load করা যায়নি"
     );
   } finally {
     setOwnSalesReportLoading(false);
@@ -2921,7 +3472,7 @@ const loadDailyStockCheck = async (selectedDate = dailyStockDate) => {
 const saveDailyStockCheck = async () => {
   try {
     if (dailyStockConfirmed) {
-      toast.error("à¦à¦‡ à¦¦à¦¿à¦¨à§‡à¦° Stock Check à¦‡à¦¤à¦¿à¦®à¦§à§à¦¯à§‡ Confirm à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+      toast.error("এই দিনের Stock Check ইতিমধ্যে Confirm করা হয়েছে");
       return;
     }
 
@@ -2938,7 +3489,7 @@ const saveDailyStockCheck = async () => {
     );
 
     if (incomplete) {
-      toast.error("à¦¸à¦¬ Product-à¦à¦° Physical Count Bags à¦ªà§‚à¦°à¦£ à¦•à¦°à§à¦¨");
+      toast.error("সব Product-এর Physical Count Bags পূরণ করুন");
       return;
     }
 
@@ -2979,12 +3530,12 @@ const saveDailyStockCheck = async () => {
 const confirmDailyStockAdjustment = async () => {
   try {
     if (!dailyStockSaved) {
-      toast.error("à¦†à¦—à§‡ Daily Stock Check Save à¦•à¦°à§à¦¨");
+      toast.error("আগে Daily Stock Check Save করুন");
       return;
     }
 
     if (dailyStockConfirmed) {
-      toast.error("à¦à¦‡ à¦¦à¦¿à¦¨à§‡à¦° Stock Check à¦‡à¦¤à¦¿à¦®à¦§à§à¦¯à§‡ Confirm à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+      toast.error("এই দিনের Stock Check ইতিমধ্যে Confirm করা হয়েছে");
       return;
     }
 
@@ -2996,7 +3547,7 @@ const confirmDailyStockAdjustment = async () => {
     );
 
     if (hasIncomplete) {
-      toast.error("à¦¸à¦¬ Product-à¦à¦° Physical Count à¦¸à¦®à§à¦ªà§‚à¦°à§à¦£ à¦•à¦°à§à¦¨");
+      toast.error("সব Product-এর Physical Count সম্পূর্ণ করুন");
       return;
     }
 
@@ -3006,8 +3557,8 @@ const confirmDailyStockAdjustment = async () => {
     );
 
     const message = hasDifference
-      ? "à¦†à¦ªà¦¨à¦¿ à¦•à¦¿ à¦¨à¦¿à¦¶à§à¦šà¦¿à¦¤? Confirm à¦•à¦°à¦²à§‡ Stock Shortage/Extra à¦…à¦¨à§à¦¯à¦¾à§Ÿà§€ Inventory Stock à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦¹à¦¬à§‡à¥¤"
-      : "à¦¸à¦¬ Stock à¦®à¦¿à¦²à§‡à¦›à§‡à¥¤ Daily Stock Check Confirm à¦•à¦°à¦¬à§‡à¦¨?";
+      ? "আপনি কি নিশ্চিত? Confirm করলে Stock Shortage/Extra অনুযায়ী Inventory Stock পরিবর্তন হবে।"
+      : "সব Stock মিলেছে। Daily Stock Check Confirm করবেন?";
 
     if (!window.confirm(message)) return;
 
@@ -3167,14 +3718,23 @@ async function loadSalesCollectionAccounts() {
     setCollectionAccountsLoading(true);
 
     const result = await apiRequest("/accounts");
+    const accountList = Array.isArray(result)
+      ? result
+      : Array.isArray(result.data)
+      ? result.data
+      : Array.isArray(result.accounts)
+      ? result.accounts
+      : Array.isArray(result.data?.accounts)
+      ? result.data.accounts
+      : [];
 
-    const activeAccounts = (result.data || []).filter(
-      (account) => account.isActive !== false
+    const activeAccounts = accountList.filter(
+      (account) => account && account.isActive !== false
     );
 
     setCollectionAccounts(activeAccounts);
   } catch (error) {
-    toast.error(error.message || "Account load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Account load করা যায়নি");
   } finally {
     setCollectionAccountsLoading(false);
   }
@@ -3191,7 +3751,7 @@ async function loadCollectionHistory() {
 
     setCollectionHistory(result.data || []);
   } catch (error) {
-    toast.error(error.message || "Collection history load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Collection history load করা যায়নি");
   } finally {
     setCollectionHistoryLoading(false);
   }
@@ -3205,14 +3765,14 @@ async function loadCollectionHistory() {
 
 async function submitSalesCollection() {
   if (!selectedCollectionCustomer?._id) {
-    toast.error("à¦ªà§à¦°à¦¥à¦®à§‡ Customer à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("প্রথমে Customer নির্বাচন করুন");
     return;
   }
 
   const amount = Number(collectionAmount);
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Payment Amount à¦²à¦¿à¦–à§à¦¨");
+    toast.error("সঠিক Payment Amount লিখুন");
     return;
   }
 
@@ -3222,12 +3782,12 @@ async function submitSalesCollection() {
 
   if (amount > currentDue + 0.009) {
     toast.error(
-      `Customer-à¦à¦° à¦¬à¦°à§à¦¤à¦®à¦¾à¦¨ à¦¬à¦•à§‡à§Ÿà¦¾ ${currentDue.toFixed(2)} à¦Ÿà¦¾à¦•à¦¾`
+      `Customer-এর বর্তমান বকেয়া ${currentDue.toFixed(2)} টাকা`
     );
     return;
   }
 if (requiresCollectionAccount && !collectionAccountId) {
-  toast.error("à¦ªà§à¦°à¦¥à¦®à§‡ à¦à¦•à¦Ÿà¦¿ Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+  toast.error("প্রথমে একটি Account নির্বাচন করুন");
   return;
 }
   try {
@@ -3253,7 +3813,7 @@ if (requiresCollectionAccount && !collectionAccountId) {
     );
 
     toast.success(
-      result.message || "Customer Payment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦‚à¦°à¦•à§à¦·à¦£ à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Customer Payment সফলভাবে সংরক্ষণ হয়েছে"
     );
 
     setCollectionAmount("");
@@ -3270,7 +3830,7 @@ setCollectionAccountId("");
 
   } catch (error) {
     toast.error(
-      error.message || "Customer Payment à¦¸à¦‚à¦°à¦•à§à¦·à¦£ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "Customer Payment সংরক্ষণ করা যায়নি"
     );
   } finally {
     setCollectionLoading(false);
@@ -3344,7 +3904,7 @@ async function selectSalesProduct(product) {
 
     setSalesAvailableLots(result.data || []);
   } catch (error) {
-    toast.error(error.message || "Product Lot load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Product Lot load করা যায়নি");
   } finally {
     setSalesLotLoading(false);
   }
@@ -3394,7 +3954,13 @@ function resetSalesForm() {
   setSalesItems([]);
 
   setSalesForm({
-    invoiceDate: new Date().toISOString().split("T")[0],
+  invoiceDate: (() => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+})(),
     otherCost: "0",
     discount: "0",
     paidAmount: "0",
@@ -3419,12 +3985,12 @@ paymentReference: "",
 
 function addSalesItem() {
   if (!selectedSalesProduct) {
-    toast.error("à¦ªà§à¦°à¦¥à¦®à§‡ Product à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("প্রথমে Product নির্বাচন করুন");
     return;
   }
 
   if (!selectedSalesLot) {
-    toast.error("à¦ªà§à¦°à¦¥à¦®à§‡ Lot à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("প্রথমে Lot নির্বাচন করুন");
     return;
   }
 
@@ -3439,12 +4005,12 @@ function addSalesItem() {
   );
 
   if (bags <= 0 || weightKg <= 0) {
-    toast.error("Bags à¦à¦¬à¦‚ Weight à¦¸à¦ à¦¿à¦•à¦­à¦¾à¦¬à§‡ à¦¦à¦¿à¦¨");
+    toast.error("Bags এবং Weight সঠিকভাবে দিন");
     return;
   }
 
   if (saleRatePerKg <= 0) {
-    toast.error("Sale Rate à¦¦à¦¿à¦¨");
+    toast.error("Sale Rate দিন");
     return;
   }
 
@@ -3497,12 +4063,12 @@ function addSalesItem() {
     );
 
   if (bags + alreadyAdded.bags > availableBags) {
-    toast.error("à¦à¦‡ Lot-à¦à¦° à¦®à§‹à¦Ÿ Bags Stock-à¦à¦° à¦šà§‡à§Ÿà§‡ à¦¬à§‡à¦¶à¦¿ à¦¹à¦šà§à¦›à§‡");
+    toast.error("এই Lot-এর মোট Bags Stock-এর চেয়ে বেশি হচ্ছে");
     return;
   }
 
   if (weightKg + alreadyAdded.weightKg > availableWeightKg) {
-    toast.error("à¦à¦‡ Lot-à¦à¦° à¦®à§‹à¦Ÿ KG Stock-à¦à¦° à¦šà§‡à§Ÿà§‡ à¦¬à§‡à¦¶à¦¿ à¦¹à¦šà§à¦›à§‡");
+    toast.error("এই Lot-এর মোট KG Stock-এর চেয়ে বেশি হচ্ছে");
     return;
   }
 
@@ -3558,7 +4124,7 @@ function addSalesItem() {
     labourRatePerBag,
   });
 
-  toast.success("Product Invoice-à¦ à¦¯à§‹à¦— à¦¹à§Ÿà§‡à¦›à§‡");
+  toast.success("Product Invoice-এ যোগ হয়েছে");
 }
 
 
@@ -3647,31 +4213,26 @@ const salesPreviousDue =
       );
 
 const salesTotalPayable = salesPreviousDue + salesGrandTotal;
-
 const salesPaidAmount = Number(salesForm.paidAmount || 0);
-
 const salesDueAmount = salesTotalPayable - salesPaidAmount;
-
 
 // ======================================
 // SAVE SALES INVOICE
 // ======================================
 
-
-
 async function saveSalesInvoice() {
   if (!selectedSalesCustomer) {
-    toast.error("Customer à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Customer নির্বাচন করুন");
     return;
   }
 
   if (salesItems.length === 0) {
-    toast.error("Invoice-à¦ à¦…à¦¨à§à¦¤à¦¤ à¦à¦•à¦Ÿà¦¿ Product à¦¯à§‹à¦— à¦•à¦°à§à¦¨");
+    toast.error("Invoice-এ অন্তত একটি Product যোগ করুন");
     return;
   }
 
   if (salesGrandTotal < 0) {
-    toast.error("Discount Invoice Total-à¦à¦° à¦šà§‡à§Ÿà§‡ à¦¬à§‡à¦¶à¦¿ à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾");
+    toast.error("Discount Invoice Total-এর চেয়ে বেশি হতে পারবে না");
     return;
   }
 
@@ -3679,19 +4240,16 @@ async function saveSalesInvoice() {
     salesPaidAmount < 0 ||
     salesPaidAmount > salesTotalPayable
   ) {
-    toast.error("Payment Amount à¦¸à¦ à¦¿à¦• à¦¨à§Ÿ");
+    toast.error("Payment Amount সঠিক নয়");
     return;
   }
 
   if (!salesForm.invoiceDate) {
-    toast.error("Invoice Date à¦¦à¦¿à¦¨");
+    toast.error("Invoice Date দিন");
     return;
   }
 
-  // =====================================
   // VALIDATE PAYMENT ACCOUNT
-  // =====================================
-
   const requiresAccount =
     salesPaidAmount > 0 &&
     ["CASH", "BANK", "BKASH"].includes(
@@ -3699,7 +4257,7 @@ async function saveSalesInvoice() {
     );
 
   if (requiresAccount && !salesForm.accountId) {
-    toast.error("Payment Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Payment Account নির্বাচন করুন");
     return;
   }
 
@@ -3713,26 +4271,20 @@ async function saveSalesInvoice() {
 
     if (!matchedAccount) {
       toast.error(
-        "Selected Payment Account à¦¸à¦ à¦¿à¦• à¦¨à§Ÿà¥¤ à¦†à¦¬à¦¾à¦° à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨à¥¤"
+        "Selected Payment Account সঠিক নয়। আবার নির্বাচন করুন।"
       );
       return;
     }
   }
 
-  // =====================================
   // OPEN PRINT WINDOW
-  // =====================================
-
   const printWindow = window.open(
     "",
     "_blank",
     "width=420,height=700"
   );
 
-  // =====================================
   // CREATE PAYLOAD
-  // =====================================
-
   const payload = {
     customerId: selectedSalesCustomer._id,
     invoiceDate: salesForm.invoiceDate,
@@ -3786,13 +4338,10 @@ async function saveSalesInvoice() {
 
     toast.success(
       result.message ||
-      "Sales Invoice à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¤à§ˆà¦°à¦¿ à¦¹à§Ÿà§‡à¦›à§‡"
+      "Sales Invoice সফলভাবে তৈরি হয়েছে"
     );
 
-    // =====================================
     // AUTO PRINT SALES INVOICE
-    // =====================================
-
     if (printWindow && sale) {
       const money = (value) =>
         Number(value || 0).toLocaleString("en-BD", {
@@ -3817,6 +4366,18 @@ async function saveSalesInvoice() {
             "en-GB"
           )
         : "";
+
+      // DUE / PAYMENT STATUS
+      const dueAmount = Number(
+        sale.dueAmount ??
+        (
+          Number(sale.totalPayable || 0) -
+          Number(sale.paidAmount || 0)
+        )
+      );
+
+      const paymentStatus =
+        dueAmount <= 0 ? "নগদ" : "বাকি";
 
       const itemRows = (sale.items || [])
         .map(
@@ -3858,7 +4419,10 @@ async function saveSalesInvoice() {
               width: 3.5in;
               margin: 0;
               padding: 0;
-              font-family: Arial, sans-serif;
+              font-family:
+                "Noto Sans Bengali",
+                "SolaimanLipi",
+                sans-serif;
               color: #111;
               font-size: 10px;
             }
@@ -3998,6 +4562,20 @@ async function saveSalesInvoice() {
               padding-top: 6px;
             }
 
+            /* NAGAD / BAKI STAMP */
+            .payment-stamp {
+              width: 150px;
+              margin: 22px auto 12px;
+              padding: 10px 15px;
+              border: 3px solid #000;
+              color: #000;
+              font-size: 30px;
+              font-weight: 900;
+              text-align: center;
+              line-height: 1.4;
+              letter-spacing: 2px;
+            }
+
             .footer {
               text-align: center;
               border-top: 1px dashed #555;
@@ -4012,30 +4590,33 @@ async function saveSalesInvoice() {
           <div class="invoice">
 
             <div class="header">
-              <h2>SALES INVOICE</h2>
+              <h2>বিক্রয় চালান</h2>
               <p>${escapeHTML(sale.invoiceNumber || "")}</p>
             </div>
 
             <div class="invoice-info">
-              <span>Date: ${escapeHTML(invoiceDate)}</span>
-              <span>Invoice: ${escapeHTML(sale.status || "COMPLETED")}</span>
+              <span>তারিখ: ${escapeHTML(invoiceDate)}</span>
+              <span>চালান: ${escapeHTML(sale.status || "COMPLETED")}</span>
             </div>
 
             <div class="customer">
               <strong>${escapeHTML(sale.customerName)}</strong>
+
               ${
                 sale.companyName
                   ? `<div>${escapeHTML(sale.companyName)}</div>`
                   : ""
               }
+
               ${
                 sale.customerMobile
-                  ? `<div>Mobile: ${escapeHTML(sale.customerMobile)}</div>`
+                  ? `<div>মোবাইল: ${escapeHTML(sale.customerMobile)}</div>`
                   : ""
               }
+
               ${
                 sale.customerAddress
-                  ? `<div>Address: ${escapeHTML(sale.customerAddress)}</div>`
+                  ? `<div>ঠিকানা: ${escapeHTML(sale.customerAddress)}</div>`
                   : ""
               }
             </div>
@@ -4043,11 +4624,11 @@ async function saveSalesInvoice() {
             <table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th class="center">Bag</th>
-                  <th class="right">KG</th>
-                  <th class="right">Rate</th>
-                  <th class="right">Total</th>
+                  <th>পণ্য</th>
+                  <th class="center">বস্তা</th>
+                  <th class="right">কেজি</th>
+                  <th class="right">দর</th>
+                  <th class="right">মোট</th>
                 </tr>
               </thead>
 
@@ -4059,59 +4640,63 @@ async function saveSalesInvoice() {
             <div class="summary">
 
               <div class="summary-row">
-                <span>Product Total</span>
+                <span>পণ্যের মোট</span>
                 <strong>${money(sale.productTotal)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Commission</span>
+                <span>কমিশন</span>
                 <strong>${money(sale.totalCommission)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Labour</span>
+                <span>শ্রমিক খরচ</span>
                 <strong>${money(sale.totalLabour)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Other Cost</span>
+                <span>অন্যান্য খরচ</span>
                 <strong>${money(sale.otherCost)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Discount</span>
+                <span>ছাড়</span>
                 <strong>${money(sale.discount)}</strong>
               </div>
 
               <div class="summary-row grand">
-                <span>Grand Total</span>
+                <span>সর্বমোট</span>
                 <strong>${money(sale.grandTotal)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Previous Due</span>
+                <span>পূর্বের বকেয়া</span>
                 <strong>${money(sale.previousDue)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Total Payable</span>
+                <span>মোট পাওনা</span>
                 <strong>${money(sale.totalPayable)}</strong>
               </div>
 
               <div class="summary-row">
-                <span>Paid Amount</span>
+                <span>জমা</span>
                 <strong>${money(sale.paidAmount)}</strong>
               </div>
 
               <div class="summary-row due">
-                <span>Due Amount</span>
-                <strong>${money(sale.dueAmount)}</strong>
+                <span>বকেয়া</span>
+                <strong>${money(dueAmount)}</strong>
               </div>
 
             </div>
 
+            <div class="payment-stamp">
+              ${paymentStatus}
+            </div>
+
             <div class="footer">
-              Thank You
+              ধন্যবাদ, আবার আসবেন।
             </div>
 
           </div>
@@ -4121,21 +4706,26 @@ async function saveSalesInvoice() {
 
       printWindow.document.close();
 
+      // PRINT FINISHED / CANCELLED
+      printWindow.onafterprint = () => {
+        printWindow.close();
+        setActivePage("Sales Invoice History");
+      };
+
       setTimeout(() => {
-        printWindow.focus();
-        printWindow.print();
+        if (!printWindow.closed) {
+          printWindow.focus();
+          printWindow.print();
+        }
       }, 500);
 
     } else if (!printWindow) {
       toast.error(
-        "Invoice Save à¦¹à§Ÿà§‡à¦›à§‡, à¦•à¦¿à¦¨à§à¦¤à§ Browser Popup Block à¦•à¦°à§‡à¦›à§‡à¥¤ Popup Allow à¦•à¦°à§à¦¨à¥¤"
+        "Invoice Save হয়েছে, কিন্তু Browser Popup Block করেছে। Popup Allow করুন।"
       );
     }
 
-    // =====================================
     // RESET AND RELOAD
-    // =====================================
-
     setShowSalesForm(false);
     resetSalesForm();
 
@@ -4151,7 +4741,7 @@ async function saveSalesInvoice() {
 
     toast.error(
       error.message ||
-      "Sales Invoice à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      "Sales Invoice তৈরি করা যায়নি"
     );
 
   } finally {
@@ -4159,14 +4749,11 @@ async function saveSalesInvoice() {
   }
 }
 
-
-
 // Open New Sales Invoice
 function openSalesForm() {
   resetSalesForm();
   setShowSalesForm(true);
 }
-
 // View Sales Invoice Details
 async function loadSalesDetails(invoiceId) {
   try {
@@ -4178,13 +4765,12 @@ async function loadSalesDetails(invoiceId) {
 
     setSelectedSalesInvoice(result.data);
   } catch (error) {
-    toast.error(error.message || "Invoice Details load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Invoice Details load করা যায়নি");
     setShowSalesDetails(false);
   } finally {
     setSalesDetailsLoading(false);
   }
 }
-
 // ========================================
 // LOAD SALES RETURN DETAILS
 // ========================================
@@ -4205,7 +4791,7 @@ async function loadSalesReturnDetails(invoiceId) {
     const saleData = result.data?.sale;
 
     if (!saleData) {
-      throw new Error("Invoice à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      throw new Error("Invoice তথ্য পাওয়া যায়নি");
     }
 
     setSelectedSalesReturn(saleData);
@@ -4240,14 +4826,12 @@ async function loadSalesReturnDetails(invoiceId) {
       }))
     );
   } catch (error) {
-    toast.error(error.message || "Sales Return Details load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Sales Return Details load করা যায়নি");
     setShowSalesReturn(false);
   } finally {
     setSalesReturnLoading(false);
   }
 }
-
-
 // ========================================
 // UPDATE SALES RETURN ITEM
 // ========================================
@@ -4277,16 +4861,13 @@ function updateSalesReturnItem(index, field, value) {
     })
   );
 }
-
-
 // ========================================
 // SUBMIT SALES RETURN
 // ========================================
-
 async function submitSalesReturn() {
   try {
     if (!selectedSalesReturn?._id) {
-      toast.error("Sales Invoice à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error("Sales Invoice পাওয়া যায়নি");
       return;
     }
 
@@ -4303,12 +4884,12 @@ async function submitSalesReturn() {
       }));
 
     if (returnItems.length === 0) {
-      toast.error("à¦•à¦®à¦ªà¦•à§à¦·à§‡ à¦à¦•à¦Ÿà¦¿ Product Return Quantity à¦¦à¦¿à¦¨");
+      toast.error("কমপক্ষে একটি Product Return Quantity দিন");
       return;
     }
 
     if (salesReturnCalculation.returnAmount <= 0) {
-      toast.error("Return Amount à¦¸à¦ à¦¿à¦• à¦¨à§Ÿ");
+      toast.error("Return Amount সঠিক নয়");
       return;
     }
 
@@ -4316,7 +4897,7 @@ async function submitSalesReturn() {
       salesReturnCalculation.refundAmount > 0 &&
       !salesReturnRefundMethod
     ) {
-      toast.error("Refund Method à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Refund Method নির্বাচন করুন");
       return;
     }
 
@@ -4325,15 +4906,15 @@ async function submitSalesReturn() {
   ["CASH", "BANK", "BKASH"].includes(salesReturnRefundMethod) &&
   !salesReturnRefundAccountId
 ) {
-  toast.error("Refund Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+  toast.error("Refund Account নির্বাচন করুন");
   return;
 }
 
     const confirmed = window.confirm(
-      `à¦†à¦ªà¦¨à¦¿ à¦•à¦¿ Sales Return Confirm à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?\n\n` +
-      `Return Amount: à§³${salesReturnCalculation.returnAmount.toFixed(2)}\n` +
-      `Due Adjustment: à§³${salesReturnCalculation.amountAdjusted.toFixed(2)}\n` +
-      `Refund Amount: à§³${salesReturnCalculation.refundAmount.toFixed(2)}`
+      `আপনি কি Sales Return Confirm করতে চান?\n\n` +
+      `Return Amount: ৳${salesReturnCalculation.returnAmount.toFixed(2)}\n` +
+      `Due Adjustment: ৳${salesReturnCalculation.amountAdjusted.toFixed(2)}\n` +
+      `Refund Amount: ৳${salesReturnCalculation.refundAmount.toFixed(2)}`
     );
 
     if (!confirmed) return;
@@ -4352,7 +4933,7 @@ async function submitSalesReturn() {
     });
 
     toast.success(
-      result.message || "Sales Return à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Sales Return সফলভাবে সম্পন্ন হয়েছে"
     );
 
     setShowSalesReturn(false);
@@ -4362,13 +4943,11 @@ async function submitSalesReturn() {
     await loadSalesInvoices();
 
   } catch (error) {
-    toast.error(error.message || "Sales Return à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Sales Return সম্পন্ন করা যায়নি");
   } finally {
     setSalesReturnSubmitting(false);
   }
 }
-
-
 // ========================================
 // SALES RETURN FINANCIAL CALCULATION
 // ========================================
@@ -4433,10 +5012,6 @@ const salesReturnCalculation = (() => {
   };
 })();
 
-
-
-
-
 async function editSalesInvoice(invoiceId) {
   try {
     toast.loading("Invoice loading...", { id: "edit-sales" });
@@ -4446,7 +5021,7 @@ async function editSalesInvoice(invoiceId) {
     const invoice = result.data;
 
     if (!invoice || invoice.status !== "COMPLETED") {
-      toast.error("à¦à¦‡ Invoice Edit à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾", {
+      toast.error("এই Invoice Edit করা যাবে না", {
         id: "edit-sales",
       });
       return;
@@ -4455,7 +5030,7 @@ async function editSalesInvoice(invoiceId) {
     const customer = invoice.customerId;
 
     if (!customer?._id) {
-      throw new Error("Invoice customer information à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      throw new Error("Invoice customer information পাওয়া যায়নি");
     }
 
     // ========================================
@@ -4581,14 +5156,14 @@ paymentReference: invoice.paymentReference || "",
     setShowSalesDetails(false);
     setShowSalesForm(true);
 
-    toast.success("Invoice Edit à¦•à¦°à¦¾à¦° à¦œà¦¨à§à¦¯ Load à¦¹à§Ÿà§‡à¦›à§‡", {
+    toast.success("Invoice Edit করার জন্য Load হয়েছে", {
       id: "edit-sales",
     });
   } catch (error) {
     console.error("Edit Sales Invoice Load Error:", error);
 
     toast.error(
-      error.message || "Invoice Edit-à¦à¦° à¦œà¦¨à§à¦¯ Load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿",
+      error.message || "Invoice Edit-এর জন্য Load করা যায়নি",
       { id: "edit-sales" }
     );
   }
@@ -4598,15 +5173,15 @@ paymentReference: invoice.paymentReference || "",
 // CANCEL SALES INVOICE
 // ========================================
 async function cancelSalesInvoice(invoiceId) {
-  const reason = window.prompt("Invoice cancel à¦•à¦°à¦¾à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à§à¦¨:");
+  const reason = window.prompt("Invoice cancel করার কারণ লিখুন:");
 
   if (!reason || !reason.trim()) {
-    toast.error("Cancellation reason à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Cancellation reason দিতে হবে");
     return;
   }
 
   const confirmed = window.confirm(
-    "à¦†à¦ªà¦¨à¦¿ à¦•à¦¿ à¦¨à¦¿à¦¶à§à¦šà¦¿à¦¤ à¦à¦‡ Invoice Cancel à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨? Stock à¦à¦¬à¦‚ Customer Ledger à¦¸à¦®à¦¨à§à¦¬à§Ÿ à¦•à¦°à¦¾ à¦¹à¦¬à§‡à¥¤"
+    "আপনি কি নিশ্চিত এই Invoice Cancel করতে চান? Stock এবং Customer Ledger সমন্বয় করা হবে।"
   );
 
   if (!confirmed) return;
@@ -4625,11 +5200,11 @@ async function cancelSalesInvoice(invoiceId) {
 
     setCancelReason("");
 
-    // Cancel à¦¹à¦“à§Ÿà¦¾à¦° à¦ªà¦° Invoice Details à¦†à¦¬à¦¾à¦° Load
+    // Cancel হওয়ার পর Invoice Details আবার Load
     await loadSalesDetails(invoiceId);
 
   } catch (error) {
-    toast.error(error.message || "Invoice cancel à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Invoice cancel করা যায়নি");
   } finally {
     setCancellingSalesInvoice(false);
   }
@@ -4926,7 +5501,6 @@ setCommissionReports({
   }
 }
 
-
 async function loadLots() {
   try {
     setLotLoading(true);
@@ -4935,7 +5509,7 @@ async function loadLots() {
 
     setLots(result.data || []);
   } catch (error) {
-    toast.error(error.message || "Purchase history load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Purchase history load করা যায়নি");
   } finally {
     setLotLoading(false);
   }
@@ -4976,12 +5550,11 @@ async function loadActivities(page = 1, resetFilters = false) {
     setActivityPage(result.data?.page || 1);
     setActivityTotalPages(result.data?.totalPages || 1);
   } catch (error) {
-    toast.error(error.message || "Activity Log load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Activity Log load করা যায়নি");
   } finally {
     setActivityLoading(false);
   }
 }
-
 
 useEffect(() => {
   if (activePage === "Purchases") {
@@ -5013,7 +5586,6 @@ useEffect(() => {
 }, [activePage]);
 
 // Load OWN Sales Reports when report page opens
-
 
 useEffect(() => {
   const reportPages = {
@@ -5102,7 +5674,6 @@ useEffect(() => {
 
 }, [activePage]);
 
-
 const purchaseTotalAmount =
   purchaseForm.productId &&
   products.find(
@@ -5142,7 +5713,7 @@ async function submitPurchase(e) {
     setPurchaseForm({
       supplierId: "",
       productId: "",
-      purchaseDate: new Date().toISOString().split("T")[0],
+      purchaseDate: getLocalDate(),
       bagsReceived: "",
       totalWeightKg: "",
       purchasePricePerKg: "",
@@ -5154,7 +5725,7 @@ async function submitPurchase(e) {
     await loadLots();
     await loadProducts();
   } catch (error) {
-    toast.error(error.message || "Purchase save à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Purchase save করা যায়নি");
   } finally {
     setLotLoading(false);
   }
@@ -5171,7 +5742,7 @@ function openPurchaseReturn(lot) {
   setReturnForm({
     bagsReturned: "0",
     weightReturnedKg: "",
-    returnDate: new Date().toISOString().split("T")[0],
+    returnDate: getLocalDate(),
     notes: "",
   });
 
@@ -5182,7 +5753,7 @@ async function submitPurchaseReturn(e) {
   e.preventDefault();
 
   if (!returnLot) {
-    toast.error("Lot à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Lot পাওয়া যায়নি");
     return;
   }
 
@@ -5190,22 +5761,22 @@ async function submitPurchaseReturn(e) {
   const weightReturnedKg = Number(returnForm.weightReturnedKg || 0);
 
   if (!Number.isInteger(bagsReturned) || bagsReturned < 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• à¦¬à¦¸à§à¦¤à¦¾à¦° à¦¸à¦‚à¦–à§à¦¯à¦¾ à¦¦à¦¿à¦¨");
+    toast.error("সঠিক বস্তার সংখ্যা দিন");
     return;
   }
 
   if (weightReturnedKg <= 0) {
-    toast.error("à¦«à§‡à¦°à¦¤ à¦¦à§‡à¦“à§Ÿà¦¾à¦° à¦•à§‡à¦œà¦¿ à¦²à¦¿à¦–à§à¦¨");
+    toast.error("ফেরত দেওয়ার কেজি লিখুন");
     return;
   }
 
   if (bagsReturned > Number(returnLot.remainingBags || 0)) {
-    toast.error("à¦…à¦¬à¦¶à¦¿à¦·à§à¦Ÿ à¦¬à¦¸à§à¦¤à¦¾à¦° à¦šà§‡à§Ÿà§‡ à¦¬à§‡à¦¶à¦¿ à¦«à§‡à¦°à¦¤ à¦¦à§‡à¦“à§Ÿà¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("অবশিষ্ট বস্তার চেয়ে বেশি ফেরত দেওয়া যাবে না");
     return;
   }
 
   if (weightReturnedKg > Number(returnLot.remainingWeightKg || 0)) {
-    toast.error("à¦…à¦¬à¦¶à¦¿à¦·à§à¦Ÿ à¦¸à§à¦Ÿà¦•à§‡à¦° à¦šà§‡à§Ÿà§‡ à¦¬à§‡à¦¶à¦¿ à¦«à§‡à¦°à¦¤ à¦¦à§‡à¦“à§Ÿà¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("অবশিষ্ট স্টকের চেয়ে বেশি ফেরত দেওয়া যাবে না");
     return;
   }
 
@@ -5225,7 +5796,7 @@ async function submitPurchaseReturn(e) {
       }),
     });
 
-    toast.success(result.message || "Purchase Return à¦¸à¦«à¦² à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success(result.message || "Purchase Return সফল হয়েছে");
 
     setShowReturnForm(false);
     setReturnLot(null);
@@ -5233,7 +5804,7 @@ async function submitPurchaseReturn(e) {
     await loadLots();
     await loadProducts();
   } catch (error) {
-    toast.error(error.message || "Purchase Return à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Purchase Return করা যায়নি");
   } finally {
     setReturnLoading(false);
   }
@@ -5251,7 +5822,7 @@ function openLotEdit(lot) {
       lot.supplierId?._id || lot.supplierId || "",
     purchaseDate: lot.purchaseDate
       ? new Date(lot.purchaseDate).toISOString().split("T")[0]
-      : new Date().toISOString().split("T")[0],
+      : getLocalDate(),
     bagsReceived: String(lot.bagsReceived ?? 0),
     totalWeightKg: String(lot.totalWeightKg ?? ""),
     purchasePricePerKg: String(lot.purchasePricePerKg ?? ""),
@@ -5270,7 +5841,7 @@ async function submitLotEdit(e) {
   e.preventDefault();
 
   if (!editingLot) {
-    toast.error("Purchase Lot à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Purchase Lot পাওয়া যায়নি");
     return;
   }
 
@@ -5279,17 +5850,17 @@ async function submitLotEdit(e) {
   const purchasePricePerKg = Number(lotEditForm.purchasePricePerKg);
 
   if (!Number.isInteger(bagsReceived) || bagsReceived < 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• à¦¬à¦¸à§à¦¤à¦¾à¦° à¦¸à¦‚à¦–à§à¦¯à¦¾ à¦¦à¦¿à¦¨");
+    toast.error("সঠিক বস্তার সংখ্যা দিন");
     return;
   }
 
   if (!Number.isFinite(totalWeightKg) || totalWeightKg <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Total Weight à¦¦à¦¿à¦¨");
+    toast.error("সঠিক Total Weight দিন");
     return;
   }
 
   if (!Number.isFinite(purchasePricePerKg) || purchasePricePerKg < 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Purchase Price à¦¦à¦¿à¦¨");
+    toast.error("সঠিক Purchase Price দিন");
     return;
   }
 
@@ -5311,7 +5882,7 @@ async function submitLotEdit(e) {
 }),
     });
 
-    toast.success(result.message || "Purchase Lot à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦†à¦ªà¦¡à§‡à¦Ÿ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success(result.message || "Purchase Lot সফলভাবে আপডেট হয়েছে");
 
     setShowLotEditForm(false);
     setEditingLot(null);
@@ -5319,7 +5890,7 @@ async function submitLotEdit(e) {
     await loadLots();
     await loadProducts();
   } catch (error) {
-    toast.error(error.message || "Purchase Edit à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Purchase Edit করা যায়নি");
   } finally {
     setLotEditLoading(false);
   }
@@ -5334,7 +5905,7 @@ const loadCategories = async () => {
       setCategories(result.categories || []);
     }
   } catch (error) {
-    toast.error("Categories load à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Categories load করা যায়নি");
   } finally {
     setCategoryLoading(false);
   }
@@ -5379,7 +5950,7 @@ if (activePage === "Commission Reports") {
  
 
 function openProductForm(product = null) {
-  // Product Form à¦–à§‹à¦²à¦¾à¦° à¦†à¦—à§‡ Category à¦“ Supplier Load
+  // Product Form খোলার আগে Category ও Supplier Load
   loadCategories();
   loadSuppliers();
 
@@ -5468,12 +6039,12 @@ function openProductForm(product = null) {
 const saveCategory = async () => {
   try {
     if (!categoryForm.productName.trim()) {
-      toast.error("Product Name à¦¦à¦¿à¦¨");
+      toast.error("Product Name দিন");
       return;
     }
 
     if (!categoryForm.categoryName.trim()) {
-      toast.error("Category Name à¦¦à¦¿à¦¨");
+      toast.error("Category Name দিন");
       return;
     }
 
@@ -5493,22 +6064,22 @@ const saveCategory = async () => {
       });
       loadCategories();
     } else {
-      toast.error(result.message || "Category add à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error(result.message || "Category add করা যায়নি");
     }
   } catch (error) {
-    toast.error(error.message || "Category add à¦•à¦°à¦¤à§‡ à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error(error.message || "Category add করতে সমস্যা হয়েছে");
   }
 };
 
 
 const updateCategory = async (categoryId) => {
   if (!editingCategoryProduct.trim()) {
-    toast.error("Product Name à¦¦à¦¿à¦¨");
+    toast.error("Product Name দিন");
     return;
   }
 
   if (!editingCategoryName.trim()) {
-    toast.error("Category Name à¦¦à¦¿à¦¨");
+    toast.error("Category Name দিন");
     return;
   }
 
@@ -5528,16 +6099,16 @@ const updateCategory = async (categoryId) => {
       setEditingCategoryProduct("");
       loadCategories();
     } else {
-      toast.error(result.message || "Category update à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error(result.message || "Category update করা যায়নি");
     }
   } catch (error) {
-    toast.error(error.message || "à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error(error.message || "সমস্যা হয়েছে");
   }
 };
 
 
 const deactivateCategory = async (id) => {
-  if (!window.confirm("à¦à¦‡ Category Deactivate à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?")) return;
+  if (!window.confirm("এই Category Deactivate করতে চান?")) return;
 
   try {
     const result = await apiRequest(`/categories/${id}`, {
@@ -5548,10 +6119,10 @@ const deactivateCategory = async (id) => {
       toast.success("Category deactivated");
       loadCategories();
     } else {
-      toast.error(result.message || "Category deactivate à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error(result.message || "Category deactivate করা যায়নি");
     }
   } catch (error) {
-    toast.error(error.message || "à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error(error.message || "সমস্যা হয়েছে");
   }
 };
 
@@ -5670,7 +6241,7 @@ function openSupplierPayment(supplier) {
     paymentMethod: "CASH",
     accountId: "",
     transactionId: "",
-    transactionDate: new Date().toISOString().split("T")[0],
+    transactionDate: getLocalDate(),
     notes: "",
   });
 
@@ -5684,14 +6255,23 @@ async function loadCustomerCollectionAccounts() {
     setCustomerCollectionAccountsLoading(true);
 
     const result = await apiRequest("/accounts");
+    const accountList = Array.isArray(result)
+      ? result
+      : Array.isArray(result.data)
+      ? result.data
+      : Array.isArray(result.accounts)
+      ? result.accounts
+      : Array.isArray(result.data?.accounts)
+      ? result.data.accounts
+      : [];
 
-    const activeAccounts = (result.data || []).filter(
-      (account) => account.isActive !== false
+    const activeAccounts = accountList.filter(
+      (account) => account && account.isActive !== false
     );
 
     setCustomerCollectionAccounts(activeAccounts);
   } catch (error) {
-    toast.error(error.message || "Account List à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Account List লোড করা যায়নি");
   } finally {
     setCustomerCollectionAccountsLoading(false);
   }
@@ -5707,7 +6287,7 @@ function openCustomerPayment(customer) {
     paymentMethod: "CASH",
     accountId: "",
     transactionId: "",
-    transactionDate: new Date().toISOString().split("T")[0],
+    transactionDate: getLocalDate(),
     notes: "",
   });
 
@@ -5720,14 +6300,14 @@ async function submitSupplierPayment(e) {
   e.preventDefault();
 
   if (!paymentSupplier) {
-    toast.error("Supplier à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à¦¾ à¦¹à§Ÿà¦¨à¦¿");
+    toast.error("Supplier নির্বাচন করা হয়নি");
     return;
   }
 
   const amount = Number(paymentForm.amount);
 
   if (!amount || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Payment Amount à¦¦à¦¿à¦¨");
+    toast.error("সঠিক Payment Amount দিন");
     return;
   }
 
@@ -5749,7 +6329,7 @@ async function submitSupplierPayment(e) {
     );
 
     toast.success(
-      result.message || "Supplier Payment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦‚à¦°à¦•à§à¦·à¦£ à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Supplier Payment সফলভাবে সংরক্ষণ হয়েছে"
     );
 
     setShowPaymentForm(false);
@@ -5761,12 +6341,12 @@ setPaymentForm({
   paymentMethod: "CASH",
   accountId: "",
   transactionId: "",
-  transactionDate: new Date().toISOString().split("T")[0],
+  transactionDate: getLocalDate(),
   notes: "",
 });
 
   } catch (error) {
-    toast.error(error.message || "Payment à¦¸à¦‚à¦°à¦•à§à¦·à¦£ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Payment সংরক্ষণ করা যায়নি");
   } finally {
     setPaymentLoading(false);
   }
@@ -5779,14 +6359,22 @@ async function submitCustomerPayment(e) {
   e.preventDefault();
 
   if (!paymentCustomer) {
-    toast.error("Customer à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à¦¾ à¦¹à§Ÿà¦¨à¦¿");
+    toast.error("Customer নির্বাচন করা হয়নি");
     return;
   }
 
   const amount = Number(customerPaymentForm.amount);
 
   if (!amount || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Payment Amount à¦¦à¦¿à¦¨");
+    toast.error("সঠিক Payment Amount দিন");
+    return;
+  }
+
+  if (
+    ["CASH", "BANK", "BKASH"].includes(customerPaymentForm.paymentMethod) &&
+    !customerPaymentForm.accountId
+  ) {
+    toast.error("প্রথমে একটি Active Account নির্বাচন করুন");
     return;
   }
 
@@ -5808,7 +6396,7 @@ async function submitCustomerPayment(e) {
     );
 
     toast.success(
-      result.message || "Customer Payment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦‚à¦°à¦•à§à¦·à¦£ à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Customer Payment সফলভাবে সংরক্ষণ হয়েছে"
     );
 
     setShowCustomerPaymentForm(false);
@@ -5819,13 +6407,13 @@ async function submitCustomerPayment(e) {
       paymentMethod: "CASH",
       accountId: "",
       transactionId: "",
-      transactionDate: new Date().toISOString().split("T")[0],
+      transactionDate: getLocalDate(),
       notes: "",
     });
 
     loadCustomers();
   } catch (error) {
-    toast.error(error.message || "Payment à¦¸à¦‚à¦°à¦•à§à¦·à¦£ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Payment সংরক্ষণ করা যায়নি");
   } finally {
     setCustomerPaymentLoading(false);
   }
@@ -5836,7 +6424,7 @@ async function submitCustomerPayment(e) {
 
 function openPaymentHistory(item) {
   if (!item || item.type !== "PAYMENT") {
-    toast.error("Payment à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Payment তথ্য পাওয়া যায়নি");
     return;
   }
 
@@ -5850,7 +6438,7 @@ function openPaymentHistory(item) {
 
 async function openPaymentEdit(item, supplier) {
   if (!item || item.type !== "PAYMENT" || item.isVoided) {
-    toast.error("à¦à¦‡ Payment Edit à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("এই Payment Edit করা যাবে না");
     return;
   }
 
@@ -5883,7 +6471,7 @@ async function openPaymentEdit(item, supplier) {
 
     setShowPaymentEdit(true);
   } catch (error) {
-    toast.error(error.message || "Payment Account à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Payment Account লোড করা যায়নি");
   }
 }
 
@@ -5901,7 +6489,7 @@ async function loadSupplierPaymentAccounts() {
 
     setSupplierPaymentAccounts(accountList);
   } catch (error) {
-    toast.error(error.message || "Accounts à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Accounts লোড করা যায়নি");
     throw error;
   } finally {
     setSupplierPaymentAccountsLoading(false);
@@ -5917,7 +6505,7 @@ async function submitPaymentEdit(e) {
   e.preventDefault();
 
   if (!editingPayment || !ledgerSupplier) {
-    toast.error("Payment à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Payment তথ্য পাওয়া যায়নি");
     return;
   }
 
@@ -5925,17 +6513,17 @@ async function submitPaymentEdit(e) {
   const reason = paymentEditForm.reason?.trim();
 
   if (!amount || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Payment Amount à¦¦à¦¿à¦¨");
+    toast.error("সঠিক Payment Amount দিন");
     return;
   }
 
   if (!reason) {
-    toast.error("Correction Reason à¦²à¦¿à¦–à§à¦¨");
+    toast.error("Correction Reason লিখুন");
     return;
   }
 
   if (!paymentEditForm.transactionDate) {
-    toast.error("Payment Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Payment Date নির্বাচন করুন");
     return;
   }
 
@@ -5944,7 +6532,7 @@ async function submitPaymentEdit(e) {
   );
 
   if (requiresAccount && !paymentEditForm.accountId) {
-    toast.error("Payment Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Payment Account নির্বাচন করুন");
     return;
   }
 
@@ -5974,7 +6562,7 @@ async function submitPaymentEdit(e) {
     );
 
     toast.success(
-      result.message || "Supplier Payment Correction à¦¸à¦«à¦² à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Supplier Payment Correction সফল হয়েছে"
     );
 
     setShowPaymentEdit(false);
@@ -5984,7 +6572,7 @@ async function submitPaymentEdit(e) {
 
   } catch (error) {
     toast.error(
-      error.message || "Payment Correction à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "Payment Correction করা যায়নি"
     );
   } finally {
     setPaymentEditLoading(false);
@@ -5998,24 +6586,24 @@ async function submitCustomerPaymentEdit(e) {
   e.preventDefault();
 
   if (!editingCustomerPayment || !ledgerCustomer) {
-    toast.error("Customer Payment à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Customer Payment তথ্য পাওয়া যায়নি");
     return;
   }
 
   const amount = Number(customerPaymentEditForm.amount);
 
   if (!amount || amount <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Payment Amount à¦¦à¦¿à¦¨");
+    toast.error("সঠিক Payment Amount দিন");
     return;
   }
 
   if (!customerPaymentEditForm.reason.trim()) {
-    toast.error("Correction Reason à¦²à¦¿à¦–à§à¦¨");
+    toast.error("Correction Reason লিখুন");
     return;
   }
 
   if (!customerPaymentEditForm.transactionDate) {
-    toast.error("Payment Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+    toast.error("Payment Date নির্বাচন করুন");
     return;
   }
 
@@ -6043,7 +6631,7 @@ async function submitCustomerPaymentEdit(e) {
     );
 
     toast.success(
-      result.message || "Customer Payment Correction à¦¸à¦«à¦² à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Customer Payment Correction সফল হয়েছে"
     );
 
     setShowCustomerPaymentEdit(false);
@@ -6064,7 +6652,7 @@ async function submitCustomerPaymentEdit(e) {
 
   } catch (error) {
     toast.error(
-      error.message || "Customer Payment Correction à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "Customer Payment Correction করা যায়নি"
     );
   } finally {
     setCustomerPaymentEditLoading(false);
@@ -6077,7 +6665,7 @@ async function submitCustomerPaymentEdit(e) {
 // ======================================
 function openPaymentVoid(item) {
   if (!item || item.type !== "PAYMENT" || item.isVoided) {
-    toast.error("à¦à¦‡ Payment Void à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+    toast.error("এই Payment Void করা যাবে না");
     return;
   }
 
@@ -6093,12 +6681,12 @@ async function submitPaymentVoid(e) {
   e.preventDefault();
 
   if (!voidingPayment || !ledgerSupplier) {
-    toast.error("Payment à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Payment তথ্য পাওয়া যায়নি");
     return;
   }
 
   if (!paymentVoidReason.trim()) {
-    toast.error("Void à¦•à¦°à¦¾à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à§à¦¨");
+    toast.error("Void করার কারণ লিখুন");
     return;
   }
 
@@ -6119,7 +6707,7 @@ async function submitPaymentVoid(e) {
     );
 
     toast.success(
-      result.message || "Payment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Void à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Payment সফলভাবে Void হয়েছে"
     );
 
     setShowPaymentVoid(false);
@@ -6129,7 +6717,7 @@ async function submitPaymentVoid(e) {
     await loadSupplierLedger(ledgerSupplier);
 
   } catch (error) {
-    toast.error(error.message || "Payment Void à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Payment Void করা যায়নি");
   } finally {
     setPaymentVoidLoading(false);
   }
@@ -6139,12 +6727,12 @@ async function submitCustomerPaymentVoid(e) {
   e.preventDefault();
 
   if (!voidingCustomerPayment || !ledgerCustomer) {
-    toast.error("Customer Payment à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Customer Payment তথ্য পাওয়া যায়নি");
     return;
   }
 
   if (!customerPaymentVoidReason.trim()) {
-    toast.error("Void à¦•à¦°à¦¾à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à§à¦¨");
+    toast.error("Void করার কারণ লিখুন");
     return;
   }
 
@@ -6165,7 +6753,7 @@ async function submitCustomerPaymentVoid(e) {
     );
 
     toast.success(
-      result.message || "Customer Payment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Void à¦¹à§Ÿà§‡à¦›à§‡"
+      result.message || "Customer Payment সফলভাবে Void হয়েছে"
     );
 
     setShowCustomerPaymentVoid(false);
@@ -6187,7 +6775,7 @@ async function submitCustomerPaymentVoid(e) {
 
   } catch (error) {
     toast.error(
-      error.message || "Customer Payment Void à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "Customer Payment Void করা যায়নি"
     );
   } finally {
     setCustomerPaymentVoidLoading(false);
@@ -6227,7 +6815,7 @@ async function loadSupplierLedger(
     setLedgerData(result.data || result);
 
   } catch (error) {
-    toast.error(error.message || "Supplier Ledger à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Supplier Ledger লোড করা যায়নি");
     setShowSupplierLedger(false);
   } finally {
     setLedgerLoading(false);
@@ -6266,7 +6854,7 @@ setCustomerLedgerData({
 });
 
   } catch (error) {
-    toast.error(error.message || "Customer Ledger à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Customer Ledger লোড করা যায়নি");
   
   } finally {
     setCustomerLedgerLoading(false);
@@ -6301,7 +6889,7 @@ async function loadCustomerStatement(
 
   } catch (error) {
     toast.error(
-      error.message || "Customer Statement à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "Customer Statement লোড করা যায়নি"
     );
   } finally {
     setCustomerStatementLoading(false);
@@ -6314,7 +6902,7 @@ async function loadSupplierStatement(
   endDate = statementEndDate
 ) {
   if (!supplier?._id) {
-    toast.error("Supplier à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error("Supplier পাওয়া যায়নি");
     return;
   }
 
@@ -6345,7 +6933,7 @@ async function loadSupplierStatement(
     setStatementData(result.data || result);
 
   } catch (error) {
-    toast.error(error.message || "Supplier Statement à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Supplier Statement লোড করা যায়নি");
     setShowSupplierStatement(false);
   } finally {
     setStatementLoading(false);
@@ -6384,7 +6972,7 @@ async function loadAllSupplierReport(
 
   } catch (error) {
     toast.error(
-      error.message || "All Supplier Report à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "All Supplier Report লোড করা যায়নি"
     );
   } finally {
     setAllSupplierReportLoading(false);
@@ -6783,7 +7371,7 @@ async function loadAllCustomerReport(
 
     toast.error(
       error.message ||
-      "All Customer Report à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      "All Customer Report লোড করা যায়নি"
     );
 
   } finally {
@@ -6821,7 +7409,7 @@ async function loadPurchasePaymentReport() {
 
   } catch (error) {
     toast.error(
-      error.message || "Supplier Payment Report à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿"
+      error.message || "Supplier Payment Report লোড করা যায়নি"
     );
   } finally {
     setPurchasePaymentReportLoading(false);
@@ -6858,128 +7446,316 @@ function renderSupplierPaymentModal() {
   };
 
   return (
-    <div style={modalOverlayStyle}>
-      <div
-        style={{
-          ...modalStyle,
-          maxWidth: 560,
-          width: "95%",
-          borderRadius: 16,
-          overflow: "hidden",
-          padding: 0,
-        }}
-      >
-        {/* HEADER */}
-        <div
+   
+<div style={modalOverlayStyle}>
+  <div
+    style={{
+      ...modalStyle,
+      width: "95%",
+      maxWidth: 600,
+      padding: 0,
+      borderRadius: 18,
+      overflow: "hidden",
+      background: "#fff",
+      boxShadow: "0 24px 70px rgba(15, 23, 42, 0.22)",
+      border: "1px solid #e2e8f0",
+    }}
+  >
+    {/* HEADER */}
+    <div
+      style={{
+        padding: "20px 24px",
+        background: "linear-gradient(135deg, #172554, #1e40af)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+      }}
+    >
+      <div>
+        <h2
           style={{
-            padding: "20px 22px",
-            background: "#fff",
-            borderBottom: "1px solid #e2e8f0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            margin: 0,
+            color: "#fff",
+            fontSize: 21,
+            fontWeight: 750,
+            letterSpacing: "-0.4px",
           }}
         >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 21, color: "#1e293b" }}>
-              Supplier Payment
-            </h2>
-            <p
-              style={{
-                margin: "5px 0 0",
-                fontSize: 13,
-                color: "#64748b",
-              }}
-            >
-              Record supplier payment
-            </p>
-          </div>
+          Supplier Payment
+        </h2>
 
-          <button
-            type="button"
-            onClick={() => setShowPaymentForm(false)}
-            style={{
-              border: "none",
-              background: "#f1f5f9",
-              borderRadius: 9,
-              width: 36,
-              height: 36,
-              cursor: "pointer",
-              color: "#475569",
-            }}
-          >
-            <X size={19} />
-          </button>
-        </div>
+        <p
+          style={{
+            margin: "5px 0 0",
+            color: "#dbeafe",
+            fontSize: 13,
+          }}
+        >
+          Record and manage supplier payment
+        </p>
+      </div>
 
-        <form onSubmit={submitSupplierPayment}>
+      <button
+        type="button"
+        onClick={() => setShowPaymentForm(false)}
+        style={{
+          width: 38,
+          height: 38,
+          border: "1px solid rgba(255,255,255,0.25)",
+          borderRadius: 10,
+          background: "rgba(255,255,255,0.12)",
+          color: "#fff",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <X size={19} />
+      </button>
+    </div>
+
+    <form onSubmit={submitSupplierPayment}>
+      <div
+        style={{
+          padding: 22,
+          maxHeight: "70vh",
+          overflowY: "auto",
+          background: "#f8fafc",
+        }}
+      >
+        {/* SUPPLIER INFORMATION */}
+        <div
+          style={{
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
           <div
             style={{
-              padding: 22,
-              maxHeight: "70vh",
-              overflowY: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 17,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
             }}
           >
-            {/* SUPPLIER INFORMATION */}
             <div
               style={{
-                padding: 17,
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: 12,
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#fff7ed",
+                color: "#ea580c",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
               }}
             >
-              <h3 style={sectionTitleStyle}>
-                Supplier Information
-              </h3>
+              S
+            </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
-                  Supplier Name
-                </div>
-                <strong style={{ color: "#1e293b", fontSize: 16 }}>
-                  {paymentSupplier?.supplierName || "-"}
-                </strong>
-              </div>
-
-              <div
+            <div>
+              <h3
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 12,
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
                 }}
               >
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Address
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentSupplier?.address || "-"}
-                  </div>
-                </div>
+                Supplier Information
+              </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Supplier payment details
+              </p>
+            </div>
+          </div>
 
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Mobile Number
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentSupplier?.mobile || "-"}
-                  </div>
-                </div>
+          <div style={{ marginBottom: 16 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#64748b",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.6px",
+                marginBottom: 5,
+              }}
+            >
+              Supplier Name
+            </div>
+
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 750,
+                color: "#172554",
+              }}
+            >
+              {paymentSupplier?.supplierName || "-"}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                ADDRESS
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {paymentSupplier?.address || "-"}
               </div>
             </div>
 
-            {/* PAYMENT DETAILS */}
-            <div style={{ marginTop: 22 }}>
-              <h3 style={sectionTitleStyle}>
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                MOBILE NUMBER
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                }}
+              >
+                {paymentSupplier?.mobile || "-"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PAYMENT DETAILS */}
+        <div
+          style={{
+            marginTop: 18,
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 18,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
+            }}
+          >
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#ecfdf5",
+                color: "#059669",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
+              }}
+            >
+              ৳
+            </div>
+
+            <div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
+                }}
+              >
                 Payment Details
               </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Enter supplier payment information
+              </p>
+            </div>
+          </div>
 
-              <label style={labelStyle}>
-                Payment Amount (à§³)
-              </label>
+          {/* PAYMENT AMOUNT */}
+          <div style={{ marginBottom: 18 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 13,
+                color: "#334155",
+                fontWeight: 700,
+                marginBottom: 8,
+              }}
+            >
+              Payment Amount (৳) <span style={{ color: "#dc2626" }}>*</span>
+            </label>
+
+            <div style={{ position: "relative" }}>
+              <span
+                style={{
+                  position: "absolute",
+                  left: 15,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  fontSize: 21,
+                  fontWeight: 800,
+                  color: "#15803d",
+                }}
+              >
+                ৳
+              </span>
 
               <input
+                onChangeCapture={handleEnglishNumericInput}
+                data-numeric-kind="decimal"
+                inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -6987,10 +7763,17 @@ function renderSupplierPaymentModal() {
                 placeholder="Enter payment amount"
                 style={{
                   ...paymentInputStyle,
-                  fontSize: 19,
-                  fontWeight: 700,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  minHeight: 56,
+                  paddingLeft: 43,
+                  fontSize: 22,
+                  fontWeight: 800,
                   color: "#15803d",
-                  minHeight: 50,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  borderRadius: 11,
+                  outlineColor: "#16a34a",
                 }}
                 value={paymentForm.amount}
                 onChange={(e) =>
@@ -7000,179 +7783,319 @@ function renderSupplierPaymentModal() {
                   })
                 }
               />
+            </div>
+          </div>
 
-              <div
+          {/* PAYMENT METHOD + DATE */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 14,
+              marginBottom: 17,
+            }}
+          >
+            <div>
+              <label
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 14,
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
                 }}
               >
-                <div>
-                  <label style={labelStyle}>
-                    Payment Method
-                  </label>
-
-                  <select
-                    style={paymentInputStyle}
-                    value={paymentForm.paymentMethod}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        paymentMethod: e.target.value,
-                        accountId: "",
-                      })
-                    }
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="BANK">Bank</option>
-                    <option value="BKASH">bKash</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Transaction Date
-                  </label>
-
-                  <input
-                    type="date"
-                    required
-                    style={paymentInputStyle}
-                    value={paymentForm.transactionDate}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        transactionDate: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* PAYMENT ACCOUNT */}
-              {["CASH", "BANK", "BKASH"].includes(paymentForm.paymentMethod) && (
-                <div>
-                  <label style={labelStyle}>
-                    Payment Account
-                  </label>
-
-                  <select
-                    style={paymentInputStyle}
-                    value={paymentForm.accountId}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        accountId: e.target.value,
-                      })
-                    }
-                    disabled={accountLoading}
-                    required
-                  >
-                    <option value="">
-                      {accountLoading
-                        ? "Loading Accounts..."
-                        : "Select Account"}
-                    </option>
-
-                    {accounts
-                      .filter(
-                        (account) =>
-                          account.isActive !== false &&
-                          account.accountType === paymentForm.paymentMethod
-                      )
-                      .map((account) => (
-                        <option key={account._id} value={account._id}>
-                          {account.accountName}
-                          {account.bankName ? ` - ${account.bankName}` : ""}
-                          {account.accountNumber
-                            ? ` (${account.accountNumber})`
-                            : ""}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
-
-              {/* TRANSACTION ID */}
-              <label style={labelStyle}>
-                Transaction ID
+                Payment Method <span style={{ color: "#dc2626" }}>*</span>
               </label>
 
-              <div
+              <select
                 style={{
                   ...paymentInputStyle,
-                  minHeight: 43,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 12px",
-                  background: "#f1f5f9",
-                  color: "#64748b",
-                  border: "1px solid #e2e8f0",
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  background: "#fff",
                 }}
-              >
-                <span>Auto Generated on Save</span>
-                <span style={{ fontSize: 11 }}>
-                  AUTO
-                </span>
-              </div>
-
-              {/* NOTES */}
-              <label style={labelStyle}>
-                Notes
-              </label>
-
-              <textarea
-                style={{
-                  ...paymentInputStyle,
-                  minHeight: 85,
-                  resize: "vertical",
-                }}
-                rows="3"
-                placeholder="Write payment notes..."
-                value={paymentForm.notes}
+                value={paymentForm.paymentMethod}
                 onChange={(e) =>
                   setPaymentForm({
                     ...paymentForm,
-                    notes: e.target.value,
+                    paymentMethod: e.target.value,
+                    accountId: "",
+                  })
+                }
+              >
+                <option value="CASH">Cash</option>
+                <option value="BANK">Bank</option>
+                <option value="BKASH">bKash</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
+                }}
+              >
+                Transaction Date <span style={{ color: "#dc2626" }}>*</span>
+              </label>
+
+              <input
+                type="date"
+                required
+                style={{
+                  ...paymentInputStyle,
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  boxSizing: "border-box",
+                }}
+                value={paymentForm.transactionDate}
+                onChange={(e) =>
+                  setPaymentForm({
+                    ...paymentForm,
+                    transactionDate: e.target.value,
                   })
                 }
               />
             </div>
           </div>
 
-          {/* FOOTER */}
-          <div
-            style={{
-              padding: "16px 22px",
-              borderTop: "1px solid #e2e8f0",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 10,
-              background: "#fff",
-              flexWrap: "wrap",
-            }}
-          >
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setShowPaymentForm(false)}
+          {/* PAYMENT ACCOUNT */}
+          {["CASH", "BANK", "BKASH"].includes(paymentForm.paymentMethod) && (
+            <div
+              style={{
+                marginBottom: 17,
+                padding: 15,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderRadius: 11,
+              }}
             >
-              Cancel
-            </button>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 13,
+                  fontWeight: 750,
+                  color: "#1e40af",
+                  marginBottom: 8,
+                }}
+              >
+                Payment Account
+                <span style={{ color: "#dc2626" }}> *</span>
+              </label>
 
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={paymentLoading || accountLoading}
+              <select
+                style={{
+                  ...paymentInputStyle,
+                  width: "100%",
+                  minHeight: 46,
+                  boxSizing: "border-box",
+                  borderRadius: 9,
+                  border: "1px solid #bfdbfe",
+                  background: "#fff",
+                }}
+                value={paymentForm.accountId}
+                onChange={(e) =>
+                  setPaymentForm({
+                    ...paymentForm,
+                    accountId: e.target.value,
+                  })
+                }
+                disabled={accountLoading}
+                required
+              >
+                <option value="">
+                  {accountLoading ? "Loading Accounts..." : "Select Account"}
+                </option>
+
+                {accounts
+                  .filter(
+                    (account) =>
+                      account.isActive !== false &&
+                      String(account.accountType || "").trim().toUpperCase() ===
+                        String(paymentForm.paymentMethod || "").trim().toUpperCase()
+                  )
+                  .map((account) => (
+                    <option key={account._id} value={account._id}>
+                      {account.accountName}
+                      {account.bankName ? ` - ${account.bankName}` : ""}
+                      {account.accountNumber
+                        ? ` (${account.accountNumber})`
+                        : ""}
+                    </option>
+                  ))}
+              </select>
+
+              {accountLoading && (
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "#64748b",
+                    margin: "8px 0 0",
+                  }}
+                >
+                  Account লোড হচ্ছে...
+                </p>
+              )}
+
+              {!accountLoading &&
+                accounts.filter(
+                  (account) =>
+                    account.isActive !== false &&
+                    String(account.accountType || "").trim().toUpperCase() ===
+                      String(paymentForm.paymentMethod || "").trim().toUpperCase()
+                ).length === 0 && (
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: "#dc2626",
+                      margin: "8px 0 0",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    এই Payment Method-এর কোনো Active Account পাওয়া যায়নি।
+                    Account Management থেকে Account তৈরি করুন।
+                  </p>
+                )}
+            </div>
+          )}
+
+          {/* TRANSACTION ID */}
+          <div style={{ marginBottom: 17 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
             >
-              {paymentLoading ? "Saving..." : "Save Payment"}
-            </button>
+              Transaction ID
+            </label>
+
+            <div
+              style={{
+                minHeight: 45,
+                padding: "0 13px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                background: "#f8fafc",
+                border: "1px dashed #cbd5e1",
+                borderRadius: 9,
+                color: "#64748b",
+                fontSize: 13,
+              }}
+            >
+              <span>Auto Generated on Save</span>
+
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: "#2563eb",
+                  background: "#dbeafe",
+                  padding: "5px 9px",
+                  borderRadius: 6,
+                  letterSpacing: "0.5px",
+                }}
+              >
+                AUTO
+              </span>
+            </div>
           </div>
-        </form>
+
+          {/* NOTES */}
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
+            >
+              Notes
+            </label>
+
+            <textarea
+              style={{
+                ...paymentInputStyle,
+                width: "100%",
+                minHeight: 85,
+                boxSizing: "border-box",
+                resize: "vertical",
+                borderRadius: 9,
+                padding: 12,
+              }}
+              rows="3"
+              placeholder="Write payment notes..."
+              value={paymentForm.notes}
+              onChange={(e) =>
+                setPaymentForm({
+                  ...paymentForm,
+                  notes: e.target.value,
+                })
+              }
+            />
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* FOOTER */}
+      <div
+        style={{
+          padding: "15px 22px",
+          borderTop: "1px solid #e2e8f0",
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 10,
+          background: "#fff",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => setShowPaymentForm(false)}
+          style={{
+            minWidth: 100,
+            minHeight: 42,
+            borderRadius: 9,
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="primary-button"
+          disabled={paymentLoading || accountLoading}
+          style={{
+            minWidth: 145,
+            minHeight: 42,
+            borderRadius: 9,
+            fontWeight: 750,
+            boxShadow: "0 3px 8px rgba(37,99,235,0.18)",
+            opacity: paymentLoading || accountLoading ? 0.7 : 1,
+          }}
+        >
+          {paymentLoading ? "Saving..." : "Save Payment"}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
   );
 }
 
@@ -7203,128 +8126,316 @@ function renderCustomerPaymentModal() {
   };
 
   return (
-    <div style={modalOverlayStyle}>
-      <div
-        style={{
-          ...modalStyle,
-          maxWidth: 560,
-          width: "95%",
-          borderRadius: 16,
-          overflow: "hidden",
-          padding: 0,
-        }}
-      >
-        {/* HEADER */}
-        <div
+  
+<div style={modalOverlayStyle}>
+  <div
+    style={{
+      ...modalStyle,
+      width: "95%",
+      maxWidth: 600,
+      padding: 0,
+      borderRadius: 18,
+      overflow: "hidden",
+      background: "#fff",
+      boxShadow: "0 24px 70px rgba(15, 23, 42, 0.22)",
+      border: "1px solid #e2e8f0",
+    }}
+  >
+    {/* HEADER */}
+    <div
+      style={{
+        padding: "20px 24px",
+        background: "linear-gradient(135deg, #172554, #1e40af)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+      }}
+    >
+      <div>
+        <h2
           style={{
-            padding: "20px 22px",
-            background: "#fff",
-            borderBottom: "1px solid #e2e8f0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            margin: 0,
+            color: "#fff",
+            fontSize: 21,
+            fontWeight: 750,
+            letterSpacing: "-0.4px",
           }}
         >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 21, color: "#1e293b" }}>
-              Customer Payment
-            </h2>
-            <p
-              style={{
-                margin: "5px 0 0",
-                fontSize: 13,
-                color: "#64748b",
-              }}
-            >
-              Record customer payment
-            </p>
-          </div>
+          Customer Payment
+        </h2>
 
-          <button
-            type="button"
-            onClick={() => setShowCustomerPaymentForm(false)}
-            style={{
-              border: "none",
-              background: "#f1f5f9",
-              borderRadius: 9,
-              width: 36,
-              height: 36,
-              cursor: "pointer",
-              color: "#475569",
-            }}
-          >
-            <X size={19} />
-          </button>
-        </div>
+        <p
+          style={{
+            margin: "5px 0 0",
+            color: "#dbeafe",
+            fontSize: 13,
+          }}
+        >
+          Record and manage customer collection
+        </p>
+      </div>
 
-        <form onSubmit={submitCustomerPayment}>
+      <button
+        type="button"
+        onClick={() => setShowCustomerPaymentForm(false)}
+        style={{
+          width: 38,
+          height: 38,
+          border: "1px solid rgba(255,255,255,0.25)",
+          borderRadius: 10,
+          background: "rgba(255,255,255,0.12)",
+          color: "#fff",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <X size={19} />
+      </button>
+    </div>
+
+    <form onSubmit={submitCustomerPayment}>
+      <div
+        style={{
+          padding: 22,
+          maxHeight: "70vh",
+          overflowY: "auto",
+          background: "#f8fafc",
+        }}
+      >
+        {/* CUSTOMER INFORMATION */}
+        <div
+          style={{
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
           <div
             style={{
-              padding: 22,
-              maxHeight: "70vh",
-              overflowY: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 17,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
             }}
           >
-            {/* CUSTOMER INFORMATION */}
             <div
               style={{
-                padding: 17,
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: 12,
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#eff6ff",
+                color: "#2563eb",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
               }}
             >
-              <h3 style={sectionTitleStyle}>
-                Customer Information
-              </h3>
+              C
+            </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 12, color: "#64748b" }}>
-                  Customer Name
-                </div>
-                <strong style={{ color: "#1e293b", fontSize: 16 }}>
-                  {paymentCustomer?.customerName || "-"}
-                </strong>
-              </div>
-
-              <div
+            <div>
+              <h3
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 12,
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
                 }}
               >
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Address
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentCustomer?.address || "-"}
-                  </div>
-                </div>
+                Customer Information
+              </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Customer payment details
+              </p>
+            </div>
+          </div>
 
-                <div>
-                  <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Mobile Number
-                  </div>
-                  <div style={{ fontSize: 14, color: "#334155" }}>
-                    {paymentCustomer?.mobile || "-"}
-                  </div>
-                </div>
+          <div style={{ marginBottom: 16 }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: "#64748b",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.6px",
+                marginBottom: 5,
+              }}
+            >
+              Customer Name
+            </div>
+
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 750,
+                color: "#172554",
+              }}
+            >
+              {paymentCustomer?.customerName || "-"}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                ADDRESS
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {paymentCustomer?.address || "-"}
               </div>
             </div>
 
-            {/* PAYMENT DETAILS */}
-            <div style={{ marginTop: 22 }}>
-              <h3 style={sectionTitleStyle}>
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 5 }}>
+                MOBILE NUMBER
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  fontWeight: 600,
+                }}
+              >
+                {paymentCustomer?.mobile || "-"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* PAYMENT DETAILS */}
+        <div
+          style={{
+            marginTop: 18,
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14,
+            boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginBottom: 18,
+              paddingBottom: 12,
+              borderBottom: "1px solid #f1f5f9",
+            }}
+          >
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "#ecfdf5",
+                color: "#059669",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 16,
+              }}
+            >
+              ৳
+            </div>
+
+            <div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#1e293b",
+                  fontWeight: 750,
+                }}
+              >
                 Payment Details
               </h3>
+              <p
+                style={{
+                  margin: "3px 0 0",
+                  fontSize: 11,
+                  color: "#94a3b8",
+                }}
+              >
+                Enter collection information
+              </p>
+            </div>
+          </div>
 
-              <label style={labelStyle}>
-                Payment Amount (à§³)
-              </label>
+          {/* PAYMENT AMOUNT */}
+          <div style={{ marginBottom: 18 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 13,
+                color: "#334155",
+                fontWeight: 700,
+                marginBottom: 8,
+              }}
+            >
+              Payment Amount (৳) <span style={{ color: "#dc2626" }}>*</span>
+            </label>
+
+            <div style={{ position: "relative" }}>
+              <span
+                style={{
+                  position: "absolute",
+                  left: 15,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  fontSize: 21,
+                  fontWeight: 800,
+                  color: "#15803d",
+                }}
+              >
+                ৳
+              </span>
 
               <input
+                onChangeCapture={handleEnglishNumericInput}
+                data-numeric-kind="decimal"
+                inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -7332,10 +8443,17 @@ function renderCustomerPaymentModal() {
                 placeholder="Enter payment amount"
                 style={{
                   ...paymentInputStyle,
-                  fontSize: 19,
-                  fontWeight: 700,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  minHeight: 56,
+                  paddingLeft: 43,
+                  fontSize: 22,
+                  fontWeight: 800,
                   color: "#15803d",
-                  minHeight: 50,
+                  background: "#f0fdf4",
+                  border: "1px solid #bbf7d0",
+                  borderRadius: 11,
+                  outlineColor: "#16a34a",
                 }}
                 value={customerPaymentForm.amount}
                 onChange={(e) =>
@@ -7345,191 +8463,326 @@ function renderCustomerPaymentModal() {
                   })
                 }
               />
+            </div>
+          </div>
 
-              <div
+          {/* METHOD + DATE */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 14,
+              marginBottom: 17,
+            }}
+          >
+            <div>
+              <label
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 14,
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
                 }}
               >
-                <div>
-                  <label style={labelStyle}>
-                    Payment Method
-                  </label>
-
-                  <select
-                    style={paymentInputStyle}
-                    value={customerPaymentForm.paymentMethod}
-                    onChange={(e) =>
-                      setCustomerPaymentForm({
-                        ...customerPaymentForm,
-                        paymentMethod: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="BANK">Bank</option>
-                    <option value="BKASH">bKash</option>
-                    <option value="NAGAD">Nagad</option>
-                    <option value="ROCKET">Rocket</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>
-                    Transaction Date
-                  </label>
-
-                  <input
-                    type="date"
-                    required
-                    style={paymentInputStyle}
-                    value={customerPaymentForm.transactionDate}
-                    onChange={(e) =>
-                      setCustomerPaymentForm({
-                        ...customerPaymentForm,
-                        transactionDate: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-
-{/* SELECT ACCOUNT FOR CUSTOMER COLLECTION */}
-<label style={labelStyle}>
-  à¦Ÿà¦¾à¦•à¦¾ à¦•à§‹à¦¨ Account-à¦ à¦œà¦®à¦¾ à¦¹à¦¬à§‡?
-</label>
-
-<select
-  required
-  style={inputStyle}
-  value={customerPaymentEditForm.accountId}
-  onChange={(e) =>
-    setCustomerPaymentEditForm((prev) => ({
-      ...prev,
-      accountId: e.target.value,
-    }))
-  }
->
-  <option value="">
-    Select {customerPaymentEditForm.paymentMethod} Account
-  </option>
-
-  {customerCollectionAccounts
-    .filter(
-      (account) =>
-        account.accountType ===
-          customerPaymentEditForm.paymentMethod &&
-        account.isActive !== false
-    )
-    .map((account) => (
-      <option key={account._id} value={account._id}>
-        {account.accountName} ({account.accountType})
-      </option>
-    ))}
-</select>
-
-{customerCollectionAccountsLoading && (
-  <p style={{ fontSize: 12, color: "#64748b" }}>
-    Account à¦²à§‹à¦¡ à¦¹à¦šà§à¦›à§‡...
-  </p>
-)}
-
-{!customerCollectionAccountsLoading &&
-  customerCollectionAccounts.filter(
-    (account) =>
-      account.accountType === customerPaymentForm.paymentMethod
-  ).length === 0 && (
-    <p style={{ fontSize: 12, color: "#dc2626" }}>
-      à¦à¦‡ Payment Method-à¦à¦° à¦•à§‹à¦¨à§‹ Active Account à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
-    </p>
-  )}
-
-
-              {/* AUTO TRANSACTION ID */}
-              <label style={labelStyle}>
-                Transaction ID
+                Payment Method <span style={{ color: "#dc2626" }}>*</span>
               </label>
 
-              <div
+              <select
                 style={{
                   ...paymentInputStyle,
-                  minHeight: 43,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 12px",
-                  background: "#f1f5f9",
-                  color: "#64748b",
-                  border: "1px solid #e2e8f0",
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  background: "#fff",
                 }}
-              >
-                <span>Auto Generated on Save</span>
-                <span style={{ fontSize: 11 }}>
-                  AUTO
-                </span>
-              </div>
-
-              {/* NOTES */}
-              <label style={labelStyle}>
-                Notes
-              </label>
-
-              <textarea
-                style={{
-                  ...paymentInputStyle,
-                  minHeight: 85,
-                  resize: "vertical",
-                }}
-                rows="3"
-                placeholder="Write payment notes..."
-                value={customerPaymentForm.notes}
+                value={customerPaymentForm.paymentMethod}
                 onChange={(e) =>
                   setCustomerPaymentForm({
                     ...customerPaymentForm,
-                    notes: e.target.value,
+                    paymentMethod: e.target.value,
+                    accountId: "",
+                  })
+                }
+              >
+                <option value="CASH">Cash</option>
+                <option value="BANK">Bank</option>
+                <option value="BKASH">bKash</option>
+                <option value="NAGAD">Nagad</option>
+                <option value="ROCKET">Rocket</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "#475569",
+                  marginBottom: 7,
+                }}
+              >
+                Transaction Date <span style={{ color: "#dc2626" }}>*</span>
+              </label>
+
+              <input
+                type="date"
+                required
+                style={{
+                  ...paymentInputStyle,
+                  width: "100%",
+                  minHeight: 45,
+                  borderRadius: 9,
+                  boxSizing: "border-box",
+                }}
+                value={customerPaymentForm.transactionDate}
+                onChange={(e) =>
+                  setCustomerPaymentForm({
+                    ...customerPaymentForm,
+                    transactionDate: e.target.value,
                   })
                 }
               />
             </div>
           </div>
 
-          {/* FOOTER */}
-          <div
-            style={{
-              padding: "16px 22px",
-              borderTop: "1px solid #e2e8f0",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 10,
-              background: "#fff",
-              flexWrap: "wrap",
-            }}
-          >
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setShowCustomerPaymentForm(false)}
+          {/* ACCOUNT SELECTION */}
+          {["CASH", "BANK", "BKASH"].includes(
+            customerPaymentForm.paymentMethod
+          ) && (
+            <div
+              style={{
+                marginBottom: 17,
+                padding: 15,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderRadius: 11,
+              }}
             >
-              Cancel
-            </button>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: 13,
+                  fontWeight: 750,
+                  color: "#1e40af",
+                  marginBottom: 8,
+                }}
+              >
+                টাকা কোন Account-এ জমা হবে?
+                <span style={{ color: "#dc2626" }}> *</span>
+              </label>
 
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={customerPaymentLoading}
+              <select
+                required
+                disabled={customerCollectionAccountsLoading}
+                style={{
+                  ...inputStyle,
+                  width: "100%",
+                  minHeight: 46,
+                  boxSizing: "border-box",
+                  borderRadius: 9,
+                  border: "1px solid #bfdbfe",
+                  background: "#fff",
+                }}
+                value={customerPaymentForm.accountId}
+                onChange={(e) =>
+                  setCustomerPaymentForm((prev) => ({
+                    ...prev,
+                    accountId: e.target.value,
+                  }))
+                }
+              >
+                <option value="">
+                  {customerCollectionAccountsLoading
+                    ? "Loading Accounts..."
+                    : `Select ${customerPaymentForm.paymentMethod} Account`}
+                </option>
+
+                {customerCollectionAccounts
+                  .filter(
+                    (account) =>
+                      String(account.accountType || "").trim().toUpperCase() ===
+                        String(customerPaymentForm.paymentMethod || "")
+                          .trim()
+                          .toUpperCase() &&
+                      account.isActive !== false
+                  )
+                  .map((account) => (
+                    <option key={account._id} value={account._id}>
+                      {account.accountName} ({account.accountType})
+                    </option>
+                  ))}
+              </select>
+
+              {customerCollectionAccountsLoading && (
+                <p
+                  style={{
+                    fontSize: 12,
+                    color: "#64748b",
+                    margin: "8px 0 0",
+                  }}
+                >
+                  Account লোড হচ্ছে...
+                </p>
+              )}
+
+              {!customerCollectionAccountsLoading &&
+                customerCollectionAccounts.filter(
+                  (account) =>
+                    String(account.accountType || "").trim().toUpperCase() ===
+                      String(customerPaymentForm.paymentMethod || "")
+                        .trim()
+                        .toUpperCase() &&
+                    account.isActive !== false
+                ).length === 0 && (
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: "#dc2626",
+                      margin: "8px 0 0",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    এই Payment Method-এর কোনো Active Account পাওয়া যায়নি।
+                    Account Management থেকে Account তৈরি করুন।
+                  </p>
+                )}
+            </div>
+          )}
+
+          {/* TRANSACTION ID */}
+          <div style={{ marginBottom: 17 }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
             >
-              {customerPaymentLoading
-                ? "Saving..."
-                : "Save Payment"}
-            </button>
+              Transaction ID
+            </label>
+
+            <div
+              style={{
+                minHeight: 45,
+                padding: "0 13px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                background: "#f8fafc",
+                border: "1px dashed #cbd5e1",
+                borderRadius: 9,
+                color: "#64748b",
+                fontSize: 13,
+              }}
+            >
+              <span>Auto Generated on Save</span>
+
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: "#2563eb",
+                  background: "#dbeafe",
+                  padding: "5px 9px",
+                  borderRadius: 6,
+                  letterSpacing: "0.5px",
+                }}
+              >
+                AUTO
+              </span>
+            </div>
           </div>
-        </form>
+
+          {/* NOTES */}
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#475569",
+                marginBottom: 7,
+              }}
+            >
+              Notes
+            </label>
+
+            <textarea
+              style={{
+                ...paymentInputStyle,
+                width: "100%",
+                minHeight: 85,
+                boxSizing: "border-box",
+                resize: "vertical",
+                borderRadius: 9,
+                padding: 12,
+              }}
+              rows="3"
+              placeholder="Write payment notes..."
+              value={customerPaymentForm.notes}
+              onChange={(e) =>
+                setCustomerPaymentForm({
+                  ...customerPaymentForm,
+                  notes: e.target.value,
+                })
+              }
+            />
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* FOOTER */}
+      <div
+        style={{
+          padding: "15px 22px",
+          borderTop: "1px solid #e2e8f0",
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 10,
+          background: "#fff",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => setShowCustomerPaymentForm(false)}
+          style={{
+            minWidth: 100,
+            minHeight: 42,
+            borderRadius: 9,
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="primary-button"
+          disabled={customerPaymentLoading}
+          style={{
+            minWidth: 145,
+            minHeight: 42,
+            borderRadius: 9,
+            fontWeight: 750,
+            boxShadow: "0 3px 8px rgba(37,99,235,0.18)",
+            opacity: customerPaymentLoading ? 0.7 : 1,
+          }}
+        >
+          {customerPaymentLoading ? "Saving..." : "Save Payment"}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
   );
 }
 
@@ -7737,9 +8990,9 @@ function renderSupplierLedgerModal() {
 
     <div>
       <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Minimum Amount (à§³)
+        Minimum Amount (৳)
       </label>
-      <input
+      <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
         type="number"
         min="0"
         placeholder="Minimum amount"
@@ -7756,9 +9009,9 @@ function renderSupplierLedgerModal() {
 
     <div>
       <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Maximum Amount (à§³)
+        Maximum Amount (৳)
       </label>
-      <input
+      <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
         type="number"
         min="0"
         placeholder="Maximum amount"
@@ -7860,14 +9113,14 @@ function renderSupplierLedgerModal() {
                 <div className="panel" style={{ padding: 15 }}>
                   <small>Opening Balance</small>
                   <h3>
-                    à§³ {Number(ledgerData.openingBalance || 0).toLocaleString()}
+                    ৳ {Number(ledgerData.openingBalance || 0).toLocaleString()}
                   </h3>
                 </div>
 
                 <div className="panel" style={{ padding: 15 }}>
                   <small>Total Debit</small>
                   <h3>
-                    à§³ {Number(
+                    ৳ {Number(
   ledgerData.filteredSummary?.totalDebit || 0
 ).toLocaleString()}
                   </h3>
@@ -7876,7 +9129,7 @@ function renderSupplierLedgerModal() {
                 <div className="panel" style={{ padding: 15 }}>
                   <small>Total Credit</small>
                   <h3>
-                    à§³ {Number(
+                    ৳ {Number(
   ledgerData.filteredSummary?.totalCredit || 0
 ).toLocaleString()}
                   </h3>
@@ -7885,7 +9138,7 @@ function renderSupplierLedgerModal() {
                 <div className="panel" style={{ padding: 15 }}>
                   <small>Current Balance</small>
                   <h3>
-                    à§³ {Number(ledgerData.currentBalance || 0).toLocaleString()}
+                    ৳ {Number(ledgerData.currentBalance || 0).toLocaleString()}
                   </h3>
                 </div>
               </div>
@@ -7960,7 +9213,7 @@ function renderSupplierLedgerModal() {
                                   fontSize: 12,
                                 }}
                               >
-                                Original Amount: à§³{" "}
+                                Original Amount: ৳{" "}
                                 {Number(item.amount || 0).toLocaleString()}
 
                                 <br />
@@ -7973,19 +9226,19 @@ function renderSupplierLedgerModal() {
                           <td>{item.paymentMethod || "-"}</td>
 
                           <td>
-                            à§³ {Number(
+                            ৳ {Number(
                               isVoided ? 0 : item.debit || 0
                             ).toLocaleString()}
                           </td>
 
                           <td>
-                            à§³ {Number(
+                            ৳ {Number(
                               isVoided ? 0 : item.credit || 0
                             ).toLocaleString()}
                           </td>
 
                           <td>
-                            à§³ {Number(item.balanceAfter || 0).toLocaleString()}
+                            ৳ {Number(item.balanceAfter || 0).toLocaleString()}
                           </td>
 
 <td>
@@ -8117,7 +9370,7 @@ function renderSupplierLedgerModal() {
 
             </>
           ) : (
-            <p>Ledger data à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤</p>
+            <p>Ledger data পাওয়া যায়নি।</p>
           )}
         </div>
 
@@ -8383,7 +9636,7 @@ function renderCustomerLedgerModal() {
                   OPENING BALANCE
                 </div>
                 <h2 style={{ color: "#334155", fontSize: 21, margin: "12px 0 0" }}>
-                  à§³ {money(openingBalance)}
+                  ৳ {money(openingBalance)}
                 </h2>
               </div>
 
@@ -8392,7 +9645,7 @@ function renderCustomerLedgerModal() {
                   TOTAL DEBIT
                 </div>
                 <h2 style={{ color: "#dc2626", fontSize: 21, margin: "12px 0 0" }}>
-                  à§³ {money(customerSummary.totalDebit)}
+                  ৳ {money(customerSummary.totalDebit)}
                 </h2>
               </div>
 
@@ -8401,7 +9654,7 @@ function renderCustomerLedgerModal() {
                   TOTAL CREDIT
                 </div>
                 <h2 style={{ color: "#16a34a", fontSize: 21, margin: "12px 0 0" }}>
-                  à§³ {money(customerSummary.totalCredit)}
+                  ৳ {money(customerSummary.totalCredit)}
                 </h2>
               </div>
 
@@ -8416,7 +9669,7 @@ function renderCustomerLedgerModal() {
                   CURRENT BALANCE
                 </div>
                 <h2 style={{ color: "#c2410c", fontSize: 21, margin: "12px 0 0" }}>
-                  à§³ {money(closingBalance)}
+                  ৳ {money(closingBalance)}
                 </h2>
               </div>
             </div>
@@ -8554,8 +9807,8 @@ function renderCustomerLedgerModal() {
               </div>
 
               <div>
-                <label style={filterLabelStyle}>Minimum Amount (à§³)</label>
-                <input
+                <label style={filterLabelStyle}>Minimum Amount (৳)</label>
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   style={filterInputStyle}
@@ -8571,8 +9824,8 @@ function renderCustomerLedgerModal() {
               </div>
 
               <div>
-                <label style={filterLabelStyle}>Maximum Amount (à§³)</label>
-                <input
+                <label style={filterLabelStyle}>Maximum Amount (৳)</label>
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   style={filterInputStyle}
@@ -8808,7 +10061,7 @@ function renderCustomerLedgerModal() {
                                     fontSize: 11,
                                   }}
                                 >
-                                  Original Amount: à§³ {money(item.amount)}
+                                  Original Amount: ৳ {money(item.amount)}
                                   <br />
                                   Reason: {item.voidReason || "Not provided"}
                                 </div>
@@ -8820,15 +10073,15 @@ function renderCustomerLedgerModal() {
                             </td>
 
                             <td style={{ padding: "13px 12px", color: "#dc2626", fontWeight: 600, whiteSpace: "nowrap" }}>
-                              à§³ {money(isVoided ? 0 : item.debit)}
+                              ৳ {money(isVoided ? 0 : item.debit)}
                             </td>
 
                             <td style={{ padding: "13px 12px", color: "#16a34a", fontWeight: 600, whiteSpace: "nowrap" }}>
-                              à§³ {money(isVoided ? 0 : item.credit)}
+                              ৳ {money(isVoided ? 0 : item.credit)}
                             </td>
 
                             <td style={{ padding: "13px 12px", fontWeight: 800, color: "#0f172a", whiteSpace: "nowrap" }}>
-                              à§³ {money(item.balanceAfter)}
+                              ৳ {money(item.balanceAfter)}
                             </td>
 
                             <td style={{ padding: "13px 12px", whiteSpace: "nowrap" }}>
@@ -8889,7 +10142,7 @@ transactionId: item.transactionId || "",
                                   </button>
                                 </div>
                               ) : (
-                                <span style={{ color: "#cbd5e1" }}>â€”</span>
+                                <span style={{ color: "#cbd5e1" }}>—</span>
                               )}
                             </td>
                           </tr>
@@ -8984,7 +10237,7 @@ transactionId: item.transactionId || "",
             </>
           ) : (
             <div style={{ padding: 25, textAlign: "center", color: "#64748b" }}>
-              Customer Ledger data à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+              Customer Ledger data পাওয়া যায়নি।
             </div>
           )}
         </div>
@@ -9182,7 +10435,7 @@ function renderCustomerStatementModal() {
     }`}
   >
     <small>{label}</small>
-    <h3>à§³ {money(value)}</h3>
+    <h3>৳ {money(value)}</h3>
   </div>
 ))}
 
@@ -9252,16 +10505,16 @@ function renderCustomerStatementModal() {
                           <td>{item.paymentMethod || "-"}</td>
 
                           <td>
-                            à§³ {money(isVoided ? 0 : item.debit)}
+                            ৳ {money(isVoided ? 0 : item.debit)}
                           </td>
 
                           <td>
-                            à§³ {money(isVoided ? 0 : item.credit)}
+                            ৳ {money(isVoided ? 0 : item.credit)}
                           </td>
 
                           <td>
                             <strong>
-                              à§³ {money(item.balanceAfter)}
+                              ৳ {money(item.balanceAfter)}
                             </strong>
                           </td>
                         </tr>
@@ -9287,12 +10540,12 @@ function renderCustomerStatementModal() {
 
               <div style={{ marginTop: 20, textAlign: "right" }}>
                 <h3>
-                  Closing Balance: à§³ {money(summary.closingBalance)}
+                  Closing Balance: ৳ {money(summary.closingBalance)}
                 </h3>
               </div>
             </>
           ) : (
-            <p>Statement data à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤</p>
+            <p>Statement data পাওয়া যায়নি।</p>
           )}
         </div>
 
@@ -9447,7 +10700,7 @@ function renderSupplierStatementModal() {
                 ].map(([label, value]) => (
                   <div className="customer-statement-card" key={label}>
                     <small>{label}</small>
-                    <h3>à§³ {money(value)}</h3>
+                    <h3>৳ {money(value)}</h3>
                   </div>
                 ))}
               </div>
@@ -9535,7 +10788,7 @@ function renderSupplierStatementModal() {
                                   fontSize: 12,
                                 }}
                               >
-                                Original Amount: à§³ {money(item.amount)}
+                                Original Amount: ৳ {money(item.amount)}
                                 <br />
                                 Void Reason: {item.voidReason || "Not provided"}
                               </div>
@@ -9543,10 +10796,10 @@ function renderSupplierStatementModal() {
                           </td>
 
                           <td>{item.paymentMethod || "-"}</td>
-                          <td>à§³ {money(isVoided ? 0 : item.debit)}</td>
-                          <td>à§³ {money(isVoided ? 0 : item.credit)}</td>
+                          <td>৳ {money(isVoided ? 0 : item.debit)}</td>
+                          <td>৳ {money(isVoided ? 0 : item.credit)}</td>
                           <td>
-                            <strong>à§³ {money(item.balanceAfter)}</strong>
+                            <strong>৳ {money(item.balanceAfter)}</strong>
                           </td>
                         </tr>
                       );
@@ -9572,12 +10825,12 @@ function renderSupplierStatementModal() {
               {/* CLOSING BALANCE */}
               <div className="customer-statement-footer">
                 <h3>
-                  Closing Balance: à§³ {money(summary.closingBalance)}
+                  Closing Balance: ৳ {money(summary.closingBalance)}
                 </h3>
               </div>
             </>
           ) : (
-            <p>Statement data à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤</p>
+            <p>Statement data পাওয়া যায়নি।</p>
           )}
         </div>
 
@@ -9777,10 +11030,10 @@ function renderPaymentEditModal() {
               </h3>
 
               <label style={labelStyle}>
-                Payment Amount (à§³)
+                Payment Amount (৳)
               </label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -9974,8 +11227,8 @@ function renderPaymentEditModal() {
                   border: "1px solid #fed7aa",
                 }}
               >
-                <strong>Important:</strong> Payment Correction à¦•à¦°à¦²à§‡
-                Supplier Ledger à¦à¦¬à¦‚ Account Ledger à¦ªà§à¦¨à¦°à¦¾à§Ÿ à¦¹à¦¿à¦¸à¦¾à¦¬ à¦•à¦°à¦¾ à¦¹à¦¬à§‡à¥¤
+                <strong>Important:</strong> Payment Correction করলে
+                Supplier Ledger এবং Account Ledger পুনরায় হিসাব করা হবে।
               </div>
             </div>
           </div>
@@ -10187,10 +11440,10 @@ function renderCustomerPaymentEditModal() {
 
               {/* AMOUNT */}
               <label style={labelStyle}>
-                Payment Amount (à§³)
+                Payment Amount (৳)
               </label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -10268,7 +11521,7 @@ function renderCustomerPaymentEditModal() {
               {needsAccount && (
                 <>
                   <label style={labelStyle}>
-                    à¦Ÿà¦¾à¦•à¦¾ à¦•à§‹à¦¨ Account-à¦ à¦œà¦®à¦¾ à¦¹à¦¬à§‡?
+                    টাকা কোন Account-এ জমা হবে?
                   </label>
 
                   <select
@@ -10295,14 +11548,14 @@ function renderCustomerPaymentEditModal() {
 
                   {customerCollectionAccountsLoading && (
                     <p style={{ fontSize: 12, color: "#64748b" }}>
-                      Account à¦²à§‹à¦¡ à¦¹à¦šà§à¦›à§‡...
+                      Account লোড হচ্ছে...
                     </p>
                   )}
 
                   {!customerCollectionAccountsLoading &&
                     filteredEditAccounts.length === 0 && (
                       <p style={{ fontSize: 12, color: "#dc2626" }}>
-                        à¦à¦‡ Payment Method-à¦à¦° à¦•à§‹à¦¨à§‹ Active Account à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+                        এই Payment Method-এর কোনো Active Account পাওয়া যায়নি।
                       </p>
                     )}
                 </>
@@ -10380,7 +11633,7 @@ function renderCustomerPaymentEditModal() {
                   borderColor: "#f59e0b",
                 }}
                 rows="3"
-                placeholder="à¦•à§‡à¦¨ à¦à¦‡ Payment à¦¸à¦‚à¦¶à§‹à¦§à¦¨ à¦•à¦°à¦›à§‡à¦¨?"
+                placeholder="কেন এই Payment সংশোধন করছেন?"
                 value={customerPaymentEditForm.reason}
                 onChange={(e) =>
                   setCustomerPaymentEditForm((prev) => ({
@@ -10405,8 +11658,8 @@ function renderCustomerPaymentEditModal() {
               >
                 <strong>Payment Correction Notice</strong>
                 <div>
-                  Payment à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦²à§‡ Customer Ledger Balance à¦ªà§à¦¨à¦°à¦¾à§Ÿ à¦¹à¦¿à¦¸à¦¾à¦¬
-                  à¦•à¦°à¦¾ à¦¹à¦¬à§‡à¥¤
+                  Payment পরিবর্তন করলে Customer Ledger Balance পুনরায় হিসাব
+                  করা হবে।
                 </div>
               </div>
             </div>
@@ -10466,7 +11719,7 @@ function renderCustomerPaymentVoidModal() {
             <h2 style={{ color: "#b91c1c" }}>
               Void Customer Payment
             </h2>
-            <p>Payment à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾à¦° à¦¨à¦¿à¦¶à§à¦šà¦¿à¦¤à¦•à¦°à¦£</p>
+            <p>Payment বাতিল করার নিশ্চিতকরণ</p>
           </div>
 
           <button
@@ -10488,7 +11741,7 @@ function renderCustomerPaymentVoidModal() {
             >
               <small>Payment Amount</small>
               <h2 style={{ margin: "5px 0" }}>
-                à§³ {Number(
+                ৳ {Number(
                   voidingCustomerPayment?.amount ||
                   voidingCustomerPayment?.credit ||
                   0
@@ -10510,8 +11763,8 @@ function renderCustomerPaymentVoidModal() {
                 fontSize: 13,
               }}
             >
-              à¦¸à¦¤à¦°à§à¦•à¦¤à¦¾: à¦à¦‡ Payment Void à¦•à¦°à¦²à§‡ Customer-à¦à¦° Ledger
-              Balance à¦¥à§‡à¦•à§‡ à¦à¦° Credit à¦¬à¦¾à¦¦ à¦¯à¦¾à¦¬à§‡à¥¤ à¦°à§‡à¦•à¦°à§à¦¡ à¦®à§à¦›à§‡ à¦«à§‡à¦²à¦¾ à¦¹à¦¬à§‡ à¦¨à¦¾à¥¤
+              সতর্কতা: এই Payment Void করলে Customer-এর Ledger
+              Balance থেকে এর Credit বাদ যাবে। রেকর্ড মুছে ফেলা হবে না।
             </div>
 
             <div>
@@ -10519,7 +11772,7 @@ function renderCustomerPaymentVoidModal() {
               <textarea
                 style={inputStyle}
                 rows="4"
-                placeholder="à¦•à§‡à¦¨ à¦à¦‡ Payment à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦›à§‡à¦¨?"
+                placeholder="কেন এই Payment বাতিল করছেন?"
                 value={customerPaymentVoidReason}
                 onChange={(e) =>
                   setCustomerPaymentVoidReason(e.target.value)
@@ -10569,7 +11822,7 @@ function renderPaymentVoidModal() {
         <div style={modalHeaderStyle}>
           <div>
             <h2 style={{ color: "#b91c1c" }}>Void Supplier Payment</h2>
-            <p>Payment à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦¾à¦° à¦¨à¦¿à¦¶à§à¦šà¦¿à¦¤à¦•à¦°à¦£</p>
+            <p>Payment বাতিল করার নিশ্চিতকরণ</p>
           </div>
 
           <button
@@ -10591,7 +11844,7 @@ function renderPaymentVoidModal() {
             >
               <small>Payment Amount</small>
               <h2 style={{ margin: "5px 0" }}>
-                à§³ {Number(
+                ৳ {Number(
                   voidingPayment?.amount ||
                   voidingPayment?.credit ||
                   0
@@ -10613,8 +11866,8 @@ function renderPaymentVoidModal() {
                 fontSize: 13,
               }}
             >
-              à¦¸à¦¤à¦°à§à¦•à¦¤à¦¾: à¦à¦‡ Payment Void à¦•à¦°à¦²à§‡ Supplier-à¦à¦° Ledger
-              Balance à¦¥à§‡à¦•à§‡ à¦à¦° Credit à¦¬à¦¾à¦¦ à¦¯à¦¾à¦¬à§‡à¥¤ à¦°à§‡à¦•à¦°à§à¦¡ à¦®à§à¦›à§‡ à¦«à§‡à¦²à¦¾ à¦¹à¦¬à§‡ à¦¨à¦¾à¥¤
+              সতর্কতা: এই Payment Void করলে Supplier-এর Ledger
+              Balance থেকে এর Credit বাদ যাবে। রেকর্ড মুছে ফেলা হবে না।
             </div>
 
             <div>
@@ -10622,7 +11875,7 @@ function renderPaymentVoidModal() {
               <textarea
                 style={inputStyle}
                 rows="4"
-                placeholder="à¦•à§‡à¦¨ à¦à¦‡ Payment à¦¬à¦¾à¦¤à¦¿à¦² à¦•à¦°à¦›à§‡à¦¨?"
+                placeholder="কেন এই Payment বাতিল করছেন?"
                 value={paymentVoidReason}
                 onChange={(e) =>
                   setPaymentVoidReason(e.target.value)
@@ -10698,7 +11951,7 @@ function renderPaymentHistoryModal() {
             <h3 style={{ marginTop: 0 }}>Original Payment Details</h3>
 
             <p>
-              <strong>Amount:</strong> à§³{" "}
+              <strong>Amount:</strong> ৳{" "}
               {Number(payment.amount || 0).toLocaleString()}
             </p>
 
@@ -10908,7 +12161,7 @@ function renderPurchaseReturnModal() {
               fontSize: 20,
             }}
           >
-            Ã—
+            ×
           </button>
         </div>
 
@@ -10969,7 +12222,7 @@ function renderPurchaseReturnModal() {
                 Purchase Price / KG
               </small>
               <p style={{ margin: "5px 0", fontWeight: 600 }}>
-                à§³ {Number(returnLot.purchasePricePerKg || 0).toLocaleString("en-BD")}
+                ৳ {Number(returnLot.purchasePricePerKg || 0).toLocaleString("en-BD")}
               </p>
             </div>
           </div>
@@ -10981,7 +12234,7 @@ function renderPurchaseReturnModal() {
             <div>
               <label>Bags to Return</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 max={Number(returnLot.remainingBags || 0)}
@@ -11005,7 +12258,7 @@ function renderPurchaseReturnModal() {
             <div>
               <label>Weight to Return (KG) *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 max={Number(returnLot.remainingWeightKg || 0)}
@@ -11059,7 +12312,7 @@ function renderPurchaseReturnModal() {
             </p>
 
             <h2 style={{ margin: "8px 0 0", color: "#f07822" }}>
-              à§³{" "}
+              ৳{" "}
               {returnAmount.toLocaleString("en-BD", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -11067,7 +12320,7 @@ function renderPurchaseReturnModal() {
             </h2>
 
             <small style={{ color: "#7b8494" }}>
-              Returned KG Ã— Purchase Price per KG
+              Returned KG × Purchase Price per KG
             </small>
           </div>
 
@@ -11202,7 +12455,7 @@ function renderLotEditModal() {
               fontSize: 20,
             }}
           >
-            Ã—
+            ×
           </button>
         </div>
 
@@ -11300,7 +12553,7 @@ function renderLotEditModal() {
             <div>
               <label>Original Bags *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 step="1"
@@ -11320,7 +12573,7 @@ function renderLotEditModal() {
             <div>
               <label>Original Weight (KG) *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -11340,7 +12593,7 @@ function renderLotEditModal() {
             <div>
               <label>Purchase Price / KG *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 step="0.01"
@@ -11372,7 +12625,7 @@ function renderLotEditModal() {
       color: "#374151",
     }}
   >
-    à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨à§‡à¦° à¦•à¦¾à¦°à¦£ (Edit Reason)
+    পরিবর্তনের কারণ (Edit Reason)
   </label>
 
   <textarea
@@ -11383,7 +12636,7 @@ function renderLotEditModal() {
         editReason: e.target.value,
       })
     }
-    placeholder="à¦¯à§‡à¦®à¦¨: Supplier à¦­à§à¦² à¦›à¦¿à¦², à¦“à¦œà¦¨ à¦¸à¦‚à¦¶à§‹à¦§à¦¨..."
+    placeholder="যেমন: Supplier ভুল ছিল, ওজন সংশোধন..."
     rows={3}
     required
     style={{
@@ -11421,7 +12674,7 @@ function renderLotEditModal() {
             </p>
 
             <h2 style={{ margin: "8px 0 0", color: "#f07822" }}>
-              à§³{" "}
+              ৳{" "}
               {editedTotalAmount.toLocaleString("en-BD", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -11520,7 +12773,7 @@ const getSupplierName = (supplierId) => {
         {history.length === 0 ? (
           <div style={{ textAlign: "center", padding: 35 }}>
             <p style={{ color: "#6b7280" }}>
-              à¦à¦‡ Purchase-à¦à¦° à¦•à§‹à¦¨à§‹ Edit History à¦¨à§‡à¦‡à¥¤
+              এই Purchase-এর কোনো Edit History নেই।
             </p>
           </div>
         ) : (
@@ -11645,7 +12898,7 @@ const getSupplierName = (supplierId) => {
 }
 
   async function deactivateProduct(id) {
-    if (!window.confirm("à¦à¦‡ Product Deactivate à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?")) return;
+    if (!window.confirm("এই Product Deactivate করতে চান?")) return;
 
     try {
       await apiRequest(`/products/${id}`, { method: "DELETE" });
@@ -11658,7 +12911,7 @@ const getSupplierName = (supplierId) => {
 
   const addSubcategory = async (categoryId) => {
   if (!newSubcategory.trim()) {
-    toast.error("Subcategory Name à¦¦à¦¿à¦¨");
+    toast.error("Subcategory Name দিন");
     return;
   }
 
@@ -11678,17 +12931,17 @@ const getSupplierName = (supplierId) => {
       setNewSubcategory("");
       loadCategories();
     } else {
-      toast.error(result.message || "Subcategory add à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error(result.message || "Subcategory add করা যায়নি");
     }
   } catch (error) {
-    toast.error(error.message || "à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error(error.message || "সমস্যা হয়েছে");
   }
 };
 
 
 const updateSubcategory = async (categoryId, subId) => {
   if (!editingSubcategoryName.trim()) {
-    toast.error("Subcategory Name à¦¦à¦¿à¦¨");
+    toast.error("Subcategory Name দিন");
     return;
   }
 
@@ -11709,15 +12962,15 @@ const updateSubcategory = async (categoryId, subId) => {
       setEditingSubcategoryName("");
       loadCategories();
     } else {
-      toast.error(result.message || "Update à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error(result.message || "Update করা যায়নি");
     }
   } catch (error) {
-    toast.error(error.message || "à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error(error.message || "সমস্যা হয়েছে");
   }
 };
 
 const deactivateSubcategory = async (categoryId, subId) => {
-  if (!window.confirm("à¦à¦‡ Subcategory Deactivate à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?")) return;
+  if (!window.confirm("এই Subcategory Deactivate করতে চান?")) return;
 
   try {
     const result = await apiRequest(
@@ -11729,16 +12982,16 @@ const deactivateSubcategory = async (categoryId, subId) => {
       toast.success("Subcategory deactivated");
       loadCategories();
     } else {
-      toast.error(result.message || "Deactivate à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+      toast.error(result.message || "Deactivate করা যায়নি");
     }
   } catch (error) {
-    toast.error(error.message || "à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.error(error.message || "সমস্যা হয়েছে");
   }
 };
 
 
   async function deactivateSupplier(supplier) {
-    if (!window.confirm("à¦à¦‡ Supplier Deactivate à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?")) return;
+    if (!window.confirm("এই Supplier Deactivate করতে চান?")) return;
 
     try {
       await apiRequest(`/suppliers/${supplier._id}`, {
@@ -11752,7 +13005,7 @@ const deactivateSubcategory = async (categoryId, subId) => {
     }
   }
 async function deactivateCustomer(customer) {
-  if (!window.confirm("à¦à¦‡ Customer Deactivate à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?")) return;
+  if (!window.confirm("এই Customer Deactivate করতে চান?")) return;
 
   try {
     await apiRequest(`/customers/${customer._id}`, {
@@ -11790,23 +13043,217 @@ const filteredCustomers = customers.filter((item) =>
     Categories: "Manage product categories and subcategories",
   };
 
+  function renderBusinessOverview() {
+    const data = businessOverview || {};
+    const activity = data.activity || {};
+    const position = data.position || {};
+    const money = (value) => "৳ " + Number(value || 0).toLocaleString("en-BD", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const dateText = (value) => value ? new Date(value).toLocaleDateString("en-GB") : "—";
+    const card = (title, value, note, color = "#f47b20", onClick) => (
+      <button key={title} type="button" onClick={onClick} style={{ textAlign: "left", background: "#fff", border: "1px solid #e7eaf0", borderRadius: 13, padding: 17, minWidth: 0, cursor: onClick ? "pointer" : "default", boxShadow: "0 2px 8px rgba(15,23,42,.035)" }}>
+        <div style={{ color: "#64748b", fontSize: 12, fontWeight: 650 }}>{title}</div>
+        <div style={{ color, fontSize: 22, fontWeight: 800, margin: "8px 0 4px", overflowWrap: "anywhere" }}>{value}</div>
+        <div style={{ color: "#94a3b8", fontSize: 11 }}>{note}</div>
+      </button>
+    );
+    const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
+    const th = { textAlign: "left", padding: "10px 9px", color: "#64748b", background: "#f8fafc", borderBottom: "1px solid #e8edf3", whiteSpace: "nowrap" };
+    const td = { padding: "10px 9px", borderBottom: "1px solid #eef1f5", color: "#334155" };
+    const panel = { background: "#fff", border: "1px solid #e7eaf0", borderRadius: 13, padding: 16, minWidth: 0 };
+    const sectionTitle = { margin: "0 0 12px", fontSize: 15, fontWeight: 750, color: "#1e293b" };
+    const quickRange = (type) => {
+      const end = getBusinessBDDate();
+      let start = end;
+      if (type === "month") start = end.slice(0, 7) + "-01";
+      if (type === "year") start = end.slice(0, 4) + "-01-01";
+      if (type === "all") start = "2000-01-01";
+      setBusinessOverviewStartDate(start);
+      setBusinessOverviewEndDate(end);
+      loadBusinessOverview(start, end, businessOverviewSearch);
+    };
+    const searchNow = () => {
+      setBusinessOverviewSearch(businessOverviewSearchInput);
+      loadBusinessOverview(businessOverviewStartDate, businessOverviewEndDate, businessOverviewSearchInput);
+    };
+    const resultRows = data.searchResults || [];
+    const recentRows = [
+      ...(data.recent?.sales || []), ...(data.recent?.purchases || []), ...(data.recent?.expenses || [])
+    ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 12);
+
+    return (
+      <div style={{ display: "grid", gap: 16 }}>
+        <div className="page-heading" style={{ alignItems: "flex-start" }}>
+          <div><h2 style={{ margin: 0 }}>Business Overview</h2><p style={{ margin: "6px 0 0", color: "#64748b" }}>এক পেজে ব্যবসার কেনাকাটা, বিক্রি, লাভ-লোকসান ও আর্থিক অবস্থান</p></div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="secondary-button" onClick={() => window.print()}>Print Report</button>
+            <button className="primary-button" onClick={() => loadBusinessOverview()} disabled={businessOverviewLoading}>{businessOverviewLoading ? "Loading..." : "Refresh"}</button>
+          </div>
+        </div>
+
+        <section style={{ ...panel, display: "grid", gap: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <strong style={{ color: "#1e293b" }}>Report Filter</strong>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {[ ["Today", "today"], ["This Month", "month"], ["This Year", "year"], ["All Time", "all"] ].map(([label, key]) => <button key={key} type="button" className="secondary-button" onClick={() => quickRange(key)}>{label}</button>)}
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, alignItems: "end" }}>
+            <label style={fieldStyle}><span>From Date</span><input type="date" value={businessOverviewStartDate} max={businessOverviewEndDate} onChange={(e) => setBusinessOverviewStartDate(e.target.value)} style={inputStyle} /></label>
+            <label style={fieldStyle}><span>To Date</span><input type="date" value={businessOverviewEndDate} min={businessOverviewStartDate} onChange={(e) => setBusinessOverviewEndDate(e.target.value)} style={inputStyle} /></label>
+            <button className="primary-button" onClick={() => loadBusinessOverview(businessOverviewStartDate, businessOverviewEndDate, businessOverviewSearch)} disabled={businessOverviewLoading}>Apply Date Filter</button>
+          </div>
+          <div style={{ color: "#64748b", fontSize: 12 }}>সময়কাল: {businessOverviewStartDate} থেকে {businessOverviewEndDate} | হিসাব বাংলাদেশ সময় অনুযায়ী</div>
+        </section>
+
+        {businessOverviewError && <div className="panel" style={{ padding: 14, color: "#b91c1c" }}>{businessOverviewError}</div>}
+        {businessOverviewLoading && !businessOverview && <div className="panel" style={{ padding: 24 }}>Business report loading...</div>}
+
+        {businessOverview && <>
+          <div><h3 style={{ margin: "0 0 10px", fontSize: 16 }}>নির্বাচিত সময়ের ব্যবসার হিসাব</h3>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12 }}>
+              {card("মোট মাল ঢুকেছে / কেনাকাটা", money(activity.purchaseNet), `রিটার্ন বাদে • ${activity.purchaseCount || 0} লট`, "#2563eb", () => setActivePage("Purchases"))}
+              {card("মোট বিক্রি", money(activity.grossSales), `${activity.salesCount || 0} টি সম্পন্ন ইনভয়েস`, "#0f766e", () => setActivePage("Sales Invoice History"))}
+              {card("বিক্রির রিটার্ন", money(activity.salesReturns), "গ্রাহককে ফেরত / সমন্বয়", "#d97706", () => setActivePage("Sales Invoice History"))}
+              {card("নিট বিক্রি", money(activity.netSales), "বিক্রি − রিটার্ন", "#0f766e")}
+              {card("OWN ব্যবসার লাভ", money(activity.ownProfit), "রিটার্ন সমন্বয়ের পর", activity.ownProfit >= 0 ? "#15803d" : "#dc2626", () => setActivePage("OWN Profit / Loss"))}
+              {card("কমিশন আয়", money(activity.commissionLotProfit), "কমিশন স্টকের আয়", "#7c3aed", () => setActivePage("Commission Reports"))}
+              {card("মোট খরচ", money(activity.expenses), "Expense Register অনুযায়ী", "#d97706", () => setActivePage("Date-wise Expense Report"))}
+              {card(activity.netProfit >= 0 ? "নিট লাভ" : "নিট লোকসান", money(Math.abs(activity.netProfit)), "OWN লাভ + কমিশন − খরচ", activity.netProfit >= 0 ? "#15803d" : "#dc2626")}
+            </section>
+          </div>
+
+          <div><h3 style={{ margin: "0 0 10px", fontSize: 16 }}>বর্তমান আর্থিক অবস্থা</h3>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12 }}>
+              {card("ক্যাশ হাতে", money(position.cash), "সব CASH অ্যাকাউন্ট", "#0f766e", () => setActivePage("Account Statement & Reports"))}
+              {card("ব্যাংকে", money(position.bank), "সব BANK অ্যাকাউন্ট", "#2563eb", () => setActivePage("Account Statement & Reports"))}
+              {card("মোবাইল ব্যাংকিং", money(position.mobileBanking), "bKash / BKASH অ্যাকাউন্ট", "#7c3aed", () => setActivePage("Account Statement & Reports"))}
+              {card("কাস্টমারের কাছে পাবেন", money(position.customerReceivable), "বর্তমান মোট পাওনা", "#15803d", () => setActivePage("Customer Due Summary"))}
+              {card("সাপ্লায়ারকে দিতে হবে", money(position.supplierPayable), "বর্তমান মোট দেনা", "#dc2626", () => setActivePage("Supplier Report"))}
+              {card("ঋণ / লোন বাকি", money(position.loanPayable), "ব্যাংক ও ব্যক্তিগত ঋণ", "#dc2626", () => setActivePage("Loan Reports"))}
+              {card("বর্তমান স্টকের মূল্য", money(position.stockValue), "OWN স্টক • ক্রয়মূল্যে", "#2563eb", () => setActivePage("Current Stock Report"))}
+              {card("মোট সম্পদ", money(position.totalAssets), "ক্যাশ + ব্যাংক + পাওনা + স্টক", "#0f766e")}
+            </section>
+          </div>
+
+          <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(270px,1fr))", gap: 12 }}>
+            <div style={panel}><h3 style={sectionTitle}>অ্যাকাউন্ট অনুযায়ী ব্যালেন্স</h3>
+              <div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>অ্যাকাউন্ট</th><th style={th}>ধরন</th><th style={{ ...th, textAlign: "right" }}>ব্যালেন্স</th></tr></thead><tbody>
+                {(data.accounts || []).map((a) => <tr key={a.id}><td style={td}>{a.name}{a.bankName ? ` (${a.bankName})` : ""}</td><td style={td}>{a.type}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{money(a.balance)}</td></tr>)}
+                {!data.accounts?.length && <tr><td style={td} colSpan="3">কোনো অ্যাকাউন্ট পাওয়া যায়নি</td></tr>}
+              </tbody></table></div>
+            </div>
+            <div style={panel}><h3 style={sectionTitle}>যাদের কাছ থেকে টাকা পাবেন</h3>
+              <div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>কাস্টমার</th><th style={th}>মোবাইল</th><th style={{ ...th, textAlign: "right" }}>পাওনা</th></tr></thead><tbody>
+                {(data.customerDues || []).map((x) => <tr key={x.id}><td style={td}>{x.name}</td><td style={td}>{x.mobile || "—"}</td><td style={{ ...td, textAlign: "right", color: "#15803d", fontWeight: 700 }}>{money(x.due)}</td></tr>)}
+                {!data.customerDues?.length && <tr><td style={td} colSpan="3">কোনো বকেয়া পাওনা নেই</td></tr>}
+              </tbody></table></div>
+              <button className="text-button" onClick={() => setActivePage("Customer Due Summary")}>সব কাস্টমার পাওনা দেখুন →</button>
+            </div>
+            <div style={panel}><h3 style={sectionTitle}>যাদের টাকা দিতে হবে</h3>
+              <div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>সাপ্লায়ার</th><th style={th}>মোবাইল</th><th style={{ ...th, textAlign: "right" }}>দেনা</th></tr></thead><tbody>
+                {(data.supplierDues || []).map((x) => <tr key={x.id}><td style={td}>{x.name}</td><td style={td}>{x.mobile || "—"}</td><td style={{ ...td, textAlign: "right", color: "#dc2626", fontWeight: 700 }}>{money(x.due)}</td></tr>)}
+                {!data.supplierDues?.length && <tr><td style={td} colSpan="3">কোনো সাপ্লায়ার দেনা নেই</td></tr>}
+              </tbody></table></div>
+              <button className="text-button" onClick={() => setActivePage("Supplier Report")}>সব সাপ্লায়ার দেনা দেখুন →</button>
+            </div>
+          </section>
+
+          <section style={panel}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}><h3 style={{ ...sectionTitle, margin: 0 }}>ব্যবসার সব তথ্য খুঁজুন</h3><span style={{ color: "#64748b", fontSize: 12 }}>ইনভয়েস, পণ্য/লট, কাস্টমার, সাপ্লায়ার, খরচ</span></div>
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}><input value={businessOverviewSearchInput} onChange={(e) => setBusinessOverviewSearchInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && searchNow()} placeholder="নাম, মোবাইল, ইনভয়েস, লট নম্বর বা খরচ লিখুন..." style={{ ...inputStyle, flex: 1 }} /><button className="primary-button" onClick={searchNow} disabled={businessOverviewLoading}>Search</button><button className="secondary-button" onClick={() => { setBusinessOverviewSearchInput(""); setBusinessOverviewSearch(""); loadBusinessOverview(businessOverviewStartDate, businessOverviewEndDate, ""); }}>Clear</button></div>
+            {businessOverviewSearch && <div style={{ marginTop: 10, color: "#64748b", fontSize: 12 }}>Search: {businessOverviewSearch}</div>}
+            {businessOverviewSearch && <div style={{ overflowX: "auto", marginTop: 8 }}><table style={tableStyle}><thead><tr><th style={th}>ধরন</th><th style={th}>নাম / নম্বর</th><th style={th}>বিস্তারিত</th><th style={th}>তারিখ</th><th style={{ ...th, textAlign: "right" }}>টাকা</th></tr></thead><tbody>
+              {resultRows.map((x, i) => <tr key={`${x.type}-${x.title}-${i}`}><td style={td}>{x.type}</td><td style={td}>{x.title}</td><td style={td}>{x.subtitle || "—"}</td><td style={td}>{dateText(x.date)}</td><td style={{ ...td, textAlign: "right" }}>{x.amount ? money(x.amount) : "—"}</td></tr>)}
+              {!resultRows.length && <tr><td style={td} colSpan="5">কোনো তথ্য পাওয়া যায়নি</td></tr>}
+            </tbody></table></div>}
+          </section>
+
+          <section style={panel}><h3 style={sectionTitle}>সাম্প্রতিক লেনদেন</h3><div style={{ overflowX: "auto" }}><table style={tableStyle}><thead><tr><th style={th}>ধরন</th><th style={th}>নম্বর / বিবরণ</th><th style={th}>পণ্য / পার্টি</th><th style={th}>তারিখ</th><th style={{ ...th, textAlign: "right" }}>পরিমাণ</th></tr></thead><tbody>
+            {recentRows.map((x, i) => <tr key={`${x.type}-${x.title}-${i}`}><td style={td}>{x.type}</td><td style={td}>{x.title}</td><td style={td}>{x.party || "—"}</td><td style={td}>{dateText(x.date)}</td><td style={{ ...td, textAlign: "right", fontWeight: 650 }}>{money(x.amount)}</td></tr>)}
+            {!recentRows.length && <tr><td style={td} colSpan="5">এই সময়ের কোনো লেনদেন নেই</td></tr>}
+          </tbody></table></div></section>
+        </>}
+      </div>
+    );
+  }
+
   function renderDashboard() {
+ const live = dashboardLiveData || {};
+const overall = live.salesSummary?.overall || {};
+const today = live.salesSummary?.today || {};
+const profitLoss = live.financialSummary?.profitLoss || {};
+const position = live.financialSummary?.position || {};
+
+const totalSales = Number(today.totalSale || 0);
+
+const money = (value) =>
+  "৳ " + Number(value || 0).toLocaleString("en-BD", {
+    maximumFractionDigits: 2,
+  });
+
+
+const stats = [
+  {
+    title: "Total Sales",
+    value: money(totalSales),
+    icon: ShoppingCart,
+    color: "orange",
+    change: "Today's Net Sales"
+  },
+  {
+    title: "Own Sales Profit",
+    value: money(overall.ownProfit),
+    icon: TrendingUp,
+    color: "green",
+    change: "Live data"
+  },
+  {
+    title: "Total Products",
+    value: Number(live.products?.length || 0).toLocaleString("en-BD"),
+    icon: Package,
+    color: "blue",
+    change: "Active records"
+  },
+  {
+    title: "Total Customers",
+    value: Number(live.customers?.length || 0).toLocaleString("en-BD"),
+    icon: Users,
+    color: "purple",
+    change: "Customer records"
+  }
+];
+
+    const lowStockProducts = (live.products || []).filter((product) =>
+      product.isActive !== false &&
+      Number(product.minimumStockKg || 0) > 0 &&
+      Number(product.currentStockKg || 0) <= Number(product.minimumStockKg || 0)
+    ).slice(0, 5);
+
+    const recentInvoices = live.invoices || [];
+
     return (
       <>
         <div className="page-heading">
           <div>
-            <h2>Dashboard Overview</h2>
-            <p>Monitor your business performance at a glance.</p>
+            <h2>Dashboard</h2>
+            <p>Monitor your real business performance at a glance.</p>
           </div>
           <div className="heading-actions">
-            <button className="date-button">
-              <CalendarDays size={17} /> This Year <ChevronDown size={15} />
-            </button>
+            <span className="date-button"><CalendarDays size={17} /> Last 12 Months</span>
             <button className="primary-button" onClick={() => setActivePage("Products")}>
               <Plus size={18} /> Create New
             </button>
           </div>
         </div>
+
+        {dashboardLiveLoading && (
+          <div className="panel" style={{ padding: 14, marginBottom: 16 }}>Loading live dashboard data...</div>
+        )}
+        {dashboardLiveError && (
+          <div className="panel" style={{ padding: 14, marginBottom: 16, color: "#b45309" }}>
+            কিছু Dashboard data load হয়নি: {dashboardLiveError}
+          </div>
+        )}
 
         <section className="stats-grid">
           {stats.map((stat) => {
@@ -11814,18 +13261,17 @@ const filteredCustomers = customers.filter((item) =>
             return (
               <div className="stat-card" key={stat.title}>
                 <div className="stat-top">
-                  <div className={`stat-icon ${stat.color}`}>
-                    <Icon size={21} />
-                  </div>
-                  <button className="more-button"><MoreHorizontal size={20} /></button>
+                  <div className={"stat-icon " + stat.color}><Icon size={21} /></div>
+                  <button className="more-button" onClick={() => setActivePage(
+                    stat.title === "Total Products" ? "Products" :
+                    stat.title === "Total Customers" ? "Customers" : "Sales Invoice History"
+                  )}><MoreHorizontal size={20} /></button>
                 </div>
                 <p className="stat-title">{stat.title}</p>
                 <h3>{stat.value}</h3>
                 <div className="stat-footer">
-                  <span className="positive-change">
-                    <TrendingUp size={14} /> {stat.change}
-                  </span>
-                  <span>vs last month</span>
+                  <span className="positive-change"><TrendingUp size={14} /> {stat.change}</span>
+                  <span>Live API</span>
                 </div>
               </div>
             );
@@ -11833,61 +13279,94 @@ const filteredCustomers = customers.filter((item) =>
         </section>
 
         <section className="analytics-grid">
-          <div className="panel chart-panel">
-            <div className="panel-header">
-              <div>
-                <h3>Sales & Purchase Analytics</h3>
-                <p>Monthly business performance</p>
-              </div>
-              <button className="date-button">2026 <ChevronDown size={15} /></button>
-            </div>
-            <div className="chart-legend">
-              <span><i className="legend-sales" /> Sales</span>
-              <span><i className="legend-purchase" /> Purchase</span>
-            </div>
-            <div className="chart-container">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <defs>
-                    <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#f47b20" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="#f47b20" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="purchaseFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6098e8" stopOpacity={0.15} />
-                      <stop offset="95%" stopColor="#6098e8" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf0f4" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#8993a4", fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#8993a4", fontSize: 12 }} />
-                  <Tooltip formatter={(value) => `à§³ ${value.toLocaleString()}`} />
-                  <Area type="monotone" dataKey="sales" stroke="#f47b20" strokeWidth={2.5} fill="url(#salesFill)" />
-                  <Area type="monotone" dataKey="purchase" stroke="#6098e8" strokeWidth={2.5} fill="url(#purchaseFill)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+        
+<div className="panel chart-panel dashboard-summary-panel">
+  <div className="panel-header">
+    <div>
+      <h3>Today's Business Summary</h3>
+      <p>Combined OWN & COMMISSION overview</p>
+    </div>
+    <span className="date-button">Today</span>
+  </div>
+
+  {/* FOUR SUMMARY CARDS */}
+  <div className="dashboard-summary-cards">
+    <div className="summary-mini-card">
+      <span>Total Sale</span>
+      <strong>{money(today.totalSale || 0)}</strong>
+    </div>
+
+    <div className="summary-mini-card">
+      <span>Cash Sale</span>
+      <strong>{money(today.cashSale || 0)}</strong>
+    </div>
+
+    <div className="summary-mini-card">
+      <span>Due Sale</span>
+      <strong>{money(today.dueSale || 0)}</strong>
+    </div>
+
+    <div className="summary-mini-card">
+      <span>Labour Payable</span>
+      <strong>{money(today.labourPayable || 0)}</strong>
+    </div>
+  </div>
+
+  {/* PRODUCT-WISE SOLD & CURRENT STOCK — KEEP AS BEFORE */}
+  <div className="dashboard-summary-columns">
+    <div className="summary-list-section">
+      <h4>Product-wise Sold</h4>
+
+      {today.productSales?.length > 0 ? (
+        today.productSales.map((item) => (
+          <div className="summary-product-row" key={item.productId}>
+            <strong>{item.productName}</strong>
+            <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
+            <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
           </div>
+        ))
+      ) : (
+        <p className="summary-empty">No product sold today</p>
+      )}
+    </div>
+
+    <div className="summary-list-section">
+      <h4>Current Stock</h4>
+
+      {today.currentProductStock?.length > 0 ? (
+        today.currentProductStock.map((item) => (
+          <div className="summary-product-row" key={item.productId}>
+            <strong>{item.productName}</strong>
+            <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
+            <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
+          </div>
+        ))
+      ) : (
+        <p className="summary-empty">No current stock</p>
+      )}
+    </div>
+  </div>
+</div>
 
           <div className="panel summary-panel">
             <div className="panel-header">
-              <div><h3>Business Summary</h3><p>Financial overview</p></div>
-              <button className="more-button"><MoreHorizontal size={20} /></button>
+              <div><h3>Business Summary</h3><p>Financial position and profit</p></div>
+              <button className="more-button" onClick={() => setActivePage("Financial Summary")}><MoreHorizontal size={20} /></button>
             </div>
             <div className="summary-item">
-              <div className="summary-icon green"><TrendingUp size={19} /></div>
-              <div className="summary-details"><span>Total Revenue</span><strong>à§³ 4,85,250</strong></div>
+              <div className="summary-icon green"><Wallet size={19} /></div>
+              <div className="summary-details"><span>Cash & Bank</span><strong>{money(position.cashAndBank)}</strong></div>
             </div>
             <div className="summary-item">
-              <div className="summary-icon blue"><ShoppingBag size={19} /></div>
-              <div className="summary-details"><span>Total Expenses</span><strong>à§³ 2,45,800</strong></div>
+              <div className="summary-icon blue"><Users size={19} /></div>
+              <div className="summary-details"><span>Customer Receivable</span><strong>{money(position.customerReceivable)}</strong></div>
             </div>
             <div className="summary-item">
-              <div className="summary-icon orange"><Wallet size={19} /></div>
-              <div className="summary-details"><span>Net Profit</span><strong className="profit-value">à§³ 2,39,450</strong></div>
+              <div className="summary-icon orange"><ShoppingBag size={19} /></div>
+              <div className="summary-details"><span>Supplier Payable</span><strong>{money(position.supplierPayable)}</strong></div>
             </div>
             <div className="profit-box">
-              <div><span>Profit Growth</span><strong>+18.6%</strong></div>
+              <div><span>Net Profit</span><strong>{money(profitLoss.netProfit)}</strong></div>
               <TrendingUp size={23} />
             </div>
           </div>
@@ -11896,24 +13375,32 @@ const filteredCustomers = customers.filter((item) =>
         <section className="bottom-grid">
           <div className="panel transactions-panel">
             <div className="panel-header">
-              <div><h3>Recent Transactions</h3><p>Latest sales and invoices</p></div>
-              <button className="text-button">View All <ArrowUpRight size={15} /></button>
+              <div><h3>Recent Transactions</h3><p>Latest real sales invoices</p></div>
+              <button className="text-button" onClick={() => setActivePage("Sales Invoice History")}>
+                View All <ArrowUpRight size={15} />
+              </button>
             </div>
             <div className="table-wrapper">
               <table>
-                <thead>
-                  <tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr>
-                </thead>
+                <thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead>
                 <tbody>
-                  {transactions.map((item) => (
-                    <tr key={item.id}>
-                      <td className="invoice-id">{item.id}</td>
-                      <td>{item.customer}</td>
-                      <td>{item.date}</td>
-                      <td className="amount">{item.amount}</td>
-                      <td><span className={`status ${item.status.toLowerCase()}`}>{item.status}</span></td>
-                    </tr>
-                  ))}
+                  {recentInvoices.length ? recentInvoices.map((item, index) => {
+                    const status = String(item.paymentStatus || item.payment_status || item.status || "Recorded");
+                    const date = item.invoiceDate ? new Date(item.invoiceDate).toLocaleDateString("en-GB") : "-";
+                    return (
+                      <tr key={item._id || item.invoiceNumber || index}>
+                        <td className="invoice-id">{item.invoiceNumber || item._id || "-"}</td>
+                        <td>{item.customerName || item.customerId?.customerName || "Walk-in Customer"}</td>
+                        <td>{date}</td>
+                        <td className="amount">{money(item.netSalesAmount ?? item.grandTotal ?? item.totalAmount)}</td>
+                        <td><span className={"status " + status.toLowerCase().replace(/\s+/g, "-")}>{status}</span></td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr><td colSpan="5" style={{ textAlign: "center", padding: 24 }}>
+                      {dashboardLiveLoading ? "Loading invoices..." : "No sales invoices found"}
+                    </td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -11924,16 +13411,22 @@ const filteredCustomers = customers.filter((item) =>
               <div><h3>Stock Alerts</h3><p>Products running low</p></div>
               <CircleAlert size={20} color="#f47b20" />
             </div>
-            <div className="stock-alert">
-              <div className="product-mini">O</div>
-              <div className="stock-info"><strong>Onion</strong><span>Wholesale product</span></div>
-              <span className="stock-qty">Low</span>
-            </div>
-            <div className="stock-alert">
-              <div className="product-mini blue-mini">P</div>
-              <div className="stock-info"><strong>Potato</strong><span>Wholesale product</span></div>
-              <span className="stock-qty">Low</span>
-            </div>
+            {lowStockProducts.length ? lowStockProducts.map((product, index) => (
+              <div className="stock-alert" key={product._id || index}>
+                <div className={"product-mini " + (index % 2 ? "blue-mini" : "")}>
+                  {String(product.productName || "?").charAt(0).toUpperCase()}
+                </div>
+                <div className="stock-info">
+                  <strong>{product.productName || "Unnamed Product"}</strong>
+                  <span>Current: {Number(product.currentStockKg || 0).toLocaleString("en-BD")} KG | Minimum: {Number(product.minimumStockKg || 0).toLocaleString("en-BD")} KG</span>
+                </div>
+                <span className="stock-qty">Low</span>
+              </div>
+            )) : (
+              <div style={{ padding: 18, textAlign: "center", color: "#64748b" }}>
+                {dashboardLiveLoading ? "Checking stock..." : "No low stock products"}
+              </div>
+            )}
             <button className="view-stock-button" onClick={() => setActivePage("Products")}>
               Manage Inventory <ArrowUpRight size={16} />
             </button>
@@ -11943,7 +13436,6 @@ const filteredCustomers = customers.filter((item) =>
     );
   }
 
- 
 function renderInventoryDashboard() {
   return (
     <>
@@ -12548,7 +14040,7 @@ function renderInventoryStockReport() {
     });
 
   const currency = (value) =>
-    `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
@@ -12580,8 +14072,8 @@ function renderInventoryStockReport() {
           <h2>{isStockIn ? "Stock In Report" : "Stock Out Report"}</h2>
           <p>
             {isStockIn
-              ? "Purchase Lot à¦…à¦¨à§à¦¯à¦¾à§Ÿà§€ Stock In à¦à¦¬à¦‚ à¦¬à¦°à§à¦¤à¦®à¦¾à¦¨ à¦®à¦œà§à¦¦à§‡à¦° à¦¹à¦¿à¦¸à¦¾à¦¬"
-              : "Sales à¦“ à¦…à¦¨à§à¦¯à¦¾à¦¨à§à¦¯ Stock Out à¦à¦¬à¦‚ à¦…à¦¬à¦¶à¦¿à¦·à§à¦Ÿ à¦®à¦œà§à¦¦à§‡à¦° à¦¹à¦¿à¦¸à¦¾à¦¬"}
+              ? "Purchase Lot অনুযায়ী Stock In এবং বর্তমান মজুদের হিসাব"
+              : "Sales ও অন্যান্য Stock Out এবং অবশিষ্ট মজুদের হিসাব"}
           </p>
         </div>
 
@@ -12771,7 +14263,7 @@ function renderCurrentStockReport() {
     });
 
   const currency = (value) =>
-    `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
       maximumFractionDigits: 2,
     })}`;
 
@@ -12793,12 +14285,12 @@ function renderCurrentStockReport() {
     {
       title: "Total Bags",
       value: number(overall.bags),
-      sub: "à¦¬à¦¸à§à¦¤à¦¾",
+      sub: "বস্তা",
     },
     {
       title: "Total KG",
       value: number(overall.weightKg),
-      sub: "à¦•à§‡à¦œà¦¿",
+      sub: "কেজি",
     },
     {
       title: "OWN Stock Value",
@@ -12822,7 +14314,7 @@ function renderCurrentStockReport() {
       <div className="page-heading">
         <div>
           <h2>Current Stock Report</h2>
-          <p>à¦¬à¦°à§à¦¤à¦®à¦¾à¦¨à§‡ à¦—à§à¦¦à¦¾à¦®à§‡ à¦¥à¦¾à¦•à¦¾ à¦…à¦¬à¦¶à¦¿à¦·à§à¦Ÿ à¦¸à§à¦Ÿà¦•à§‡à¦° à¦¹à¦¿à¦¸à¦¾à¦¬</p>
+          <p>বর্তমানে গুদামে থাকা অবশিষ্ট স্টকের হিসাব</p>
         </div>
 
         <div style={{ display: "flex", gap: 10 }}>
@@ -12993,7 +14485,7 @@ function renderCurrentStockReport() {
                   }}
                 >
                   <strong style={{ fontSize: 16 }}>
-                    {row.lotCode} â€” {row.productName}
+                    {row.lotCode} — {row.productName}
                   </strong>
 
                   <div
@@ -13049,6 +14541,7 @@ function renderCurrentStockReport() {
     </div>
   );
 }
+
 function renderPurchases() {
   const pendingProducts = products.filter(
     (p) =>
@@ -13567,7 +15060,7 @@ Purchase Management
             <div>
               <label>Number of Bags</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0"
                 step="1"
@@ -13587,7 +15080,7 @@ Purchase Management
             <div>
               <label>Total Weight (KG) *</label>
 
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -13611,7 +15104,7 @@ Purchase Management
     {!isCommissionPurchase && " *"}
   </label>
 
-  <input
+  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
     type="number"
     min="0"
     step="0.01"
@@ -13668,7 +15161,7 @@ Purchase Management
             </p>
 
             <h2 style={{ margin: "8px 0 0", color: "#f07822" }}>
-              à§³{" "}
+              ৳{" "}
               {purchaseTotalAmount.toLocaleString("en-BD", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -13777,7 +15270,7 @@ Purchase Management
     </div>
   </div>
 
-  {/* à¦à¦–à¦¾à¦¨ à¦¥à§‡à¦•à§‡ à¦†à¦ªà¦¨à¦¾à¦° à¦†à¦—à§‡à¦° PURCHASE HISTORY FILTER à¦•à§‹à¦¡ à¦šà¦²à¦¬à§‡ */}
+  {/* এখান থেকে আপনার আগের PURCHASE HISTORY FILTER কোড চলবে */}
 
 
         {/* PURCHASE HISTORY FILTER */}
@@ -13955,17 +15448,17 @@ Purchase Management
             },
             {
               title: "Purchase Amount",
-              value: `à§³ ${purchaseFilterSummary.purchaseAmount.toLocaleString("en-BD")}`,
+              value: `৳ ${purchaseFilterSummary.purchaseAmount.toLocaleString("en-BD")}`,
               color: "#2563eb",
             },
             {
               title: "Return Amount",
-              value: `à§³ ${purchaseFilterSummary.returnAmount.toLocaleString("en-BD")}`,
+              value: `৳ ${purchaseFilterSummary.returnAmount.toLocaleString("en-BD")}`,
               color: "#dc2626",
             },
             {
               title: "Net Purchase",
-              value: `à§³ ${purchaseFilterSummary.netPurchase.toLocaleString("en-BD")}`,
+              value: `৳ ${purchaseFilterSummary.netPurchase.toLocaleString("en-BD")}`,
               color: "#16a34a",
             },
           ].map((item) => (
@@ -13997,347 +15490,7 @@ Purchase Management
 
 
 
-<div
-  style={{
-    marginTop: 35,
-    marginBottom: 15,
-    padding: "16px 18px",
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderLeft: "5px solid #f97316",
-    borderRadius: 8,
-  }}
->
-  <h2
-    style={{
-      margin: 0,
-      fontSize: 21,
-      fontWeight: 800,
-      color: "#0f172a",
-    }}
-  >
-  Supplier-wise Payment Summary
-  </h2>
-
-  <p
-    style={{
-      margin: "5px 0 0",
-      fontSize: 13,
-      color: "#64748b",
-    }}
-  >
-   Supplier-wise Purchase outstanding balance
-  </p>
-</div>
-
-{/* SUPPLIER-WISE PURCHASE SUMMARY */}
-<div
-  style={{
-    marginTop: 22,
-    padding: 18,
-    background: "#fff",
-    border: "1px solid #e2e8f0",
-    borderRadius: 12,
-  }}
->
-
-
-  <div className="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>SUPPLIER NAME</th>
-          <th>TOTAL LOTS</th>
-          <th>TOTAL BAGS</th>
-          <th>PURCHASE AMOUNT</th>
-          <th>RETURN AMOUNT</th>
-          <th>NET PURCHASE</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {supplierPurchaseSummary.map((supplier) => (
-          <tr key={supplier.supplierName}>
-            <td>
-              <strong>{supplier.supplierName}</strong>
-            </td>
-            <td>{supplier.totalLots}</td>
-            <td>{supplier.totalBags.toLocaleString("en-BD")}</td>
-            <td>
-              à§³ {supplier.purchaseAmount.toLocaleString("en-BD")}
-            </td>
-            <td style={{ color: "#dc2626" }}>
-              à§³ {supplier.returnAmount.toLocaleString("en-BD")}
-            </td>
-            <td style={{ color: "#15803d", fontWeight: "bold" }}>
-              à§³ {supplier.netPurchase.toLocaleString("en-BD")}
-            </td>
-          </tr>
-        ))}
-
-        {supplierPurchaseSummary.length === 0 && (
-          <tr>
-            <td colSpan={6} style={{ textAlign: "center", padding: 20 }}>
-              No supplier purchase records found.
-            </td>
-          </tr>
-        )}
-      </tbody>
-    </table>
-
-
-  </div>
-</div>
-
-
-{/* PURCHASE HISTORY SECTION HEADING */}
-<div
-  style={{
-    marginTop: 35,
-    marginBottom: 15,
-    padding: "16px 18px",
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderLeft: "5px solid #f97316",
-    borderRadius: 8,
-  }}
->
-  <h2
-    style={{
-      margin: 0,
-      fontSize: 21,
-      fontWeight: 800,
-      color: "#0f172a",
-    }}
-  >
-  Supplier-wise Payment Summary
-  </h2>
-
-  <p
-    style={{
-      margin: "5px 0 0",
-      fontSize: 13,
-      color: "#64748b",
-    }}
-  >
-   Supplier-wise payment and current outstanding balance
-  </p>
-</div>
-{/* SUPPLIER-WISE PAYMENT SUMMARY */}
-<div style={{ marginTop: 25 }}>
-  
-
-  {purchasePaymentReportLoading ? (
-    <p>Payment Report Loading...</p>
-  ) : (
-    <div className="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th>SL</th>
-            <th>Supplier Name</th>
-            <th>Total Payment</th>
-            <th>Current Ledger Balance</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {supplierPaymentSummary.length === 0 ? (
-            <tr>
-              <td colSpan={4} style={{ textAlign: "center" }}>
-                No Payment Found
-              </td>
-            </tr>
-          ) : (
-            supplierPaymentSummary.map((supplier, index) => (
-              <tr key={supplier.supplierId}>
-                <td>{index + 1}</td>
-                <td>{supplier.supplierName}</td>
-                <td>
-                  à§³{supplier.totalPayment.toLocaleString("en-BD")}
-                </td>
-                <td>
-                  à§³{supplier.currentBalance.toLocaleString("en-BD")}
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-
-        <tfoot>
-          <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
-            <td colSpan={2}>Grand Total</td>
-            <td>
-              à§³{supplierPaymentSummary
-                .reduce((sum, item) => sum + item.totalPayment, 0)
-                .toLocaleString("en-BD")}
-            </td>
-            <td>â€”</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  )}
-</div>
-
-
-{/* PURCHASE HISTORY SECTION HEADING */}
-<div
-  style={{
-    marginTop: 35,
-    marginBottom: 15,
-    padding: "16px 18px",
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderLeft: "5px solid #f97316",
-    borderRadius: 8,
-  }}
->
-  <h2
-    style={{
-      margin: 0,
-      fontSize: 21,
-      fontWeight: 800,
-      color: "#0f172a",
-    }}
-  >
-    Supplier Outstanding Report
-  </h2>
-
-  <p
-    style={{
-      margin: "5px 0 0",
-      fontSize: 13,
-      color: "#64748b",
-    }}
-  >
-   Supplier-wise purchase, payment and current outstanding balance
-  </p>
-</div>
-{/* SUPPLIER OUTSTANDING REPORT */}
-<div style={{ marginTop: 30 }}>
- 
-
- 
-
-  <div className="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>SL</th>
-          <th>Supplier Name</th>
-          <th>Address</th>
-          <th>Opening Balance</th>
-          <th>Total Purchase</th>
-          <th>Purchase Return</th>
-          <th>Total Payment</th>
-          <th>Current Outstanding</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {supplierOutstandingSummary.length === 0 ? (
-          <tr>
-            <td colSpan={8} style={{ textAlign: "center", padding: 20 }}>
-              No supplier data found
-            </td>
-          </tr>
-        ) : (
-          supplierOutstandingSummary.map((supplier, index) => (
-            <tr key={supplier.supplierId}>
-              <td>{index + 1}</td>
-              <td style={{ fontWeight: 600 }}>
-                {supplier.supplierName}
-              </td>
-              <td>{supplier.address || "â€”"}</td>
-              <td>
-                {supplier.openingBalance.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td>
-                {supplier.totalPurchase.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td>
-                {supplier.totalReturn.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td>
-                {supplier.totalPayment.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td
-                style={{
-                  fontWeight: 700,
-                  color:
-                    supplier.currentBalance > 0
-                      ? "#dc2626"
-                      : supplier.currentBalance < 0
-                      ? "#16a34a"
-                      : "#64748b",
-                }}
-              >
-                {supplier.currentBalance.toLocaleString("en-BD", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-                <div style={{ fontSize: 10 }}>
-                  {supplier.currentBalance > 0
-                    ? "Payable"
-                    : supplier.currentBalance < 0
-                    ? "Advance"
-                    : "Settled"}
-                </div>
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-
-      <tfoot>
-        <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
-          <td colSpan={3}>Grand Total</td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.openingBalance, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.totalPurchase, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.totalReturn, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.totalPayment, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-          <td>
-            {supplierOutstandingSummary
-              .reduce((sum, item) => sum + item.currentBalance, 0)
-              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-        </tr>
-      </tfoot>
-    </table>
-  </div>
-</div>
-
-
-{/* PURCHASE HISTORY SECTION HEADING */}
+{/* SUPPLIER PAYMENT SUMMARY HEADING */}
 <div
   style={{
     marginTop: 35,
@@ -14450,20 +15603,20 @@ Purchase Management
                       </td>
 
                       <td>
-                        à§³ {Number(lot.purchasePricePerKg || 0).toLocaleString("en-BD")}
+                        ৳ {Number(lot.purchasePricePerKg || 0).toLocaleString("en-BD")}
                       </td>
 
                       <td>
-                        à§³ {purchaseAmount.toLocaleString("en-BD")}
+                        ৳ {purchaseAmount.toLocaleString("en-BD")}
                       </td>
 
                       <td style={{ color: "#dc2626" }}>
-                        à§³ {returnAmount.toLocaleString("en-BD")}
+                        ৳ {returnAmount.toLocaleString("en-BD")}
                       </td>
 
                       <td>
                         <strong style={{ color: "#15803d" }}>
-                          à§³ {netPurchase.toLocaleString("en-BD")}
+                          ৳ {netPurchase.toLocaleString("en-BD")}
                         </strong>
                       </td>
 
@@ -14573,15 +15726,15 @@ Purchase Management
     </td>
 
     <td style={{ color: "#2563eb" }}>
-      à§³ {purchaseGrandTotal.purchaseAmount.toLocaleString("en-BD")}
+      ৳ {purchaseGrandTotal.purchaseAmount.toLocaleString("en-BD")}
     </td>
 
     <td style={{ color: "#dc2626" }}>
-      à§³ {purchaseGrandTotal.returnAmount.toLocaleString("en-BD")}
+      ৳ {purchaseGrandTotal.returnAmount.toLocaleString("en-BD")}
     </td>
 
     <td style={{ color: "#15803d" }}>
-      à§³ {purchaseGrandTotal.netPurchase.toLocaleString("en-BD")}
+      ৳ {purchaseGrandTotal.netPurchase.toLocaleString("en-BD")}
     </td>
 
     <td colSpan={4}></td>
@@ -14591,10 +15744,358 @@ Purchase Management
             </table>
           </div>
         )}
+
+
+{/* PURCHASE HISTORY SECTION HEADING */}
+<div
+  style={{
+    marginTop: 35,
+    marginBottom: 15,
+    padding: "16px 18px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderLeft: "5px solid #f97316",
+    borderRadius: 8,
+  }}
+>
+  <h2
+    style={{
+      margin: 0,
+      fontSize: 21,
+      fontWeight: 800,
+      color: "#0f172a",
+    }}
+  >
+  Supplier-wise Payment Summary
+  </h2>
+
+  <p
+    style={{
+      margin: "5px 0 0",
+      fontSize: 13,
+      color: "#64748b",
+    }}
+  >
+   Supplier-wise payment and current outstanding balance
+  </p>
+</div>
+{/* SUPPLIER-WISE PAYMENT SUMMARY */}
+<div style={{ marginTop: 25 }}>
+  
+
+  {purchasePaymentReportLoading ? (
+    <p>Payment Report Loading...</p>
+  ) : (
+    <div className="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>SL</th>
+            <th>Supplier Name</th>
+            <th>Total Payment</th>
+            <th>Current Ledger Balance</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {supplierPaymentSummary.length === 0 ? (
+            <tr>
+              <td colSpan={4} style={{ textAlign: "center" }}>
+                No Payment Found
+              </td>
+            </tr>
+          ) : (
+            supplierPaymentSummary.map((supplier, index) => (
+              <tr key={supplier.supplierId}>
+                <td>{index + 1}</td>
+                <td>{supplier.supplierName}</td>
+                <td>
+                  ৳{supplier.totalPayment.toLocaleString("en-BD")}
+                </td>
+                <td>
+                  ৳{supplier.currentBalance.toLocaleString("en-BD")}
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+
+        <tfoot>
+          <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
+            <td colSpan={2}>Grand Total</td>
+            <td>
+              ৳{supplierPaymentSummary
+                .reduce((sum, item) => sum + item.totalPayment, 0)
+                .toLocaleString("en-BD")}
+            </td>
+            <td>—</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  )}
+</div>
+
+
+
+
+<div
+  style={{
+    marginTop: 35,
+    marginBottom: 15,
+    padding: "16px 18px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderLeft: "5px solid #f97316",
+    borderRadius: 8,
+  }}
+>
+  <h2
+    style={{
+      margin: 0,
+      fontSize: 21,
+      fontWeight: 800,
+      color: "#0f172a",
+    }}
+  >
+  Supplier-wise Purchase Summary
+  </h2>
+
+  <p
+    style={{
+      margin: "5px 0 0",
+      fontSize: 13,
+      color: "#64748b",
+    }}
+  >
+   Supplier-wise purchase, return and net purchase summary
+  </p>
+</div>
+
+{/* SUPPLIER-WISE PURCHASE SUMMARY */}
+<div
+  style={{
+    marginTop: 22,
+    padding: 18,
+    background: "#fff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 12,
+  }}
+>
+
+
+  <div className="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>SUPPLIER NAME</th>
+          <th>TOTAL LOTS</th>
+          <th>TOTAL BAGS</th>
+          <th>PURCHASE AMOUNT</th>
+          <th>RETURN AMOUNT</th>
+          <th>NET PURCHASE</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {supplierPurchaseSummary.map((supplier) => (
+          <tr key={supplier.supplierName}>
+            <td>
+              <strong>{supplier.supplierName}</strong>
+            </td>
+            <td>{supplier.totalLots}</td>
+            <td>{supplier.totalBags.toLocaleString("en-BD")}</td>
+            <td>
+              ৳ {supplier.purchaseAmount.toLocaleString("en-BD")}
+            </td>
+            <td style={{ color: "#dc2626" }}>
+              ৳ {supplier.returnAmount.toLocaleString("en-BD")}
+            </td>
+            <td style={{ color: "#15803d", fontWeight: "bold" }}>
+              ৳ {supplier.netPurchase.toLocaleString("en-BD")}
+            </td>
+          </tr>
+        ))}
+
+        {supplierPurchaseSummary.length === 0 && (
+          <tr>
+            <td colSpan={6} style={{ textAlign: "center", padding: 20 }}>
+              No supplier purchase records found.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+
+
+  </div>
+</div>
+
+
+
+
+{/* PURCHASE HISTORY SECTION HEADING */}
+<div
+  style={{
+    marginTop: 35,
+    marginBottom: 15,
+    padding: "16px 18px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderLeft: "5px solid #f97316",
+    borderRadius: 8,
+  }}
+>
+  <h2
+    style={{
+      margin: 0,
+      fontSize: 21,
+      fontWeight: 800,
+      color: "#0f172a",
+    }}
+  >
+    Supplier Outstanding Report
+  </h2>
+
+  <p
+    style={{
+      margin: "5px 0 0",
+      fontSize: 13,
+      color: "#64748b",
+    }}
+  >
+   Supplier-wise purchase, payment and current outstanding balance
+  </p>
+</div>
+{/* SUPPLIER OUTSTANDING REPORT */}
+<div style={{ marginTop: 30 }}>
+ 
+
+ 
+
+  <div className="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>SL</th>
+          <th>Supplier Name</th>
+          <th>Address</th>
+          <th>Opening Balance</th>
+          <th>Total Purchase</th>
+          <th>Purchase Return</th>
+          <th>Total Payment</th>
+          <th>Current Outstanding</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {supplierOutstandingSummary.length === 0 ? (
+          <tr>
+            <td colSpan={8} style={{ textAlign: "center", padding: 20 }}>
+              No supplier data found
+            </td>
+          </tr>
+        ) : (
+          supplierOutstandingSummary.map((supplier, index) => (
+            <tr key={supplier.supplierId}>
+              <td>{index + 1}</td>
+              <td style={{ fontWeight: 600 }}>
+                {supplier.supplierName}
+              </td>
+              <td>{supplier.address || "—"}</td>
+              <td>
+                {supplier.openingBalance.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td>
+                {supplier.totalPurchase.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td>
+                {supplier.totalReturn.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td>
+                {supplier.totalPayment.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td
+                style={{
+                  fontWeight: 700,
+                  color:
+                    supplier.currentBalance > 0
+                      ? "#dc2626"
+                      : supplier.currentBalance < 0
+                      ? "#16a34a"
+                      : "#64748b",
+                }}
+              >
+                {supplier.currentBalance.toLocaleString("en-BD", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                <div style={{ fontSize: 10 }}>
+                  {supplier.currentBalance > 0
+                    ? "Payable"
+                    : supplier.currentBalance < 0
+                    ? "Advance"
+                    : "Settled"}
+                </div>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+
+      <tfoot>
+        <tr style={{ fontWeight: 700, background: "#fff7ed" }}>
+          <td colSpan={3}>Grand Total</td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.openingBalance, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.totalPurchase, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.totalReturn, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.totalPayment, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td>
+            {supplierOutstandingSummary
+              .reduce((sum, item) => sum + item.currentBalance, 0)
+              .toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+
       </div>
     </div>
   );
 }
+
+
 
 // ========================================
 // DAILY STOCK CHECKING PAGE
@@ -14775,7 +16276,7 @@ function renderDailyStockChecking() {
             fontWeight: 600,
           }}
         >
-          {dailyStockLoading ? "Loading..." : "â†» Refresh"}
+          {dailyStockLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -14837,7 +16338,7 @@ function renderDailyStockChecking() {
 
           <div style={{ fontSize: 14, fontWeight: 750 }}>
             {dailyStockConfirmed
-              ? "âœ“ Confirmed"
+              ? "✓ Confirmed"
               : dailyStockSaved
               ? "â— Saved"
               : "â— Not Saved"}
@@ -15093,7 +16594,7 @@ function renderDailyStockChecking() {
                       </td>
 
                       <td style={{ padding: 10, textAlign: "center" }}>
-                        <input
+                        <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                           type="number"
                           min="0"
                           step="1"
@@ -15275,7 +16776,7 @@ function renderDailyStockChecking() {
                 {dailyStockConfirming
                   ? "Confirming..."
                   : dailyStockConfirmed
-                  ? "âœ“ Confirmed"
+                  ? "✓ Confirmed"
                   : "Confirm Adjustment"}
               </button>
             </div>
@@ -15299,7 +16800,7 @@ function renderStockTransactionHistory() {
     });
 
   const currency = (value) =>
-    `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
@@ -15382,7 +16883,7 @@ function renderStockTransactionHistory() {
         <title>Stock Transaction History</title>
         <style>
           body {
-            font-family: Arial, sans-serif;
+          font-family: "Noto Sans Bengali", "SolaimanLipi", sans-serif;
             padding: 20px;
             color: #111827;
           }
@@ -15851,7 +17352,7 @@ function renderCommissionManagement() {
                   cursor: "pointer",
                 }}
               >
-                âœ•
+                ✕
               </button>
             </div>
 
@@ -16009,7 +17510,7 @@ function renderCommissionManagement() {
                               key={field}
                               style={{ padding: 6 }}
                             >
-                              <input
+                              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                                 type="number"
                                 min="0"
                                 step="any"
@@ -16073,7 +17574,7 @@ function renderCommissionManagement() {
                               cursor: "pointer",
                             }}
                           >
-                            âœ•
+                            ✕
                           </button>
                         </td>
                       </tr>
@@ -16105,7 +17606,7 @@ function renderCommissionManagement() {
               >
                 Invoice Bags: {commissionTotalBags} / Required Bags:{" "}
                 {commissionExpectedBags}
-                {" â€” "}
+                {" — "}
                 {commissionBagsMatch
                   ? "Bags Matched"
                   : "Bags Not Matched"}
@@ -16166,7 +17667,7 @@ function renderCommissionManagement() {
                       {label}
                     </label>
 
-                    <input
+                    <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                       type="number"
                       min="0"
                       step="any"
@@ -16410,7 +17911,7 @@ function renderCommissionManagement() {
             opacity: commissionLoading ? 0.6 : 1,
           }}
         >
-          {commissionLoading ? "Loading..." : "â†» Refresh"}
+          {commissionLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -16619,7 +18120,7 @@ function renderCommissionManagement() {
                 color: "#94a3b8",
               }}
             >
-              ðŸ“‹
+              📋
             </div>
 
             <div
@@ -16880,7 +18381,7 @@ function renderCommissionHistory() {
             opacity: commissionHistoryLoading ? 0.6 : 1,
           }}
         >
-          {commissionHistoryLoading ? "Loading..." : "â†» Refresh"}
+          {commissionHistoryLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -17068,7 +18569,7 @@ function renderCommissionHistory() {
 
                       {["bags", "weightKg", "ratePerKg"].map((field) => (
                         <td key={field} style={{ padding: 6 }}>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             step="any"
@@ -17150,7 +18651,7 @@ function renderCommissionHistory() {
                     {label}
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="any"
@@ -17322,7 +18823,7 @@ function renderCommissionHistory() {
           </div>
         ) : commissionInvoices.length === 0 ? (
           <div style={{ padding: "45px 15px", textAlign: "center" }}>
-            <div style={{ fontSize: 30, marginBottom: 10 }}>ðŸ“‹</div>
+            <div style={{ fontSize: 30, marginBottom: 10 }}>📋</div>
 
             <div
               style={{
@@ -17586,7 +19087,7 @@ function renderCommissionReports() {
             opacity: commissionReportsLoading ? 0.7 : 1,
           }}
         >
-          {commissionReportsLoading ? "Loading..." : "â†» Refresh Reports"}
+          {commissionReportsLoading ? "Loading..." : "↻ Refresh Reports"}
         </button>
       </div>
 
@@ -17878,7 +19379,7 @@ function renderCommissionReports() {
     cursor: "pointer",
   }}
 >
-  â†» Reset Filters
+  ↻ Reset Filters
 </button>
     </div>
   </div>
@@ -18051,7 +19552,7 @@ function renderCommissionReports() {
       cursor: "pointer",
     }}
   >
-    ðŸ–¨ Print Report
+    🖨 Print Report
   </button>
 </div>
 
@@ -18396,39 +19897,23 @@ return (
   <>
     <div className="panel" style={{ padding: 16, background: "#f8fafc" }}>
       {/* PAGE HEADER */}
-      <div style={{
-        marginTop: 8,
-        marginBottom: 16,
-        padding: "16px 20px",
-        background: "#172554",
-        borderRadius: 10,
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-        flexWrap: "wrap",
-        color: "#fff",
-        boxShadow: "0 3px 10px rgba(15,23,42,.12)",
-      }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800 }}>
-            Sales Management
-          </h2>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#cbd5e1" }}>
-            Sales invoice management and customer transactions
-          </p>
-        </div>
+      <div>
+      
 
      {activePage !== "Sales Collection" &&
   activePage !== "Customer Payment" && (
-  <button
-    type="button"
-    className="primary-button"
-    onClick={openSalesForm}
-    style={{ background: "#f97316", borderColor: "#f97316" }}
-  >
-    <Plus size={17} /> New Sales Invoice
-  </button>
+<button
+  type="button"
+  className="primary-button"
+  onClick={openSalesForm}
+  style={{
+    background: "#f97316",
+    borderColor: "#f97316",
+    marginLeft: "auto",
+  }}
+>
+  <Plus size={17} /> New Sales Invoice
+</button>
 )}
 
 {(activePage === "Sales Collection" ||
@@ -18475,7 +19960,7 @@ return (
         fontSize: 17,
         fontWeight: 800,
       }}>
-        ðŸ’° Receive Customer Payment
+        💰 Receive Customer Payment
       </h3>
 
       {/* CUSTOMER SEARCH */}
@@ -18569,7 +20054,7 @@ return (
                   }}>
                     {customer.mobile || ""}
                     {customer.companyName
-                      ? ` â€¢ ${customer.companyName}`
+                      ? ` • ${customer.companyName}`
                       : ""}
                   </div>
                 </button>
@@ -18624,7 +20109,7 @@ return (
                 color: "#dc2626",
                 marginTop: 3,
               }}>
-                à§³ {Number(
+                ৳ {Number(
                   selectedCollectionCustomer.currentBalance || 0
                 ).toLocaleString("en-BD")}
               </div>
@@ -18648,9 +20133,9 @@ return (
             color: "#475569",
             marginBottom: 6,
           }}>
-            Collection Amount (à§³) *
+            Collection Amount (৳) *
           </label>
-          <input
+          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
             type="number"
             min="0.01"
             step="0.01"
@@ -18737,7 +20222,7 @@ return (
         <option key={account._id} value={account._id}>
           {account.accountName}
           {account.bankName ? ` - ${account.bankName}` : ""}
-          {" | Balance: à§³"}
+          {" | Balance: ৳"}
           {Number(account.currentBalance || 0).toLocaleString("en-BD")}
         </option>
       ))}
@@ -18752,8 +20237,8 @@ return (
             marginTop: 5,
           }}
         >
-          à¦à¦‡ Payment Method-à¦à¦° à¦•à§‹à¦¨à§‹ Active Account à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
-          Account Management à¦¥à§‡à¦•à§‡ Account à¦¤à§ˆà¦°à¦¿ à¦•à¦°à§à¦¨à¥¤
+          এই Payment Method-এর কোনো Active Account পাওয়া যায়নি।
+          Account Management থেকে Account তৈরি করুন।
         </p>
       )}
   </div>
@@ -18884,7 +20369,7 @@ return (
             cursor: collectionLoading ? "not-allowed" : "pointer",
           }}
         >
-          {collectionLoading ? "Processing..." : "ðŸ’° Collect Payment"}
+          {collectionLoading ? "Processing..." : "💰 Collect Payment"}
         </button>
       </div>
     </div>
@@ -18927,7 +20412,7 @@ return (
             cursor: "pointer",
           }}
         >
-          {collectionHistoryLoading ? "Loading..." : "â†» Load History"}
+          {collectionHistoryLoading ? "Loading..." : "↻ Load History"}
         </button>
       </div>
 
@@ -18948,7 +20433,7 @@ return (
           borderRadius: 7,
           fontSize: 13,
         }}>
-          No collection records found. Load History à¦šà¦¾à¦ªà§à¦¨à¥¤
+          No collection records found. Load History চাপুন।
         </div>
       ) : (
         <div style={{ overflowX: "auto" }}>
@@ -19019,7 +20504,7 @@ return (
                     color: "#0f766e",
                     whiteSpace: "nowrap",
                   }}>
-                    à§³ {Number(item.amount || item.credit || 0).toLocaleString("en-BD")}
+                    ৳ {Number(item.amount || item.credit || 0).toLocaleString("en-BD")}
                   </td>
 
                   <td style={{ padding: 10 }}>
@@ -19112,7 +20597,7 @@ return (
               }}
               style={{ padding: "7px 12px", border: "1px solid #2563eb", borderRadius: 7, background: "#2563eb", color: "#fff", fontWeight: 700, cursor: "pointer" }}
             >
-              ðŸ–¨ï¸ Print
+              🖨️ Print
             </button>
           </div>
         </div>
@@ -19129,19 +20614,19 @@ return (
               title: "Today's Invoices",
               value: salesDashboard.today.invoices,
               color: "#2563eb",
-              icon: "ðŸ“„",
+              icon: "📄",
             },
             {
               title: "Today's Sales",
-              value: `à§³ ${Number(salesDashboard.today.netSales || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.today.netSales || 0).toLocaleString("en-BD")}`,
               color: "#ea580c",
-              icon: "ðŸ’°",
+              icon: "💰",
             },
             {
               title: "Today's Bags",
               value: Number(salesDashboard.today.bags || 0).toLocaleString("en-BD"),
               color: "#16a34a",
-              icon: "ðŸ“¦",
+              icon: "📦",
             },
             {
               title: "Today's Weight KG",
@@ -19151,19 +20636,19 @@ return (
             },
             {
               title: "Today's OWN Profit",
-              value: `à§³ ${Number(salesDashboard.today.ownProfit || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.today.ownProfit || 0).toLocaleString("en-BD")}`,
               color: "#16a34a",
-              icon: "ðŸ“ˆ",
+              icon: "📈",
             },
             {
               title: "Today's Paid",
-              value: `à§³ ${Number(salesDashboard.today.paid || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.today.paid || 0).toLocaleString("en-BD")}`,
               color: "#0891b2",
-              icon: "ðŸ’µ",
+              icon: "💵",
             },
             {
               title: "Daily Sale Due",
-              value: `à§³ ${Number(salesDashboard.today.saleDue || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.today.saleDue || 0).toLocaleString("en-BD")}`,
               color: "#dc2626",
               icon: "âš ï¸",
             },
@@ -19224,13 +20709,13 @@ return (
               title: "Total Invoices",
               value: salesDashboard.overall.totalInvoices,
               color: "#2563eb",
-              icon: "ðŸ“„",
+              icon: "📄",
             },
             {
               title: "Net Bags Sold",
               value: Number(salesDashboard.overall.netBags || 0).toLocaleString("en-BD"),
               color: "#16a34a",
-              icon: "ðŸ“¦",
+              icon: "📦",
             },
             {
               title: "Net Weight KG",
@@ -19240,25 +20725,25 @@ return (
             },
             {
               title: "Net Sales",
-              value: `à§³ ${Number(salesDashboard.overall.netSales || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.overall.netSales || 0).toLocaleString("en-BD")}`,
               color: "#ea580c",
-              icon: "ðŸ’°",
+              icon: "💰",
             },
             {
               title: "Total OWN Profit",
-              value: `à§³ ${Number(salesDashboard.overall.ownProfit || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.overall.ownProfit || 0).toLocaleString("en-BD")}`,
               color: "#16a34a",
-              icon: "ðŸ“ˆ",
+              icon: "📈",
             },
             {
               title: "Total Paid",
-              value: `à§³ ${Number(salesDashboard.overall.totalPaid || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.overall.totalPaid || 0).toLocaleString("en-BD")}`,
               color: "#0891b2",
-              icon: "ðŸ’µ",
+              icon: "💵",
             },
             {
               title: "Current Due",
-              value: `à§³ ${Number(salesDashboard.overall.currentDue || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.overall.currentDue || 0).toLocaleString("en-BD")}`,
               color: "#dc2626",
               icon: "âš ï¸",
             },
@@ -19321,17 +20806,17 @@ return (
             },
             {
               title: "Return Amount",
-              value: `à§³ ${Number(salesDashboard.returns.returnAmount || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.returns.returnAmount || 0).toLocaleString("en-BD")}`,
               color: "#dc2626",
             },
             {
               title: "Amount Adjusted",
-              value: `à§³ ${Number(salesDashboard.returns.amountAdjusted || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.returns.amountAdjusted || 0).toLocaleString("en-BD")}`,
               color: "#2563eb",
             },
             {
               title: "Refund Amount",
-              value: `à§³ ${Number(salesDashboard.returns.refundAmount || 0).toLocaleString("en-BD")}`,
+              value: `৳ ${Number(salesDashboard.returns.refundAmount || 0).toLocaleString("en-BD")}`,
               color: "#7c3aed",
             },
             {
@@ -19470,7 +20955,7 @@ return (
                       return (
                         <div
                           key={item.date}
-                          title={`${item.date}\nNet Sales: à§³ ${sales.toLocaleString("en-BD")}\nReturns: à§³ ${Number(item.returns || 0).toLocaleString("en-BD")}\nInvoices: ${item.invoices}`}
+                          title={`${item.date}\nNet Sales: ৳ ${sales.toLocaleString("en-BD")}\nReturns: ৳ ${Number(item.returns || 0).toLocaleString("en-BD")}\nInvoices: ${item.invoices}`}
                           style={{
                             flex: "1 0 22px",
                             minWidth: salesDashboardPeriod === "30" ? 16 : 30,
@@ -19570,7 +21055,7 @@ return (
         background: "#fff",
         borderRadius: 9,
       }}>
-        Dashboard data à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤ Refresh à¦•à¦°à§à¦¨à¥¤
+        Dashboard data পাওয়া যায়নি। Refresh করুন।
         <div style={{ marginTop: 10 }}>
           <button
             type="button"
@@ -19718,7 +21203,7 @@ return (
               <strong style={{ fontSize: 17, color: "#172554" }}>
                 {isCount
                   ? Number(value || 0).toLocaleString("en-BD")
-                  : `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+                  : `৳ ${Number(value || 0).toLocaleString("en-BD", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}`}
@@ -19763,10 +21248,10 @@ return (
                           {row.address || "-"}
                         </td>
                         <td>{row.invoiceNumber || "-"}</td>
-                        <td>à§³ {Number(row.saleAmount || 0).toLocaleString("en-BD")}</td>
-                        <td>à§³ {Number(row.paidAmount || 0).toLocaleString("en-BD")}</td>
-                        <td>à§³ {Number(row.dueAmount || 0).toLocaleString("en-BD")}</td>
-                        <td>à§³ {Number(row.profit || 0).toLocaleString("en-BD")}</td>
+                        <td>৳ {Number(row.saleAmount || 0).toLocaleString("en-BD")}</td>
+                        <td>৳ {Number(row.paidAmount || 0).toLocaleString("en-BD")}</td>
+                        <td>৳ {Number(row.dueAmount || 0).toLocaleString("en-BD")}</td>
+                        <td>৳ {Number(row.profit || 0).toLocaleString("en-BD")}</td>
                         <td>
                           <button
                             type="button"
@@ -19807,12 +21292,12 @@ return (
                                       <td>{item.productName || "-"}</td>
                                       <td>{Number(item.netBags ?? item.bags ?? 0)}</td>
                                       <td>{Number(item.netWeightKg ?? item.weightKg ?? 0).toLocaleString("en-BD")}</td>
-                                      <td>à§³ {Number(item.rate || 0).toLocaleString("en-BD")}</td>
-                                      <td>à§³ {Number(item.commission || 0).toLocaleString("en-BD")}</td>
-                                      <td>à§³ {Number(item.labour || 0).toLocaleString("en-BD")}</td>
-                                      <td>à§³ {Number(item.saleAmount || 0).toLocaleString("en-BD")}</td>
-                                      <td>à§³ {Number(item.returnAmount || 0).toLocaleString("en-BD")}</td>
-                                      <td>à§³ {Number(item.profit || 0).toLocaleString("en-BD")}</td>
+                                      <td>৳ {Number(item.rate || 0).toLocaleString("en-BD")}</td>
+                                      <td>৳ {Number(item.commission || 0).toLocaleString("en-BD")}</td>
+                                      <td>৳ {Number(item.labour || 0).toLocaleString("en-BD")}</td>
+                                      <td>৳ {Number(item.saleAmount || 0).toLocaleString("en-BD")}</td>
+                                      <td>৳ {Number(item.returnAmount || 0).toLocaleString("en-BD")}</td>
+                                      <td>৳ {Number(item.profit || 0).toLocaleString("en-BD")}</td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -19872,12 +21357,12 @@ return (
                     <td>{Number(row.soldWeightKg || 0).toLocaleString("en-BD")}</td>
                     <td>{Number(row.returnedWeightKg || 0).toLocaleString("en-BD")}</td>
                     <td>{Number(row.netWeightKg || 0).toLocaleString("en-BD")}</td>
-                    <td>à§³ {Number(row.saleAmount || 0).toLocaleString("en-BD")}</td>
-                    <td>à§³ {Number(row.returnAmount || 0).toLocaleString("en-BD")}</td>
-                    <td>à§³ {Number(row.netSaleAmount || 0).toLocaleString("en-BD")}</td>
-                    <td>à§³ {Number(row.commission || 0).toLocaleString("en-BD")}</td>
-                    <td>à§³ {Number(row.labour || 0).toLocaleString("en-BD")}</td>
-                    <td>à§³ {Number(row.profit || 0).toLocaleString("en-BD")}</td>
+                    <td>৳ {Number(row.saleAmount || 0).toLocaleString("en-BD")}</td>
+                    <td>৳ {Number(row.returnAmount || 0).toLocaleString("en-BD")}</td>
+                    <td>৳ {Number(row.netSaleAmount || 0).toLocaleString("en-BD")}</td>
+                    <td>৳ {Number(row.commission || 0).toLocaleString("en-BD")}</td>
+                    <td>৳ {Number(row.labour || 0).toLocaleString("en-BD")}</td>
+                    <td>৳ {Number(row.profit || 0).toLocaleString("en-BD")}</td>
                   </tr>
                 ))}
 
@@ -19926,7 +21411,7 @@ return (
             }}>
               <div style={{ fontSize: 11, color: "#64748b" }}>{label}</div>
               <strong style={{ fontSize: 17, color: "#172554" }}>
-                à§³ {Number(ownSalesReport.summary?.[key] || 0).toLocaleString("en-BD")}
+                ৳ {Number(ownSalesReport.summary?.[key] || 0).toLocaleString("en-BD")}
               </strong>
             </div>
           ))}
@@ -20004,10 +21489,10 @@ return (
                       <td>{Number(row.returnedBags || 0)}</td>
                       <td>{Number(row.netBags || 0)}</td>
                       <td>{Number(row.netWeightKg || 0).toLocaleString("en-BD")}</td>
-                      <td>à§³ {Number(row.grossSales || 0).toLocaleString("en-BD")}</td>
-                      <td>à§³ {Number(row.returnAmount || 0).toLocaleString("en-BD")}</td>
-                      <td>à§³ {Number(row.netSales || 0).toLocaleString("en-BD")}</td>
-                      <td>à§³ {Number(row.netProfit || 0).toLocaleString("en-BD")}</td>
+                      <td>৳ {Number(row.grossSales || 0).toLocaleString("en-BD")}</td>
+                      <td>৳ {Number(row.returnAmount || 0).toLocaleString("en-BD")}</td>
+                      <td>৳ {Number(row.netSales || 0).toLocaleString("en-BD")}</td>
+                      <td>৳ {Number(row.netProfit || 0).toLocaleString("en-BD")}</td>
                     </tr>
 
                     {isTimeGroupedReport && isGroupExpanded && (
@@ -20015,7 +21500,7 @@ return (
                         <td colSpan={9} style={{ padding: 12, background: "#f8fafc" }}>
                           {invoiceDetails.length === 0 ? (
                             <p style={{ margin: 4, color: "#64748b", fontSize: 12 }}>
-                              à¦à¦‡ Group-à¦ à¦•à§‹à¦¨à§‹ Single Sale Invoice à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+                              এই Group-এ কোনো Single Sale Invoice পাওয়া যায়নি।
                             </p>
                           ) : (
                             <div style={{ overflowX: "auto" }}>
@@ -20057,9 +21542,9 @@ const invoiceProfit = (invoice.items || []).reduce(
                                           <td>{invoice.invoiceNumber || "-"}</td>
                                           <td>{invoice.customerName || "-"}</td>
                                           <td>{(invoice.items || []).length}</td>
-                                        <td>à§³ {invoiceSaleAmount.toLocaleString("en-BD", { maximumFractionDigits: 2 })}</td>
-                                         <td>à§³ {invoiceTotalCost.toLocaleString("en-BD", { maximumFractionDigits: 2 })}</td>
-                                        <td>à§³ {invoiceProfit.toLocaleString("en-BD", { maximumFractionDigits: 2 })}</td>
+                                        <td>৳ {invoiceSaleAmount.toLocaleString("en-BD", { maximumFractionDigits: 2 })}</td>
+                                         <td>৳ {invoiceTotalCost.toLocaleString("en-BD", { maximumFractionDigits: 2 })}</td>
+                                        <td>৳ {invoiceProfit.toLocaleString("en-BD", { maximumFractionDigits: 2 })}</td>
                                           <td>
                                             <button
                                               type="button"
@@ -20097,12 +21582,12 @@ const invoiceProfit = (invoice.items || []).reduce(
                                                         <td>{item.productName || "-"}</td>
                                                         <td>{Number(item.bags || 0).toLocaleString("en-BD")}</td>
                                                         <td>{Number(item.weightKg || 0).toLocaleString("en-BD")}</td>
-                                                        <td>à§³ {Number(item.rate || 0).toLocaleString("en-BD")}</td>
-                                                        <td>à§³ {Number(item.productTotal || 0).toLocaleString("en-BD")}</td>
-                                                        <td>à§³ {Number(item.commission || 0).toLocaleString("en-BD")}</td>
-                                                        <td>à§³ {Number(item.labour || 0).toLocaleString("en-BD")}</td>
-                                                       <td>à§³ {Number(item.cost || 0).toLocaleString("en-BD")}</td>
-                                                        <td>à§³ {Number(item.profit || 0).toLocaleString("en-BD")}</td>
+                                                        <td>৳ {Number(item.rate || 0).toLocaleString("en-BD")}</td>
+                                                        <td>৳ {Number(item.productTotal || 0).toLocaleString("en-BD")}</td>
+                                                        <td>৳ {Number(item.commission || 0).toLocaleString("en-BD")}</td>
+                                                        <td>৳ {Number(item.labour || 0).toLocaleString("en-BD")}</td>
+                                                       <td>৳ {Number(item.cost || 0).toLocaleString("en-BD")}</td>
+                                                        <td>৳ {Number(item.profit || 0).toLocaleString("en-BD")}</td>
                                                       </tr>
                                                     ))}
                                                   </tbody>
@@ -20128,7 +21613,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               {(!ownSalesReport.data || ownSalesReport.data.length === 0) && (
                 <tr>
                   <td colSpan={9} style={{ textAlign: "center", padding: 20 }}>
-                    No report records found.
+                    No report records founds.
                   </td>
                 </tr>
               )}
@@ -20148,353 +21633,532 @@ const invoiceProfit = (invoice.items || []).reduce(
 )}
 
       {/* SALES INVOICE HISTORY */}
-      {(activePage === "Sales Invoice History" || activePage === "Sales") && (
-        <>
-          {/* HISTORY HEADER */}
-          <div style={{
+  {/* SALES INVOICE HISTORY */}
+{(activePage === "Sales Invoice History" || activePage === "Sales") && (
+  <div className="sales-history-print">
+    {/* HISTORY HEADER */}
+    <div
+      className="sales-history-heading"
+      style={{
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
         marginBottom: 12,
-      }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#172554" }}>
-            Sales Invoice History
-          </h2>
-          <p style={{ margin: "3px 0 0", fontSize: 11, color: "#64748b" }}>
-            Search and manage previous invoices
-          </p>
-        </div>
+      }}
+    >
+      <div>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#172554" }}>
+          Sales Invoice History
+        </h2>
+        <p style={{ margin: "3px 0 0", fontSize: 11, color: "#64748b" }}>
+          Search and manage previous invoices
+        </p>
       </div>
+    </div>
 
-      {/* FILTERS */}
-      <div style={{
+    {/* FILTERS - SCREEN ONLY */}
+    <div
+      className="no-print"
+      style={{
         padding: 12,
         border: "1px solid #e2e8f0",
         borderRadius: 9,
         background: "#fff",
         marginBottom: 15,
-      }}>
-        <div style={{
+      }}
+    >
+      <div
+        style={{
           display: "grid",
           gridTemplateColumns: "minmax(180px, 2fr) repeat(3, minmax(120px, 1fr))",
           gap: 9,
-        }}>
-          <div>
-            <label style={fieldLabel}>Search Invoice / Customer</label>
-            <input
-              style={compactInput}
-              placeholder="Invoice number or customer..."
-              value={salesSearch}
-              onChange={(e) => setSalesSearch(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label style={fieldLabel}>Start Date</label>
-            <input
-              type="date"
-              style={compactInput}
-              value={salesStartDate}
-              onChange={(e) => setSalesStartDate(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label style={fieldLabel}>End Date</label>
-            <input
-              type="date"
-              style={compactInput}
-              value={salesEndDate}
-              onChange={(e) => setSalesEndDate(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label style={fieldLabel}>Status</label>
-            <select
-              style={compactInput}
-              value={salesStatusFilter}
-              onChange={(e) => setSalesStatusFilter(e.target.value)}
-            >
-              <option value="">All Status</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED">Cancelled</option>
-              <option value="DRAFT">Draft</option>
-            </select>
-          </div>
+        }}
+      >
+        <div>
+          <label style={fieldLabel}>Search Invoice / Customer</label>
+          <input
+            style={compactInput}
+            placeholder="Invoice number or customer..."
+            value={salesSearch}
+            onChange={(e) => setSalesSearch(e.target.value)}
+          />
         </div>
 
-        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <button
-            type="button"
-            className="primary-button"
-            onClick={loadSalesInvoices}
-            disabled={salesLoading}
-          >
-            {salesLoading ? "Loading..." : "Search"}
-          </button>
+        <div>
+          <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
+            Start Date
+          </label>
+          <input
+            type="date"
+            value={salesStartDate}
+            onChange={(e) => setSalesStartDate(e.target.value)}
+            style={{
+              width: "100%",
+              height: 38,
+              padding: "6px 10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 6,
+              background: "#fff",
+              color: "#000",
+              fontSize: 13,
+              boxSizing: "border-box",
+              colorScheme: "light",
+            }}
+          />
+        </div>
 
-          <button
-            type="button"
-            className="secondary-button"
-            
-          onClick={() => {
-  setSalesSearch("");
-  setSalesStartDate("");
-  setSalesEndDate("");
-  setSalesStatusFilter("");
+        <div>
+          <label style={{ display: "block", marginBottom: 5, fontSize: 12 }}>
+            End Date
+          </label>
+          <input
+            type="date"
+            value={salesEndDate}
+            onChange={(e) => setSalesEndDate(e.target.value)}
+            style={{
+              width: "100%",
+              height: 38,
+              padding: "6px 10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: 6,
+              background: "#fff",
+              color: "#000",
+              fontSize: 13,
+              boxSizing: "border-box",
+              colorScheme: "light",
+            }}
+          />
+        </div>
 
-  loadSalesInvoices({
-    search: "",
-    status: "",
-    startDate: "",
-    endDate: "",
-  });
-}}
+        <div>
+          <label style={fieldLabel}>Status</label>
+          <select
+            style={compactInput}
+            value={salesStatusFilter}
+            onChange={(e) => setSalesStatusFilter(e.target.value)}
           >
-            Clear Filters
-          </button>
+            <option value="">All Status</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="CANCELLED">Cancelled</option>
+            <option value="DRAFT">Draft</option>
+          </select>
         </div>
       </div>
 
-      {/* INVOICE TABLE */}
-  
-{/* INVOICE TABLE */}
-<div
-  className="table-wrapper"
-  style={{
-    marginTop: 8,
-    border: "1px solid #e2e8f0",
-    borderRadius: 8,
-    background: "#fff",
-    overflowX: "auto",
-  }}
->
-  <table>
-    <thead>
-      <tr>
-        <th>INVOICE NO</th>
-        <th>DATE</th>
-        <th>CUSTOMER</th>
-        <th>BAGS</th>
-        <th>WEIGHT KG</th>
-        <th>GRAND TOTAL</th>
-        <th>RETURNED BAGS</th>
-        <th>RETURNED WEIGHT KG</th>
-        <th>RETURN AMOUNT</th>
-        <th>NET SALES</th>
-        <th>PAID</th>
-        <th>DUE</th>
-        <th>RETURN STATUS</th>
-        <th>STATUS</th>
-        <th>ACTION</th>
-      </tr>
-    </thead>
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={loadSalesInvoices}
+          disabled={salesLoading}
+        >
+          {salesLoading ? "Loading..." : "Search"}
+        </button>
 
-    <tbody>
-      {salesLoading ? (
-        <tr>
-          <td colSpan={15} style={{ textAlign: "center", padding: 25 }}>
-            Loading Sales Invoices...
-          </td>
-        </tr>
-      ) : salesInvoices.length === 0 ? (
-        <tr>
-          <td colSpan={15} style={{ textAlign: "center", padding: 30 }}>
-            No sales invoices found.
-          </td>
-        </tr>
-      ) : salesInvoices.map((invoice) => (
-        <tr key={invoice._id}>
-          <td>
-            <strong>{invoice.invoiceNumber || "-"}</strong>
-          </td>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => {
+            setSalesSearch("");
+            setSalesStartDate("");
+            setSalesEndDate("");
+            setSalesStatusFilter("");
+            loadSalesInvoices({
+              search: "",
+              status: "",
+              startDate: "",
+              endDate: "",
+            });
+          }}
+        >
+          Clear Filters
+        </button>
+      </div>
+    </div>
 
-          <td>
-            {invoice.invoiceDate
-              ? new Date(invoice.invoiceDate).toLocaleDateString("en-GB")
-              : "-"}
-          </td>
+    {/* PRINT BUTTON - SCREEN ONLY */}
+    <div className="no-print" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+      <button
+        type="button"
+        onClick={() => window.print()}
+        style={{
+          background: "#172554",
+          color: "#fff",
+          border: "none",
+          padding: "9px 16px",
+          borderRadius: 8,
+          fontWeight: 700,
+          cursor: "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 7,
+        }}
+      >
+        <Printer size={16} />
+        Print
+      </button>
+    </div>
 
-          <td>
-            {invoice.customerName ||
-              invoice.customerId?.customerName ||
-              "-"}
-          </td>
+    {/* INVOICE TABLE */}
+    <div
+      className="table-wrapper"
+      style={{
+        marginTop: 8,
+        border: "1px solid #e2e8f0",
+        borderRadius: 8,
+        background: "#fff",
+        overflowX: "auto",
+      }}
+    >
+      <table className="sales-history-table">
+        <thead>
+          <tr>
+            <th>INVOICE NO</th>
+            <th>DATE</th>
+            <th>CUSTOMER</th>
+            <th>BAGS</th>
+            <th>WEIGHT KG</th>
+            <th>GRAND TOTAL</th>
+            <th>RETURNED BAGS</th>
+            <th>RETURNED WEIGHT KG</th>
+            <th>RETURN AMOUNT</th>
+            <th>NET SALES</th>
+            <th>PAID</th>
+            <th>DUE</th>
+            <th>RETURN STATUS</th>
+            <th>STATUS</th>
+            <th className="no-print">ACTION</th>
+          </tr>
+        </thead>
 
-          <td>{Number(invoice.totalBags || 0)}</td>
+        <tbody>
+          {salesLoading ? (
+            <tr>
+              <td colSpan={15} style={{ textAlign: "center", padding: 25 }}>
+                Loading Sales Invoices...
+              </td>
+            </tr>
+          ) : salesInvoices.length === 0 ? (
+            <tr>
+              <td colSpan={15} style={{ textAlign: "center", padding: 30 }}>
+                No sales invoices found.
+              </td>
+            </tr>
+          ) : (
+            salesInvoices.map((invoice) => (
+              <tr key={invoice._id}>
+                <td>
+                  <strong>{invoice.invoiceNumber || "-"}</strong>
+                </td>
 
-          <td>
-            {Number(invoice.totalWeightKg || 0).toLocaleString("en-BD")}
-          </td>
+                <td>
+                  {invoice.invoiceDate
+                    ? new Date(invoice.invoiceDate).toLocaleDateString("en-GB")
+                    : "-"}
+                </td>
 
-          <td style={{ fontWeight: 700 }}>
-            à§³ {Number(invoice.grandTotal || 0).toLocaleString("en-BD")}
-          </td>
+                <td>
+                  {invoice.customerName || invoice.customerId?.customerName || "-"}
+                </td>
 
-          {/* RETURNED BAGS */}
-          <td style={{
-            color: Number(invoice.returnedBags || 0) > 0 ? "#ea580c" : "#64748b",
-            fontWeight: 700,
-          }}>
-            {Number(invoice.returnedBags || 0)}
-          </td>
+                <td>{Number(invoice.totalBags || 0)}</td>
 
-          {/* RETURNED WEIGHT */}
-          <td style={{
-            color: Number(invoice.returnedWeightKg || 0) > 0 ? "#ea580c" : "#64748b",
-            fontWeight: 700,
-          }}>
-            {Number(invoice.returnedWeightKg || 0).toLocaleString("en-BD")}
-          </td>
+                <td>
+                  {Number(invoice.totalWeightKg || 0).toLocaleString("en-BD")}
+                </td>
 
-          {/* RETURN AMOUNT */}
-          <td style={{
-            color: Number(invoice.returnedAmount || 0) > 0 ? "#dc2626" : "#64748b",
-            fontWeight: 700,
-          }}>
-            à§³ {Number(invoice.returnedAmount || 0).toLocaleString("en-BD")}
-          </td>
+                <td style={{ fontWeight: 700 }}>
+                  ৳ {Number(invoice.grandTotal || 0).toLocaleString("en-BD")}
+                </td>
 
-          {/* NET SALES */}
-          <td style={{
-            fontWeight: 700,
-            color: "#15803d",
-          }}>
-            à§³ {Number(
-              invoice.netSalesAmount ?? invoice.grandTotal ?? 0
-            ).toLocaleString("en-BD")}
-          </td>
-
-          <td>
-            à§³ {Number(invoice.paidAmount || 0).toLocaleString("en-BD")}
-          </td>
-
-          <td style={{
-            color: Number(invoice.dueAmount || 0) > 0 ? "#dc2626" : "#15803d",
-            fontWeight: 700,
-          }}>
-            à§³ {Number(invoice.dueAmount || 0).toLocaleString("en-BD")}
-          </td>
-
-          {/* RETURN STATUS */}
-          <td>
-            <span
-              style={{
-                display: "inline-block",
-                padding: "4px 7px",
-                borderRadius: 5,
-                fontSize: 10,
-                fontWeight: 700,
-                whiteSpace: "nowrap",
-                background:
-                  invoice.returnStatus === "FULL RETURN"
-                    ? "#fee2e2"
-                    : invoice.returnStatus === "PARTIAL RETURN"
-                    ? "#ffedd5"
-                    : "#f1f5f9",
-                color:
-                  invoice.returnStatus === "FULL RETURN"
-                    ? "#dc2626"
-                    : invoice.returnStatus === "PARTIAL RETURN"
-                    ? "#c2410c"
-                    : "#64748b",
-              }}
-            >
-              {invoice.returnStatus || "NO RETURN"}
-            </span>
-          </td>
-
-          <td>{invoice.status || "-"}</td>
-
-          {/* ACTION */}
-          <td>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                flexWrap: "nowrap",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {/* EDIT */}
-              {invoice.status === "COMPLETED" && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => editSalesInvoice(invoice._id)}
+                <td
                   style={{
-                    padding: "5px 8px",
-                    fontSize: 11,
-                    background: "#2563eb",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 5,
+                    color: Number(invoice.returnedBags || 0) > 0 ? "#ea580c" : "#64748b",
+                    fontWeight: 700,
                   }}
                 >
-                  Edit
-                </button>
-              )}
+                  {Number(invoice.returnedBags || 0)}
+                </td>
 
-              {/* VIEW */}
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => loadSalesDetails(invoice._id)}
-                style={{ padding: "5px 8px", fontSize: 11 }}
-              >
-                <FileText size={13} /> View
-              </button>
-
-              {/* RETURN */}
-              {invoice.status === "COMPLETED" && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => loadSalesReturnDetails(invoice._id)}
+                <td
                   style={{
-                    padding: "5px 8px",
-                    fontSize: 11,
-                    background: "#ea580c",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 5,
+                    color: Number(invoice.returnedWeightKg || 0) > 0 ? "#ea580c" : "#64748b",
+                    fontWeight: 700,
                   }}
                 >
-                  Return
-                </button>
-              )}
+                  {Number(invoice.returnedWeightKg || 0).toLocaleString("en-BD")}
+                </td>
 
-              {/* CANCEL */}
-              {invoice.status === "COMPLETED" && (
-                <button
-                  type="button"
-                  disabled={cancellingSalesInvoice}
-                  onClick={() => cancelSalesInvoice(invoice._id)}
+                <td
                   style={{
-                    padding: "5px 8px",
-                    fontSize: 11,
-                    background: "#dc2626",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 5,
-                    cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
+                    color: Number(invoice.returnedAmount || 0) > 0 ? "#dc2626" : "#64748b",
+                    fontWeight: 700,
                   }}
                 >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </td>
-        </tr>
+                  ৳ {Number(invoice.returnedAmount || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td style={{ fontWeight: 700, color: "#15803d" }}>
+                  ৳ {Number(
+                    invoice.netSalesAmount ?? invoice.grandTotal ?? 0
+                  ).toLocaleString("en-BD")}
+                </td>
+
+                <td>
+                  ৳ {Number(invoice.paidAmount || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td
+                  style={{
+                    color: Number(invoice.dueAmount || 0) > 0 ? "#dc2626" : "#15803d",
+                    fontWeight: 700,
+                  }}
+                >
+                  ৳ {Number(invoice.dueAmount || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td>
+                  <span
+                    style={{
+                      display: "inline-block",
+                      padding: "4px 7px",
+                      borderRadius: 5,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      background:
+                        invoice.returnStatus === "FULL RETURN"
+                          ? "#fee2e2"
+                          : invoice.returnStatus === "PARTIAL RETURN"
+                          ? "#ffedd5"
+                          : "#f1f5f9",
+                      color:
+                        invoice.returnStatus === "FULL RETURN"
+                          ? "#dc2626"
+                          : invoice.returnStatus === "PARTIAL RETURN"
+                          ? "#c2410c"
+                          : "#64748b",
+                    }}
+                  >
+                    {invoice.returnStatus || "NO RETURN"}
+                  </span>
+                </td>
+
+                <td>{invoice.status || "-"}</td>
+
+                {/* ACTIONS - SCREEN ONLY */}
+                <td className="no-print">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      flexWrap: "nowrap",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {invoice.status === "COMPLETED" && (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => editSalesInvoice(invoice._id)}
+                        style={{
+                          padding: "5px 8px",
+                          fontSize: 11,
+                          background: "#2563eb",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: 5,
+                        }}
+                      >
+                        Edit
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => loadSalesDetails(invoice._id)}
+                      style={{ padding: "5px 8px", fontSize: 11 }}
+                    >
+                      <FileText size={13} /> View
+                    </button>
+
+                    {invoice.status === "COMPLETED" && (() => {
+                      const invoiceDate = new Date(
+                        invoice.invoiceDate || invoice.createdAt
+                      );
+
+                      const returnDeadline =
+                        invoiceDate.getTime() + 72 * 60 * 60 * 1000;
+
+                      const returnExpired =
+                        Number.isNaN(invoiceDate.getTime()) ||
+                        Date.now() > returnDeadline;
+
+                      return (
+                        <button
+                          type="button"
+                          disabled={returnExpired}
+                          onClick={() => loadSalesReturnDetails(invoice._id)}
+                          title={
+                            returnExpired
+                              ? "Sales Return period expired (72 hours)"
+                              : "Return within 72 hours"
+                          }
+                          style={{
+                            padding: "5px 8px",
+                            fontSize: 11,
+                            background: returnExpired ? "#9ca3af" : "#ea580c",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: 5,
+                            cursor: returnExpired ? "not-allowed" : "pointer",
+                            opacity: returnExpired ? 0.7 : 1,
+                          }}
+                        >
+                          {returnExpired ? "Return Period Expired" : "Return"}
+                        </button>
+                      );
+                    })()}
+
+                    {invoice.status === "COMPLETED" && (
+                      <button
+                        type="button"
+                        disabled={cancellingSalesInvoice}
+                        onClick={() => cancelSalesInvoice(invoice._id)}
+                        style={{
+                          padding: "5px 8px",
+                          fontSize: 11,
+                          background: "#dc2626",
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: 5,
+                          cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {/* TOTAL INVOICE SUMMARY */}
+    <div
+      className="sales-history-summary"
+      style={{
+        marginTop: 18,
+        padding: 18,
+        background: "#fff",
+        border: "1px solid #e2e8f0",
+        borderRadius: 12,
+      }}
+    >
+      <div style={{ marginBottom: 14 }}>
+        <h3 style={{ margin: 0, fontSize: 17, color: "#172554" }}>
+          Total Invoice Summary
+        </h3>
+        <p style={{ margin: "5px 0 0", fontSize: 12, color: "#64748b" }}>
+          Summary of displayed invoices
+        </p>
+        <span
+          style={{
+            display: "inline-block",
+            marginTop: 8,
+            padding: "5px 10px",
+            background: "#fff7ed",
+            color: "#c2410c",
+            borderRadius: 20,
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          {salesInvoices.length} Invoices
+        </span>
+      </div>
+
+      {[
+        {
+          label: "Total Invoices",
+          value: salesInvoices.length,
+        },
+        {
+          label: "Total Bags",
+          value: salesInvoices.reduce(
+            (s, i) => s + Number(i.totalBags || 0), 0
+          ),
+        },
+        {
+          label: "Total Weight",
+          value:
+            salesInvoices.reduce(
+              (s, i) => s + Number(i.totalWeightKg || 0), 0
+            ).toLocaleString("en-BD", { maximumFractionDigits: 2 }) + " KG",
+        },
+        {
+          label: "Grand Total",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.grandTotal || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Return Amount",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.returnedAmount || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Net Sales",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.netSalesAmount ?? i.grandTotal ?? 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Total Paid",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.paidAmount || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+        {
+          label: "Total Due",
+          value: "৳ " + salesInvoices.reduce(
+            (s, i) => s + Number(i.dueAmount || 0), 0
+          ).toLocaleString("en-BD", { maximumFractionDigits: 2 }),
+        },
+      ].map((item, index) => (
+        <div
+          key={item.label}
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            padding: "11px 4px",
+            borderTop: "1px solid #e2e8f0",
+            fontSize: 14,
+          }}
+        >
+          <span style={{ color: "#475569" }}>{item.label}</span>
+          <strong
+            style={{
+              color: index === 7 ? "#dc2626" : "#172554",
+              textAlign: "right",
+            }}
+          >
+            {item.value}
+          </strong>
+        </div>
       ))}
-    </tbody>
-   </table>
-</div>
-        </>
-      )}
+    </div>
+  </div>
+)}
+
     </div>
 
     {/* NEW SALES INVOICE MODAL */}
@@ -20569,62 +22233,96 @@ const invoiceProfit = (invoice.items || []).reduce(
                 gap: 10,
                 alignItems: "end",
               }}>
-                <div style={{ position: "relative" }}>
-                  <label style={fieldLabel}>Customer Name / Mobile *</label>
-                  <input
-                    style={compactInput}
-                    placeholder="Search customer name or mobile..."
-                    value={salesCustomerSearch}
-                    onChange={(e) => searchSalesCustomers(e.target.value)}
-                    onFocus={() => setShowSalesCustomerOptions(true)}
-                  />
+                
+<div style={{ position: "relative" }}>
+  <div style={{
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 5,
+  }}>
+    <label style={fieldLabel}>
+      Customer Name / Mobile *
+    </label>
 
-                  {salesCustomerLoading && (
-                    <small style={{ color: "#64748b" }}>Searching customers...</small>
-                  )}
+    <button
+      type="button"
+      className="primary-button"
+      onClick={() => openCustomerForm()}
+      style={{
+        padding: "6px 10px",
+        fontSize: 11,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Plus size={14} /> নতুন কাস্টমার
+    </button>
+  </div>
 
-                  {showSalesCustomerOptions && salesCustomerOptions.length > 0 && (
-                    <div style={{
-                      position: "absolute",
-                      top: "100%",
-                      left: 0,
-                      right: 0,
-                      zIndex: 30,
-                      background: "#fff",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 7,
-                      maxHeight: 220,
-                      overflowY: "auto",
-                      boxShadow: "0 6px 18px rgba(15,23,42,.12)",
-                    }}>
-                      {salesCustomerOptions.map((customer) => (
-                        <button
-                          type="button"
-                          key={customer._id}
-                          onClick={() => selectSalesCustomer(customer)}
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            padding: "9px 11px",
-                            textAlign: "left",
-                            border: "none",
-                            borderBottom: "1px solid #f1f5f9",
-                            background: "#fff",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <strong style={{ fontSize: 12 }}>
-                            {customer.customerName}
-                          </strong>
-                          <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
-                            {customer.mobile || "-"}
-                            {customer.companyName ? ` | ${customer.companyName}` : ""}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+  <input
+    style={compactInput}
+    placeholder="Search customer name or mobile..."
+    value={salesCustomerSearch}
+    onChange={(e) => searchSalesCustomers(e.target.value)}
+    onFocus={() => setShowSalesCustomerOptions(true)}
+  />
+
+  {salesCustomerLoading && (
+    <small style={{ color: "#64748b" }}>
+      Searching customers...
+    </small>
+  )}
+
+  {showSalesCustomerOptions && salesCustomerOptions.length > 0 && (
+    <div style={{
+      position: "absolute",
+      top: "100%",
+      left: 0,
+      right: 0,
+      zIndex: 30,
+      background: "#fff",
+      border: "1px solid #cbd5e1",
+      borderRadius: 7,
+      maxHeight: 220,
+      overflowY: "auto",
+      boxShadow: "0 6px 18px rgba(15,23,42,.12)",
+    }}>
+      {salesCustomerOptions.map((customer) => (
+        <button
+          type="button"
+          key={customer._id}
+          onClick={() => selectSalesCustomer(customer)}
+          style={{
+            display: "block",
+            width: "100%",
+            padding: "9px 11px",
+            textAlign: "left",
+            border: "none",
+            borderBottom: "1px solid #f1f5f9",
+            background: "#fff",
+            cursor: "pointer",
+          }}
+        >
+          <strong style={{ fontSize: 12 }}>
+            {customer.customerName}
+          </strong>
+
+          <div style={{
+            fontSize: 11,
+            color: "#64748b",
+            marginTop: 2,
+          }}>
+            {customer.mobile || "-"}
+            {customer.companyName
+              ? ` | ${customer.companyName}`
+              : ""}
+          </div>
+        </button>
+      ))}
+    </div>
+  )}
+</div>
 
                 <div>
                   <label style={fieldLabel}>Invoice Date *</label>
@@ -20656,7 +22354,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                   <span>{selectedSalesCustomer.mobile || "-"}</span>
                   <span>{selectedSalesCustomer.address || "-"}</span>
                   <strong style={{ color: "#166534" }}>
-                    Current Balance: à§³ {salesPreviousDue.toLocaleString("en-BD")}
+                    Current Balance: ৳ {salesPreviousDue.toLocaleString("en-BD")}
                   </strong>
                 </div>
               )}
@@ -20788,7 +22486,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               }}>
                 <div>
                   <label style={fieldLabel}>Bags *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="1"
                     style={compactInput}
@@ -20800,7 +22498,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Weight KG *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -20813,7 +22511,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Sale Rate / KG *</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -20826,7 +22524,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Commission / KG</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -20839,7 +22537,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Labour / Bag</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -20920,7 +22618,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         <td>{item.stockType}</td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="1"
                             style={{ ...compactInput, width: 65, height: 30, padding: "3px 5px" }}
@@ -20930,7 +22628,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0.01"
                             step="0.01"
@@ -20941,7 +22639,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
@@ -20951,7 +22649,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
@@ -20961,7 +22659,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
@@ -20971,7 +22669,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
-                          à§³ {Number(item.lineTotal || 0).toLocaleString("en-BD")}
+                          ৳ {Number(item.lineTotal || 0).toLocaleString("en-BD")}
                         </td>
 
                         <td>
@@ -21005,7 +22703,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               }}>
                 <div>
                   <label style={fieldLabel}>Other Cost</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     style={compactInput}
@@ -21017,7 +22715,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Discount</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     style={compactInput}
@@ -21029,7 +22727,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                 <div>
                   <label style={fieldLabel}>Paid Amount</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     style={compactInput}
@@ -21175,7 +22873,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                       color: item.color,
                       overflowWrap: "anywhere",
                     }}>
-                      à§³ {Number(item.amount || 0).toLocaleString("en-BD")}
+                      ৳ {Number(item.amount || 0).toLocaleString("en-BD")}
                     </div>
                   </div>
                 ))}
@@ -21196,7 +22894,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                   Invoice Total
                 </strong>
                 <strong style={{ fontSize: 21, color: "#fed7aa" }}>
-                  à§³ {salesGrandTotal.toLocaleString("en-BD")}
+                  ৳ {salesGrandTotal.toLocaleString("en-BD")}
                 </strong>
               </div>
 
@@ -21244,7 +22942,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                       fontSize: 14,
                       overflowWrap: "anywhere",
                     }}>
-                      à§³ {Number(item.amount || 0).toLocaleString("en-BD")}
+                      ৳ {Number(item.amount || 0).toLocaleString("en-BD")}
                     </strong>
                   </div>
                 ))}
@@ -21266,7 +22964,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                   Outstanding Due
                 </strong>
                 <strong style={{ color: "#dc2626", fontSize: 21 }}>
-                  à§³ {salesDueAmount.toLocaleString("en-BD")}
+                  ৳ {salesDueAmount.toLocaleString("en-BD")}
                 </strong>
               </div>
             </div>
@@ -21309,226 +23007,495 @@ const invoiceProfit = (invoice.items || []).reduce(
     )}
 
 {/* SALES INVOICE DETAILS MODAL */}
+
 {showSalesDetails && (
   <div
+    onClick={() => setShowSalesDetails(false)}
     style={{
       position: "fixed",
       inset: 0,
-      background: "rgba(15, 23, 42, 0.55)",
       zIndex: 9999,
+      background: "rgba(15, 23, 42, 0.65)",
+      backdropFilter: "blur(4px)",
       display: "flex",
       justifyContent: "center",
       alignItems: "center",
-      padding: 15,
+      padding: 12,
     }}
-    onClick={() => setShowSalesDetails(false)}
   >
     <div
+      onClick={(e) => e.stopPropagation()}
       style={{
         width: "100%",
-        maxWidth: 850,
-        maxHeight: "90vh",
+        maxWidth: 1050,
+        maxHeight: "94vh",
         overflowY: "auto",
-        background: "#fff",
-        borderRadius: 12,
-        padding: 22,
+        background: "#f8fafc",
+        borderRadius: 16,
+        boxShadow: "0 25px 60px rgba(0,0,0,0.25)",
       }}
-      onClick={(e) => e.stopPropagation()}
     >
+      {/* HEADER */}
       <div
         style={{
+          background: "linear-gradient(135deg, #172554, #1e3a8a)",
+          color: "#fff",
+          padding: "20px 24px",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: 20,
+          gap: 12,
+          borderRadius: "16px 16px 0 0",
         }}
       >
-        <h3 style={{ margin: 0 }}>Sales Invoice Details</h3>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 21, fontWeight: 800 }}>
+            Sales Invoice Details
+          </h2>
+          <p style={{ margin: "5px 0 0", fontSize: 12, color: "#cbd5e1" }}>
+            Invoice information and product breakdown
+          </p>
+        </div>
 
         <button
           type="button"
-          className="secondary-button"
           onClick={() => setShowSalesDetails(false)}
+          style={{
+            background: "rgba(255,255,255,0.15)",
+            color: "#fff",
+            border: "1px solid rgba(255,255,255,0.25)",
+            borderRadius: 8,
+            padding: "9px 13px",
+            cursor: "pointer",
+            fontWeight: 700,
+            whiteSpace: "nowrap",
+          }}
         >
-          âœ• Close
+          ✕ Close
         </button>
       </div>
 
-      {salesDetailsLoading ? (
-        <p style={{ textAlign: "center", padding: 30 }}>
-          Loading invoice details...
-        </p>
-      ) : selectedSalesInvoice ? (
-        <>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 12,
-              marginBottom: 20,
-            }}
-          >
-            <div>
-              <small>Invoice Number</small>
-              <div><strong>{selectedSalesInvoice.invoiceNumber}</strong></div>
-            </div>
-
-            <div>
-              <small>Invoice Date</small>
-              <div>
-                <strong>
-                  {new Date(selectedSalesInvoice.invoiceDate).toLocaleDateString("en-GB")}
-                </strong>
-              </div>
-            </div>
-
-            <div>
-              <small>Status</small>
-              <div><strong>{selectedSalesInvoice.status}</strong></div>
-            </div>
-
-            <div>
-              <small>Customer</small>
-              <div>
-                <strong>{selectedSalesInvoice.customerName}</strong>
-              </div>
-            </div>
-
-            <div>
-              <small>Mobile</small>
-              <div>{selectedSalesInvoice.customerMobile || "-"}</div>
-            </div>
-
-            <div>
-              <small>Address</small>
-              <div>{selectedSalesInvoice.customerAddress || "-"}</div>
-            </div>
+      <div style={{ padding: 22 }}>
+        {salesDetailsLoading ? (
+          <div style={{ textAlign: "center", padding: 55, color: "#64748b" }}>
+            Loading invoice details...
           </div>
+        ) : selectedSalesInvoice ? (
+          <>
+            {/* INVOICE INFORMATION */}
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 12,
+                padding: 18,
+                marginBottom: 20,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  marginBottom: 16,
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: 16, color: "#172554" }}>
+                  Invoice Information
+                </h3>
 
-          <h4>Product Items</h4>
+                <span
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 20,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background:
+                      selectedSalesInvoice.status === "COMPLETED"
+                        ? "#dcfce7"
+                        : "#f1f5f9",
+                    color:
+                      selectedSalesInvoice.status === "COMPLETED"
+                        ? "#15803d"
+                        : "#475569",
+                  }}
+                >
+                  {selectedSalesInvoice.status || "-"}
+                </span>
+              </div>
 
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead>
-                <tr style={{ background: "#f1f5f9" }}>
-                  {["Product", "Lot", "Bags", "Weight KG", "Rate", "Commission", "Labour", "Total"].map((heading) => (
-                    <th
-                      key={heading}
-                      style={{ padding: 10, border: "1px solid #e2e8f0", textAlign: "left" }}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: 16,
+                }}
+              >
+                {[
+                  ["Invoice Number", selectedSalesInvoice.invoiceNumber || "-"],
+                  [
+                    "Invoice Date",
+                    selectedSalesInvoice.invoiceDate
+                      ? new Date(selectedSalesInvoice.invoiceDate).toLocaleDateString("en-GB")
+                      : "-",
+                  ],
+                  ["Customer", selectedSalesInvoice.customerName || "-"],
+                  ["Mobile", selectedSalesInvoice.customerMobile || "-"],
+                  ["Address", selectedSalesInvoice.customerAddress || "-"],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: "#64748b",
+                        fontWeight: 700,
+                        marginBottom: 5,
+                        textTransform: "uppercase",
+                      }}
                     >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody>
-                {(selectedSalesInvoice.items || []).map((item, index) => (
-                  <tr key={item._id || index}>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {item.productName}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {item.lotCode}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {item.bags}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.weightKg || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.saleRatePerKg || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.commissionTotal || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.labourTotal || 0).toFixed(2)}
-                    </td>
-                    <td style={{ padding: 10, border: "1px solid #e2e8f0" }}>
-                      {Number(item.lineTotal || 0).toFixed(2)}
-                    </td>
-                  </tr>
+                      {label}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 700,
+                        color: "#1e293b",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {value}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-
-          <h4 style={{ marginTop: 22 }}>Invoice Summary</h4>
-
-          <div
-            style={{
-              maxWidth: 350,
-              marginLeft: "auto",
-              display: "grid",
-              gap: 9,
-              fontSize: 14,
-            }}
-          >
-            <div>Product Total: à§³ {Number(selectedSalesInvoice.productTotal || 0).toFixed(2)}</div>
-            <div>Commission: à§³ {Number(selectedSalesInvoice.totalCommission || 0).toFixed(2)}</div>
-            <div>Labour: à§³ {Number(selectedSalesInvoice.totalLabour || 0).toFixed(2)}</div>
-            <div>Other Cost: à§³ {Number(selectedSalesInvoice.otherCost || 0).toFixed(2)}</div>
-            <div>Discount: à§³ {Number(selectedSalesInvoice.discount || 0).toFixed(2)}</div>
-            <hr />
-            <div>Grand Total: à§³ {Number(selectedSalesInvoice.grandTotal || 0).toFixed(2)}</div>
-            <div>Previous Due: à§³ {Number(selectedSalesInvoice.previousDue || 0).toFixed(2)}</div>
-            <div>Total Payable: à§³ {Number(selectedSalesInvoice.totalPayable || 0).toFixed(2)}</div>
-            <div>Paid: à§³ {Number(selectedSalesInvoice.paidAmount || 0).toFixed(2)}</div>
-            <div>
-              <strong>Due: à§³ {Number(selectedSalesInvoice.dueAmount || 0).toFixed(2)}</strong>
+              </div>
             </div>
-          </div>
 
-          {selectedSalesInvoice.notes && (
-            <p style={{ marginTop: 20 }}>
-              <strong>Notes:</strong> {selectedSalesInvoice.notes}
-            </p>
-          )}
-{/* CANCEL INVOICE BUTTON */}
-{selectedSalesInvoice.status === "COMPLETED" && (
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "flex-end",
-      marginTop: 25,
-      paddingTop: 15,
-      borderTop: "1px solid #e2e8f0",
-    }}
-  >
-    <button
-      type="button"
-      disabled={cancellingSalesInvoice}
-      onClick={() => cancelSalesInvoice(selectedSalesInvoice._id)}
-      style={{
-        background: "#dc2626",
-        color: "#fff",
-        border: "none",
-        borderRadius: 6,
-        padding: "10px 18px",
-        cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
-        opacity: cancellingSalesInvoice ? 0.6 : 1,
-        fontWeight: 600,
-      }}
-    >
-      {cancellingSalesInvoice ? "Cancelling..." : "Cancel Invoice"}
-    </button>
-  </div>
-)}
+            {/* PRODUCT ITEMS */}
+            <div
+              style={{
+                background: "#fff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 12,
+                padding: 18,
+                marginBottom: 20,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  marginBottom: 15,
+                }}
+              >
+                <h3 style={{ margin: 0, fontSize: 16, color: "#172554" }}>
+                  Product Items
+                </h3>
 
-        </>
-      ) : (
-        <p>Invoice details à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤</p>
-      )}
+                <span
+                  style={{
+                    background: "#fff7ed",
+                    color: "#c2410c",
+                    padding: "5px 11px",
+                    borderRadius: 20,
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {(selectedSalesInvoice.items || []).length} Items
+                </span>
+              </div>
+
+              <div style={{ overflowX: "auto" }}>
+                <table
+                  style={{
+                    width: "100%",
+                    minWidth: 780,
+                    borderCollapse: "collapse",
+                    fontSize: 12,
+                  }}
+                >
+                  <thead>
+                    <tr style={{ background: "#172554", color: "#fff" }}>
+                      {[
+                        "SL",
+                        "PRODUCT",
+                        "LOT",
+                        "BAGS",
+                        "WEIGHT KG",
+                        "RATE",
+                        "COMMISSION",
+                        "LABOUR",
+                        "TOTAL",
+                      ].map((heading) => (
+                        <th
+                          key={heading}
+                          style={{
+                            padding: "12px 10px",
+                            textAlign: "left",
+                            whiteSpace: "nowrap",
+                            fontSize: 11,
+                          }}
+                        >
+                          {heading}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {(selectedSalesInvoice.items || []).map((item, index) => (
+                      <tr
+                        key={item._id || index}
+                        style={{
+                          background: index % 2 === 0 ? "#fff" : "#f8fafc",
+                        }}
+                      >
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {index + 1}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", fontWeight: 700 }}>
+                          {item.productName || "-"}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {item.lotCode || "-"}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {Number(item.bags || 0)}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          {Number(item.weightKg || 0).toLocaleString("en-BD", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          ৳ {Number(item.saleRatePerKg || 0).toFixed(2)}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          ৳ {Number(item.commissionTotal || 0).toFixed(2)}
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          ৳ {Number(item.labourTotal || 0).toFixed(2)}
+                        </td>
+                        <td
+                          style={{
+                            padding: 11,
+                            borderBottom: "1px solid #e2e8f0",
+                            fontWeight: 800,
+                            color: "#15803d",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ৳ {Number(item.lineTotal || 0).toFixed(2)}
+                        </td>
+                      </tr>
+                    ))}
+
+                    {(!selectedSalesInvoice.items ||
+                      selectedSalesInvoice.items.length === 0) && (
+                      <tr>
+                        <td colSpan={9} style={{ textAlign: "center", padding: 25, color: "#64748b" }}>
+                          No product items found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* INVOICE SUMMARY */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                gap: 18,
+                alignItems: "start",
+              }}
+            >
+              <div
+                style={{
+                  background: "#fff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  padding: 18,
+                }}
+              >
+                <h3 style={{ margin: "0 0 16px", fontSize: 16, color: "#172554" }}>
+                  Invoice Summary
+                </h3>
+
+                {[
+                  ["Product Total", selectedSalesInvoice.productTotal],
+                  ["Commission", selectedSalesInvoice.totalCommission],
+                  ["Labour", selectedSalesInvoice.totalLabour],
+                  ["Other Cost", selectedSalesInvoice.otherCost],
+                  ["Discount", selectedSalesInvoice.discount],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "9px 0",
+                      borderBottom: "1px solid #f1f5f9",
+                      fontSize: 13,
+                    }}
+                  >
+                    <span style={{ color: "#64748b" }}>{label}</span>
+                    <strong style={{ color: "#1e293b" }}>
+                      ৳ {Number(value || 0).toLocaleString("en-BD", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </div>
+                ))}
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    paddingTop: 14,
+                    marginTop: 5,
+                    fontSize: 16,
+                    fontWeight: 800,
+                    color: "#172554",
+                  }}
+                >
+                  <span>Grand Total</span>
+                  <span>
+                    ৳ {Number(selectedSalesInvoice.grandTotal || 0).toLocaleString("en-BD")}
+                  </span>
+                </div>
+              </div>
+
+              {/* PAYMENT SUMMARY */}
+              <div
+                style={{
+                  background: "#fff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  padding: 18,
+                }}
+              >
+                <h3 style={{ margin: "0 0 16px", fontSize: 16, color: "#172554" }}>
+                  Payment Summary
+                </h3>
+
+                {[
+                  ["Previous Due", selectedSalesInvoice.previousDue, "#64748b"],
+                  ["Total Payable", selectedSalesInvoice.totalPayable, "#1e293b"],
+                  ["Paid Amount", selectedSalesInvoice.paidAmount, "#15803d"],
+                  ["Due Amount", selectedSalesInvoice.dueAmount, "#dc2626"],
+                ].map(([label, value, color]) => (
+                  <div
+                    key={label}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "11px 12px",
+                      marginBottom: 8,
+                      borderRadius: 8,
+                      background: "#f8fafc",
+                      fontSize: 13,
+                    }}
+                  >
+                    <span style={{ color: "#64748b" }}>{label}</span>
+                    <strong style={{ color }}>
+                      ৳ {Number(value || 0).toLocaleString("en-BD", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* NOTES */}
+            {selectedSalesInvoice.notes && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: 15,
+                  background: "#fff7ed",
+                  border: "1px solid #fed7aa",
+                  borderRadius: 10,
+                  color: "#9a3412",
+                  fontSize: 13,
+                }}
+              >
+                <strong>Notes:</strong> {selectedSalesInvoice.notes}
+              </div>
+            )}
+
+            {/* FOOTER ACTION */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 12,
+                marginTop: 22,
+                paddingTop: 17,
+                borderTop: "1px solid #e2e8f0",
+              }}
+            >
+              <span style={{ fontSize: 11, color: "#94a3b8" }}>
+                Invoice: {selectedSalesInvoice.invoiceNumber || "-"}
+              </span>
+
+              <div style={{ display: "flex", gap: 9 }}>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setShowSalesDetails(false)}
+                  style={{ padding: "10px 16px" }}
+                >
+                  Close
+                </button>
+
+                {selectedSalesInvoice.status === "COMPLETED" && (
+                  <button
+                    type="button"
+                    disabled={cancellingSalesInvoice}
+                    onClick={() => cancelSalesInvoice(selectedSalesInvoice._id)}
+                    style={{
+                      background: "#dc2626",
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: 7,
+                      padding: "10px 17px",
+                      cursor: cancellingSalesInvoice ? "not-allowed" : "pointer",
+                      opacity: cancellingSalesInvoice ? 0.6 : 1,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {cancellingSalesInvoice ? "Cancelling..." : "Cancel Invoice"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <p style={{ textAlign: "center", padding: 30, color: "#64748b" }}>
+            Invoice details পাওয়া যায়নি।
+          </p>
+        )}
+      </div>
     </div>
   </div>
-
-
-
-
-
 )}
+
 
 {/* ========================================
     SALES RETURN MODAL
@@ -21598,7 +23565,7 @@ const invoiceProfit = (invoice.items || []).reduce(
             cursor: "pointer",
           }}
         >
-          Ã—
+          ×
         </button>
       </div>
 
@@ -21676,14 +23643,14 @@ const invoiceProfit = (invoice.items || []).reduce(
                 <div>
                   <label style={fieldLabel}>Original Invoice Total</label>
                   <strong style={{ color: "#1d4ed8" }}>
-                    à§³ {Number(selectedSalesReturn.grandTotal || 0).toLocaleString("en-BD")}
+                    ৳ {Number(selectedSalesReturn.grandTotal || 0).toLocaleString("en-BD")}
                   </strong>
                 </div>
 
                 <div>
                   <label style={fieldLabel}>Customer Current Due</label>
                   <strong style={{ color: "#dc2626" }}>
-                    à§³ {Number(selectedSalesReturn.currentCustomerDue || 0).toLocaleString("en-BD")}
+                    ৳ {Number(selectedSalesReturn.currentCustomerDue || 0).toLocaleString("en-BD")}
                   </strong>
                 </div>
               </div>
@@ -21749,7 +23716,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             max={item.returnableBags}
@@ -21771,7 +23738,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                         </td>
 
                         <td>
-                          <input
+                          <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                             type="number"
                             min="0"
                             max={item.returnableWeightKg}
@@ -21806,7 +23773,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               </div>
 
               <p style={{ fontSize: 10, color: "#64748b", marginBottom: 0 }}>
-                Return Quantity à¦…à¦¬à¦¶à§à¦¯à¦‡ Returnable Quantity-à¦à¦° à¦®à¦§à§à¦¯à§‡ à¦°à¦¾à¦–à¦¤à§‡ à¦¹à¦¬à§‡à¥¤
+                Return Quantity অবশ্যই Returnable Quantity-এর মধ্যে রাখতে হবে।
               </p>
             </div>
 
@@ -21870,7 +23837,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                   >
                     <div style={fieldLabel}>{item.label}</div>
                     <strong style={{ color: item.color, fontSize: 16 }}>
-                      à§³ {Number(item.amount || 0).toLocaleString("en-BD", {
+                      ৳ {Number(item.amount || 0).toLocaleString("en-BD", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
@@ -21966,7 +23933,7 @@ const invoiceProfit = (invoice.items || []).reduce(
           </>
         ) : (
           <p style={{ textAlign: "center", padding: 30 }}>
-            Invoice information à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+            Invoice information পাওয়া যায়নি।
           </p>
         )}
       </div>
@@ -21985,7 +23952,7 @@ const invoiceProfit = (invoice.items || []).reduce(
         }}
       >
         <strong style={{ fontSize: 13, color: "#1e293b" }}>
-          Return: à§³ {Number(salesReturnCalculation.returnAmount || 0).toLocaleString("en-BD", {
+          Return: ৳ {Number(salesReturnCalculation.returnAmount || 0).toLocaleString("en-BD", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           })}
@@ -22030,7 +23997,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 // ========================================
 async function saveAccount() {
   if (!accountForm.accountName.trim()) {
-    toast.error("Account Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Account Name দিতে হবে");
     return;
   }
 
@@ -22038,7 +24005,7 @@ async function saveAccount() {
     accountForm.accountType === "BANK" &&
     !accountForm.bankName.trim()
   ) {
-    toast.error("Bank Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Bank Name দিতে হবে");
     return;
   }
 
@@ -22053,7 +24020,7 @@ async function saveAccount() {
       }),
     });
 
-    toast.success("Account à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¤à§ˆà¦°à¦¿ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Account সফলভাবে তৈরি হয়েছে");
 
     setAccountForm({
       accountName: "",
@@ -22062,13 +24029,13 @@ async function saveAccount() {
       accountNumber: "",
       branchName: "",
       openingBalance: "0",
-      openingBalanceDate: new Date().toISOString().slice(0, 10),
+      openingBalanceDate: getLocalDate(),
       notes: "",
     });
 
     await loadAccounts();
   } catch (error) {
-    toast.error(error.message || "Account à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Account তৈরি করা যায়নি");
   } finally {
     setAccountSaving(false);
   }
@@ -22078,7 +24045,7 @@ async function saveAccount() {
 // ========================================
 async function updateAccount() {
   if (!accountForm.accountName.trim()) {
-    toast.error("Account Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Account Name দিতে হবে");
     return;
   }
 
@@ -22086,12 +24053,12 @@ async function updateAccount() {
     accountForm.accountType === "BANK" &&
     !accountForm.bankName.trim()
   ) {
-    toast.error("Bank Name à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡");
+    toast.error("Bank Name দিতে হবে");
     return;
   }
 
   if (!accountEditingId) {
-    toast.error("Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à¦¾ à¦¹à§Ÿà¦¨à¦¿");
+    toast.error("Account নির্বাচন করা হয়নি");
     return;
   }
 
@@ -22108,7 +24075,7 @@ if (
   newOpeningBalance !== originalOpeningBalance &&
   !accountAdjustmentReason.trim()
 ) {
-  toast.error("Opening Balance à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨à§‡à¦° à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à§à¦¨");
+  toast.error("Opening Balance পরিবর্তনের কারণ লিখুন");
   return;
 }
 
@@ -22128,7 +24095,7 @@ body: JSON.stringify({
 }),
     });
 
-    toast.success("Account à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Update à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Account সফলভাবে Update হয়েছে");
 
     setAccountEditingId("");
 
@@ -22139,14 +24106,14 @@ body: JSON.stringify({
       accountNumber: "",
       branchName: "",
       openingBalance: "0",
-      openingBalanceDate: new Date().toISOString().slice(0, 10),
+      openingBalanceDate: getLocalDate(),
       notes: "",
     });
 setAccountAdjustmentReason("");
 
     await loadAccounts();
   } catch (error) {
-    toast.error(error.message || "Account Update à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Account Update করা যায়নি");
   } finally {
     setAccountSaving(false);
   }
@@ -22182,7 +24149,7 @@ const formTransactions = accountTransactions.filter(
       <div className="panel" style={{ padding: 22 }}>
         <h2 style={{ margin: "0 0 8px" }}>Account Transactions</h2>
         <p style={{ color: "#7b8494", margin: "0 0 20px" }}>
-          Cash, Bank à¦à¦¬à¦‚ bKash Account-à¦ à¦Ÿà¦¾à¦•à¦¾ à¦œà¦®à¦¾, à¦‰à¦¤à§à¦¤à§‹à¦²à¦¨ à¦“ Transfer
+          Cash, Bank এবং bKash Account-এ টাকা জমা, উত্তোলন ও Transfer
         </p>
 
         <div style={{
@@ -22201,9 +24168,9 @@ const formTransactions = accountTransactions.filter(
                 relatedAccountId: "",
               }))}
             >
-              <option value="DEPOSIT">Deposit (à¦œà¦®à¦¾)</option>
-              <option value="WITHDRAWAL">Withdraw (à¦‰à¦¤à§à¦¤à§‹à¦²à¦¨)</option>
-              <option value="TRANSFER">Transfer (à¦¸à§à¦¥à¦¾à¦¨à¦¾à¦¨à§à¦¤à¦°)</option>
+              <option value="DEPOSIT">Deposit (জমা)</option>
+              <option value="WITHDRAWAL">Withdraw (উত্তোলন)</option>
+              <option value="TRANSFER">Transfer (স্থানান্তর)</option>
             </select>
           </div>
 
@@ -22257,8 +24224,8 @@ const formTransactions = accountTransactions.filter(
           )}
 
           <div>
-            <label style={labelStyle}>Amount (à§³) *</label>
-            <input
+            <label style={labelStyle}>Amount (৳) *</label>
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0.01"
               step="0.01"
@@ -22336,8 +24303,8 @@ const formTransactions = accountTransactions.filter(
       gap: 14
     }}>
       <div>
-        <label style={labelStyle}>Amount (à§³)</label>
-        <input
+        <label style={labelStyle}>Amount (৳)</label>
+        <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
           type="number"
           style={fieldStyle}
           value={editingTransaction.amount}
@@ -22397,7 +24364,7 @@ const formTransactions = accountTransactions.filter(
         <label style={labelStyle}>Edit Reason *</label>
         <input
           style={fieldStyle}
-          placeholder="à¦•à§‡à¦¨ à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦›à§‡à¦¨?"
+          placeholder="কেন পরিবর্তন করছেন?"
           value={editingTransaction.reason || ""}
           onChange={(e) =>
             setEditingTransaction(prev => ({
@@ -22439,7 +24406,7 @@ const formTransactions = accountTransactions.filter(
 
   {formTransactions.length === 0 ? (
     <p style={{ color: "#94a3b8", textAlign: "center", padding: 12 }}>
-      à¦à¦–à¦¨à§‹ à¦•à§‹à¦¨à§‹ Transaction à¦¯à§‹à¦— à¦•à¦°à¦¾ à¦¹à§Ÿà¦¨à¦¿
+      এখনো কোনো Transaction যোগ করা হয়নি
     </p>
   ) : (
     <div style={{ overflowX: "auto" }}>
@@ -22470,7 +24437,7 @@ const formTransactions = accountTransactions.filter(
                   : "Transfer"}
               </td>
               <td style={{ padding: 10, fontWeight: 600 }}>
-                à§³{Number(transaction.amount || 0).toLocaleString()}
+                ৳{Number(transaction.amount || 0).toLocaleString()}
               </td>
               <td style={{ padding: 10, whiteSpace: "nowrap" }}>
                 <button
@@ -22557,7 +24524,7 @@ function renderDailyAccountClosing() {
       : "#2563eb";
 
   const money = (value) =>
-    `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
@@ -22574,7 +24541,7 @@ function renderDailyAccountClosing() {
             </h2>
 
             <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-              à¦ªà§à¦°à¦¤à¦¿à¦¦à¦¿à¦¨à§‡à¦° Cash, Bank à¦à¦¬à¦‚ bKash Account Closing
+              প্রতিদিনের Cash, Bank এবং bKash Account Closing
             </p>
           </div>
 
@@ -22670,7 +24637,7 @@ function renderDailyAccountClosing() {
               }}
             >
               <h3 style={{ marginTop: 0, color: "#16a34a" }}>
-                à¦à¦‡ à¦¤à¦¾à¦°à¦¿à¦–à§‡à¦° Closing à¦‡à¦¤à¦¿à¦®à¦§à§à¦¯à§‡ à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦¹à§Ÿà§‡à¦›à§‡
+                এই তারিখের Closing ইতিমধ্যে সম্পন্ন হয়েছে
               </h3>
 
               <p>
@@ -22780,15 +24747,15 @@ function renderDailyAccountClosing() {
                   </h3>
 
                   <label style={labelStyle}>
-                    à¦¹à¦¾à¦¤à§‡ à¦—à¦£à¦¨à¦¾ à¦•à¦°à¦¾ à¦ªà§à¦°à¦•à§ƒà¦¤ Cash Balance (à§³) *
+                    হাতে গণনা করা প্রকৃত Cash Balance (৳) *
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
                     style={fieldStyle}
-                    placeholder="à¦¹à¦¾à¦¤à§‡ à¦¥à¦¾à¦•à¦¾ à¦Ÿà¦¾à¦•à¦¾à¦° à¦ªà¦°à¦¿à¦®à¦¾à¦£ à¦²à¦¿à¦–à§à¦¨"
+                    placeholder="হাতে থাকা টাকার পরিমাণ লিখুন"
                     value={actualClosingBalance}
                     onChange={(e) =>
                       setActualClosingBalance(e.target.value)
@@ -22856,7 +24823,7 @@ function renderDailyAccountClosing() {
                     minHeight: 75,
                     resize: "vertical",
                   }}
-                  placeholder="Closing à¦¸à¦®à§à¦ªà¦°à§à¦•à§‡ à¦•à§‹à¦¨à§‹ à¦®à¦¨à§à¦¤à¦¬à§à¦¯ à¦¥à¦¾à¦•à¦²à§‡ à¦²à¦¿à¦–à§à¦¨"
+                  placeholder="Closing সম্পর্কে কোনো মন্তব্য থাকলে লিখুন"
                   value={closingRemarks}
                   onChange={(e) => setClosingRemarks(e.target.value)}
                 />
@@ -22887,7 +24854,7 @@ function renderDailyAccountClosing() {
           <div>
             <h3 style={{ margin: 0 }}>Daily Closing History</h3>
             <p style={{ color: "#7b8494", margin: "6px 0 0", fontSize: 12 }}>
-              à¦ªà§‚à¦°à§à¦¬à§‡à¦° Account Closing-à¦à¦° à¦¤à¦¾à¦²à¦¿à¦•à¦¾
+              পূর্বের Account Closing-এর তালিকা
             </p>
           </div>
 
@@ -22947,7 +24914,7 @@ function renderDailyAccountClosing() {
               ) : closingHistory.length === 0 ? (
                 <tr>
                   <td colSpan="9" style={{ padding: 20, textAlign: "center", color: "#94a3b8" }}>
-                    à¦•à§‹à¦¨à§‹ Closing History à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿
+                    কোনো Closing History পাওয়া যায়নি
                   </td>
                 </tr>
               ) : (
@@ -23026,7 +24993,7 @@ setAccountAdjustmentReason("");
     openingBalance: String(account.openingBalance || 0),
     openingBalanceDate: account.openingBalanceDate
       ? new Date(account.openingBalanceDate).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
+      :getLocalDate(),
     notes: account.notes || "",
   });
 
@@ -23042,7 +25009,7 @@ setAccountAdjustmentReason("");
 // ========================================
 async function deactivateAccount(account) {
   const confirmed = window.confirm(
-    `"${account.accountName}" Account Deactivate à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?\n\nà¦ªà§à¦°à§‹à¦¨à§‹ Transaction History à¦®à§à¦›à§‡ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾à¥¤`
+    `"${account.accountName}" Account Deactivate করতে চান?\n\nপুরোনো Transaction History মুছে যাবে না।`
   );
 
   if (!confirmed) return;
@@ -23052,7 +25019,7 @@ async function deactivateAccount(account) {
       method: "PATCH",
     });
 
-    toast.success("Account à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Deactivate à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Account সফলভাবে Deactivate হয়েছে");
 
     if (accountEditingId === account._id) {
       setAccountEditingId("");
@@ -23071,14 +25038,14 @@ async function deactivateAccount(account) {
 
     await loadAccounts();
   } catch (error) {
-    toast.error(error.message || "Account Deactivate à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Account Deactivate করা যায়নি");
   }
 }
 
 
 async function reactivateAccount(account) {
   const confirmed = window.confirm(
-    `"${account.accountName}" Account à¦†à¦¬à¦¾à¦° Active à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?`
+    `"${account.accountName}" Account আবার Active করতে চান?`
   );
 
   if (!confirmed) return;
@@ -23088,11 +25055,11 @@ async function reactivateAccount(account) {
       method: "PATCH",
     });
 
-    toast.success("Account à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ Reactivate à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("Account সফলভাবে Reactivate হয়েছে");
 
     await loadAccounts();
   } catch (error) {
-    toast.error(error.message || "Account Reactivate à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Account Reactivate করা যায়নি");
   }
 }
 
@@ -23177,7 +25144,7 @@ function renderDailyCashBook() {
             cursor: "pointer",
           }}
         >
-          {cashBookLoading ? "Loading..." : "â†» Refresh"}
+          {cashBookLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -23283,7 +25250,7 @@ function renderDailyCashBook() {
                 cashBookFilters.toDate &&
                 cashBookFilters.fromDate > cashBookFilters.toDate
               ) {
-                toast.error("From Date, To Date-à¦à¦° à¦ªà¦°à§‡ à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾");
+                toast.error("From Date, To Date-এর পরে হতে পারবে না");
                 return;
               }
 
@@ -23350,7 +25317,7 @@ function renderDailyCashBook() {
             color: "#334155",
             marginTop: 9,
           }}>
-            à§³ {formatMoney(cashBookSummary.openingBalance)}
+            ৳ {formatMoney(cashBookSummary.openingBalance)}
           </div>
         </div>
 
@@ -23364,7 +25331,7 @@ function renderDailyCashBook() {
             color: "#16a34a",
             marginTop: 9,
           }}>
-            à§³ {formatMoney(cashBookSummary.totalIn)}
+            ৳ {formatMoney(cashBookSummary.totalIn)}
           </div>
         </div>
 
@@ -23378,7 +25345,7 @@ function renderDailyCashBook() {
             color: "#dc2626",
             marginTop: 9,
           }}>
-            à§³ {formatMoney(cashBookSummary.totalOut)}
+            ৳ {formatMoney(cashBookSummary.totalOut)}
           </div>
         </div>
 
@@ -23392,7 +25359,7 @@ function renderDailyCashBook() {
             color: "#2563eb",
             marginTop: 9,
           }}>
-            à§³ {formatMoney(cashBookSummary.closingBalance)}
+            ৳ {formatMoney(cashBookSummary.closingBalance)}
           </div>
         </div>
       </div>
@@ -23473,7 +25440,7 @@ function renderDailyCashBook() {
                     textAlign: "center",
                     color: "#64748b",
                   }}>
-                    à¦à¦‡ Date Range-à¦ à¦•à§‹à¦¨à§‹ Transaction à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+                    এই Date Range-এ কোনো Transaction পাওয়া যায়নি।
                   </td>
                 </tr>
               ) : (
@@ -23697,7 +25664,7 @@ function renderAccountStatement() {
           textAlign: "center",
           color: "#64748b",
         }}>
-          Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§‡ Generate Statement à¦šà¦¾à¦ªà§à¦¨à¥¤
+          Account নির্বাচন করে Generate Statement চাপুন।
         </div>
       )}
 
@@ -23859,7 +25826,7 @@ function renderAccountStatement() {
               {data.account?.accountName || data.account?.name || data.account?.bankName || "Account"}
             </h3>
             <div style={{ fontSize: 12, color: "#64748b" }}>
-              Statement Period: {data.fromDate} â€” {data.toDate}
+              Statement Period: {data.fromDate} — {data.toDate}
             </div>
           </div>
 
@@ -23881,7 +25848,7 @@ function renderAccountStatement() {
                   {label}
                 </div>
                 <div style={{ fontSize: 20, fontWeight: 800, color, marginTop: 9 }}>
-                  à§³ {formatMoney(amount)}
+                  ৳ {formatMoney(amount)}
                 </div>
               </div>
             ))}
@@ -23908,7 +25875,7 @@ function renderAccountStatement() {
               }}>
                 <thead>
                   <tr style={{ background: "#f1f5f9" }}>
-                    {["Date", "Type", "Reference", "Description", "In (à§³)", "Out (à§³)", "Balance (à§³)"].map((heading) => (
+                    {["Date", "Type", "Reference", "Description", "In (৳)", "Out (৳)", "Balance (৳)"].map((heading) => (
                       <th key={heading} style={{
                         padding: "11px 12px",
                         fontSize: 11,
@@ -23962,7 +25929,7 @@ function renderAccountStatement() {
                   ) : (
                     <tr>
                       <td colSpan="7" style={{ padding: 25, textAlign: "center", color: "#64748b" }}>
-                        à¦à¦‡ Date Range-à¦ à¦•à§‹à¦¨à§‹ Transaction à¦¨à§‡à¦‡à¥¤
+                        এই Date Range-এ কোনো Transaction নেই।
                       </td>
                     </tr>
                   )}
@@ -24074,7 +26041,7 @@ function renderTransactionHistory() {
               Account Transaction History
             </h2>
             <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-              à¦¸à¦•à¦² Account-à¦à¦° Deposit, Withdrawal à¦“ Transfer History
+              সকল Account-এর Deposit, Withdrawal ও Transfer History
             </p>
           </div>
 
@@ -24209,7 +26176,7 @@ function renderTransactionHistory() {
           </p>
         ) : accountTransactions.length === 0 ? (
           <p style={{ color: "#7b8494", fontSize: 13 }}>
-            à¦•à§‹à¦¨à§‹ Transaction à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+            কোনো Transaction পাওয়া যায়নি।
           </p>
         ) : (
           <div className="table-wrapper">
@@ -24286,7 +26253,7 @@ function renderTransactionHistory() {
                       }}
                     >
                       {transaction.direction === "IN" ? "+" : "-"}
-                      à§³ {formatMoney(transaction.amount)}
+                      ৳ {formatMoney(transaction.amount)}
                     </td>
 
                     <td>{transaction.reference || "-"}</td>
@@ -24575,10 +26542,10 @@ function renderLoanReceived() {
               <div style={gridStyle}>
                 <div>
                   <label style={labelStyle}>
-                    Received Loan Amount (à§³) *
+                    Received Loan Amount (৳) *
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -24923,10 +26890,10 @@ function renderLoanRepayment() {
               <div style={gridStyle}>
                 <div>
                   <label style={labelStyle}>
-                    Principal Amount (à§³) *
+                    Principal Amount (৳) *
                   </label>
 
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -24946,10 +26913,10 @@ function renderLoanRepayment() {
                 {isPersonalLoan && (
                   <div>
                     <label style={labelStyle}>
-                      Interest Amount (à§³)
+                      Interest Amount (৳)
                     </label>
 
-                    <input
+                    <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                       type="number"
                       min="0"
                       step="0.01"
@@ -25017,7 +26984,7 @@ function renderLoanRepayment() {
                         color: "#1e293b",
                       }}
                     >
-                      à§³{formatAmount(totalPayment)}
+                      ৳{formatAmount(totalPayment)}
                     </h2>
                   </div>
 
@@ -25027,7 +26994,7 @@ function renderLoanRepayment() {
                     </p>
 
                     <strong style={{ fontSize: 16, color: "#15803d" }}>
-                      à§³{formatAmount(principalAmount)}
+                      ৳{formatAmount(principalAmount)}
                     </strong>
                   </div>
                 </div>
@@ -25049,7 +27016,7 @@ function renderLoanRepayment() {
                     </span>
 
                     <strong style={{ color: "#b45309" }}>
-                      à§³{formatAmount(interestAmount)}
+                      ৳{formatAmount(interestAmount)}
                     </strong>
                   </div>
                 )}
@@ -25253,7 +27220,7 @@ function renderLoanHistory() {
 const downloadLoanStatement = async () => {
   try {
     if (!loanHistoryProviderId) {
-      alert("PDF à¦¡à¦¾à¦‰à¦¨à¦²à§‹à¦¡ à¦•à¦°à¦¾à¦° à¦œà¦¨à§à¦¯ à¦†à¦—à§‡ à¦à¦•à¦œà¦¨ Loan Provider à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨à¥¤");
+      alert("PDF ডাউনলোড করার জন্য আগে একজন Loan Provider নির্বাচন করুন।");
       return;
     }
 
@@ -25262,7 +27229,7 @@ const downloadLoanStatement = async () => {
       loanHistoryToDate &&
       loanHistoryFromDate > loanHistoryToDate
     ) {
-      alert("From Date, To Date-à¦à¦° à¦ªà¦°à§‡ à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾à¥¤");
+      alert("From Date, To Date-এর পরে হতে পারবে না।");
       return;
     }
 
@@ -25290,7 +27257,7 @@ const downloadLoanStatement = async () => {
     if (!response.ok) {
       const errorText = await response.text();
 
-      let errorMessage = "PDF à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤";
+      let errorMessage = "PDF তৈরি করা যায়নি।";
 
       try {
         const errorData = JSON.parse(errorText);
@@ -25305,7 +27272,7 @@ const downloadLoanStatement = async () => {
     const blob = await response.blob();
 
     if (!blob.size) {
-      throw new Error("PDF à¦«à¦¾à¦‡à¦² à¦–à¦¾à¦²à¦¿ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦—à§‡à¦›à§‡à¥¤");
+      throw new Error("PDF ফাইল খালি পাওয়া গেছে।");
     }
 
     const selectedProvider = loanHistoryProviders.find(
@@ -25327,10 +27294,10 @@ const downloadLoanStatement = async () => {
 
     window.URL.revokeObjectURL(downloadUrl);
 
-    alert("à¦¬à¦¾à¦‚à¦²à¦¾ Loan Statement PDF à¦¡à¦¾à¦‰à¦¨à¦²à§‹à¦¡ à¦¹à§Ÿà§‡à¦›à§‡à¥¤");
+    alert("বাংলা Loan Statement PDF ডাউনলোড হয়েছে।");
   } catch (error) {
     console.error("LOAN STATEMENT DOWNLOAD ERROR:", error);
-    alert(error.message || "PDF à¦¡à¦¾à¦‰à¦¨à¦²à§‹à¦¡ à¦¬à§à¦¯à¦°à§à¦¥ à¦¹à§Ÿà§‡à¦›à§‡à¥¤");
+    alert(error.message || "PDF ডাউনলোড ব্যর্থ হয়েছে।");
   }
 };
 
@@ -25364,7 +27331,7 @@ const downloadLoanStatement = async () => {
       cursor: loanHistoryProviderId ? "pointer" : "not-allowed",
     }}
   >
-    à¦¬à¦¾à¦‚à¦²à¦¾ PDF à¦¡à¦¾à¦‰à¦¨à¦²à§‹à¦¡
+    বাংলা PDF ডাউনলোড
   </button>
 
   <button
@@ -25538,7 +27505,7 @@ const downloadLoanStatement = async () => {
             >
               {item.count
                 ? item.amount
-                : `à§³${formatAmount(item.amount)}`}
+                : `৳${formatAmount(item.amount)}`}
             </h3>
           </div>
         ))}
@@ -25643,15 +27610,15 @@ const downloadLoanStatement = async () => {
                     </td>
 
                     <td style={{ padding: 14, fontSize: 13 }}>
-                      à§³{formatAmount(principal)}
+                      ৳{formatAmount(principal)}
                     </td>
 
                     <td style={{ padding: 14, fontSize: 13, color: "#b45309" }}>
-                      à§³{formatAmount(interest)}
+                      ৳{formatAmount(interest)}
                     </td>
 
                     <td style={{ padding: 14, fontSize: 13, fontWeight: 700 }}>
-                      à§³{formatAmount(total)}
+                      ৳{formatAmount(total)}
                     </td>
 
                     <td style={{ padding: 14, fontSize: 13 }}>
@@ -25984,7 +27951,7 @@ function renderLoanReports() {
                 color: card.color,
               }}
             >
-              à§³{formatAmount(card.amount)}
+              ৳{formatAmount(card.amount)}
             </h3>
           </div>
         ))}
@@ -26052,23 +28019,23 @@ function renderLoanReports() {
                   </td>
 
                   <td style={{ padding: 13, fontSize: 13 }}>
-                    à§³{formatAmount(entry.calculated.openingBalance)}
+                    ৳{formatAmount(entry.calculated.openingBalance)}
                   </td>
 
                   <td style={{ padding: 13, fontSize: 13, color: "#15803d" }}>
-                    à§³{formatAmount(entry.calculated.received)}
+                    ৳{formatAmount(entry.calculated.received)}
                   </td>
 
                   <td style={{ padding: 13, fontSize: 13, color: "#2563eb" }}>
-                    à§³{formatAmount(entry.calculated.principalRepaid)}
+                    ৳{formatAmount(entry.calculated.principalRepaid)}
                   </td>
 
                   <td style={{ padding: 13, fontSize: 13, color: "#b45309" }}>
-                    à§³{formatAmount(entry.calculated.interestPaid)}
+                    ৳{formatAmount(entry.calculated.interestPaid)}
                   </td>
 
                   <td style={{ padding: 13, fontSize: 13, fontWeight: 700, color: "#dc2626" }}>
-                    à§³{formatAmount(entry.calculated.outstanding)}
+                    ৳{formatAmount(entry.calculated.outstanding)}
                   </td>
                 </tr>
               ))}
@@ -26176,15 +28143,15 @@ function renderLoanReports() {
                     </td>
 
                     <td style={{ padding: 13, fontSize: 13 }}>
-                      à§³{formatAmount(principal)}
+                      ৳{formatAmount(principal)}
                     </td>
 
                     <td style={{ padding: 13, fontSize: 13, color: "#b45309" }}>
-                      à§³{formatAmount(interest)}
+                      ৳{formatAmount(interest)}
                     </td>
 
                     <td style={{ padding: 13, fontSize: 13, fontWeight: 700 }}>
-                      à§³{formatAmount(total)}
+                      ৳{formatAmount(total)}
                     </td>
                   </tr>
                 );
@@ -26393,7 +28360,7 @@ function renderLoanAnalytics() {
               {card.title}
             </p>
             <h3 style={{ margin: "10px 0 0", color: card.color, fontSize: 22 }}>
-              à§³{formatAmount(card.amount)}
+              ৳{formatAmount(card.amount)}
             </h3>
           </div>
         ))}
@@ -26415,7 +28382,7 @@ function renderLoanAnalytics() {
               {item.title}
             </p>
             <h3 style={{ margin: "10px 0 0", color: "#334155", fontSize: 22 }}>
-              à§³{formatAmount(item.amount)}
+              ৳{formatAmount(item.amount)}
             </h3>
           </div>
         ))}
@@ -26438,7 +28405,7 @@ function renderLoanAnalytics() {
                 <XAxis dataKey="month" />
                 <YAxis />
                 <Tooltip
-                  formatter={(value) => `à§³${formatAmount(value)}`}
+                  formatter={(value) => `৳${formatAmount(value)}`}
                 />
                 <Area
                   type="monotone"
@@ -26552,27 +28519,27 @@ function renderLoanAdjustment() {
 
   const handleAdjustmentSubmit = async () => {
     if (!loanAdjustmentTransactionId || !selectedTransaction) {
-      toast.error("à¦ªà§à¦°à¦¥à¦®à§‡ à¦à¦•à¦Ÿà¦¿ Loan Transaction à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("প্রথমে একটি Loan Transaction নির্বাচন করুন");
       return;
     }
 
     if (!loanAdjustmentForm.providerId) {
-      toast.error("Provider à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Provider নির্বাচন করুন");
       return;
     }
 
     if (!loanAdjustmentForm.accountId) {
-      toast.error("Account à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Account নির্বাচন করুন");
       return;
     }
 
     if (!loanAdjustmentForm.transactionDate) {
-      toast.error("Transaction Date à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨");
+      toast.error("Transaction Date নির্বাচন করুন");
       return;
     }
 
     if (!loanAdjustmentReason.trim()) {
-      toast.error("Correction Reason à¦²à¦¿à¦–à§à¦¨");
+      toast.error("Correction Reason লিখুন");
       return;
     }
 
@@ -26590,7 +28557,7 @@ function renderLoanAdjustment() {
       principalAmount < 0 ||
       interestAmount < 0
     ) {
-      toast.error("à¦¸à¦ à¦¿à¦• Amount à¦²à¦¿à¦–à§à¦¨");
+      toast.error("সঠিক Amount লিখুন");
       return;
     }
 
@@ -26598,7 +28565,7 @@ function renderLoanAdjustment() {
       selectedTransaction.transactionType === "RECEIVED" &&
       (principalAmount <= 0 || interestAmount !== 0)
     ) {
-      toast.error("Loan Received-à¦à¦° Principal à¦…à¦¬à¦¶à§à¦¯à¦‡ 0-à¦à¦° à¦¬à§‡à¦¶à¦¿ à¦à¦¬à¦‚ Interest 0 à¦¹à¦¤à§‡ à¦¹à¦¬à§‡");
+      toast.error("Loan Received-এর Principal অবশ্যই 0-এর বেশি এবং Interest 0 হতে হবে");
       return;
     }
 
@@ -26606,7 +28573,7 @@ function renderLoanAdjustment() {
       selectedTransaction.transactionType === "REPAYMENT" &&
       principalAmount + interestAmount <= 0
     ) {
-      toast.error("Repayment Amount à¦…à¦¬à¦¶à§à¦¯à¦‡ 0-à¦à¦° à¦¬à§‡à¦¶à¦¿ à¦¹à¦¤à§‡ à¦¹à¦¬à§‡");
+      toast.error("Repayment Amount অবশ্যই 0-এর বেশি হতে হবে");
       return;
     }
 
@@ -26614,14 +28581,14 @@ function renderLoanAdjustment() {
       selectedTransaction.loanType === "BANK" &&
       interestAmount !== 0
     ) {
-      toast.error("Bank Loan-à¦ Interest Amount à¦¦à§‡à¦“à§Ÿà¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾");
+      toast.error("Bank Loan-এ Interest Amount দেওয়া যাবে না");
       return;
     }
 
     const confirmed = window.confirm(
       loanAdjustmentMethod === "DIRECT_EDIT"
-        ? "à¦†à¦ªà¦¨à¦¿ à¦•à¦¿ à¦à¦‡ Transaction à¦¸à¦°à¦¾à¦¸à¦°à¦¿ à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?"
-        : "à¦†à¦ªà¦¨à¦¿ à¦•à¦¿ à¦ªà§à¦°à§‹à¦¨à§‹ Transaction Reverse à¦•à¦°à§‡ à¦¨à¦¤à§à¦¨ Entry à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?"
+        ? "আপনি কি এই Transaction সরাসরি পরিবর্তন করতে চান?"
+        : "আপনি কি পুরোনো Transaction Reverse করে নতুন Entry তৈরি করতে চান?"
     );
 
     if (!confirmed) return;
@@ -26658,7 +28625,7 @@ function renderLoanAdjustment() {
             );
 
       toast.success(
-        result.message || "Loan Adjustment à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¸à¦®à§à¦ªà¦¨à§à¦¨ à¦¹à§Ÿà§‡à¦›à§‡"
+        result.message || "Loan Adjustment সফলভাবে সম্পন্ন হয়েছে"
       );
 
       setLoanAdjustmentTransactionId("");
@@ -26676,7 +28643,7 @@ function renderLoanAdjustment() {
 
       await loadLoanReportData();
     } catch (error) {
-      toast.error(error.message || "Loan Adjustment à¦¬à§à¦¯à¦°à§à¦¥ à¦¹à§Ÿà§‡à¦›à§‡");
+      toast.error(error.message || "Loan Adjustment ব্যর্থ হয়েছে");
     } finally {
       setLoanAdjustmentSaving(false);
     }
@@ -26761,7 +28728,7 @@ function renderLoanAdjustment() {
               <option value="">Select Transaction</option>
               {availableTransactions.map((item) => (
                 <option key={item._id} value={item._id}>
-                  {item.transactionType} - à§³{formatAmount(item.totalAmount)} -{" "}
+                  {item.transactionType} - ৳{formatAmount(item.totalAmount)} -{" "}
                   {new Date(item.transactionDate).toLocaleDateString("en-GB")}
                 </option>
               ))}
@@ -26771,7 +28738,7 @@ function renderLoanAdjustment() {
 
         {loanAdjustmentProviderId && availableTransactions.length === 0 && (
           <p style={{ color: "#b45309", fontSize: 13, marginTop: 14 }}>
-            à¦à¦‡ Provider-à¦à¦° à¦•à§‹à¦¨à§‹ Active Transaction à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+            এই Provider-এর কোনো Active Transaction পাওয়া যায়নি।
           </p>
         )}
       </div>
@@ -26814,21 +28781,21 @@ function renderLoanAdjustment() {
               <div>
                 <small style={{ color: "#64748b" }}>Principal</small>
                 <h4 style={{ margin: "5px 0" }}>
-                  à§³{formatAmount(selectedTransaction.principalAmount)}
+                  ৳{formatAmount(selectedTransaction.principalAmount)}
                 </h4>
               </div>
 
               <div>
                 <small style={{ color: "#64748b" }}>Interest</small>
                 <h4 style={{ margin: "5px 0" }}>
-                  à§³{formatAmount(selectedTransaction.interestAmount)}
+                  ৳{formatAmount(selectedTransaction.interestAmount)}
                 </h4>
               </div>
 
               <div>
                 <small style={{ color: "#64748b" }}>Total Amount</small>
                 <h4 style={{ margin: "5px 0" }}>
-                  à§³{formatAmount(selectedTransaction.totalAmount)}
+                  ৳{formatAmount(selectedTransaction.totalAmount)}
                 </h4>
               </div>
             </div>
@@ -26884,7 +28851,7 @@ function renderLoanAdjustment() {
                       color: "#64748b",
                     }}
                   >
-                    à¦ªà§à¦°à§‹à¦¨à§‹ Transaction à¦¸à¦°à¦¾à¦¸à¦°à¦¿ à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦¹à¦¬à§‡à¥¤
+                    পুরোনো Transaction সরাসরি পরিবর্তন হবে।
                   </small>
                 </span>
               </label>
@@ -26927,7 +28894,7 @@ function renderLoanAdjustment() {
                       color: "#64748b",
                     }}
                   >
-                    à¦ªà§à¦°à§‹à¦¨à§‹ Entry à¦¬à¦¾à¦¤à¦¿à¦² à¦¹à¦¬à§‡ à¦à¦¬à¦‚ à¦¨à¦¤à§à¦¨ Entry à¦¤à§ˆà¦°à¦¿ à¦¹à¦¬à§‡à¥¤
+                    পুরোনো Entry বাতিল হবে এবং নতুন Entry তৈরি হবে।
                   </small>
                 </span>
               </label>
@@ -26944,8 +28911,8 @@ function renderLoanAdjustment() {
                 fontSize: 13,
               }}
             >
-              à¦¸à¦¤à¦°à§à¦•à¦¤à¦¾: à¦à¦‡ Correction Loan Balance à¦à¦¬à¦‚ à¦¸à¦‚à¦¶à§à¦²à¦¿à¦·à§à¦Ÿ Account
-              Ledger-à¦ à¦ªà§à¦°à¦­à¦¾à¦¬ à¦«à§‡à¦²à¦¬à§‡à¥¤ Save à¦•à¦°à¦¾à¦° à¦†à¦—à§‡ à¦¸à¦¬ à¦¤à¦¥à§à¦¯ à¦¯à¦¾à¦šà¦¾à¦‡ à¦•à¦°à§à¦¨à¥¤
+              সতর্কতা: এই Correction Loan Balance এবং সংশ্লিষ্ট Account
+              Ledger-এ প্রভাব ফেলবে। Save করার আগে সব তথ্য যাচাই করুন।
             </div>
           </div>
 
@@ -27006,7 +28973,7 @@ function renderLoanAdjustment() {
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Principal Amount *</label>
-                <input
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   step="0.01"
@@ -27023,7 +28990,7 @@ function renderLoanAdjustment() {
 
               <div style={fieldStyle}>
                 <label style={labelStyle}>Interest Amount</label>
-                <input
+                <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                   type="number"
                   min="0"
                   step="0.01"
@@ -27092,7 +29059,7 @@ function renderLoanAdjustment() {
                   onChange={(e) =>
                     setLoanAdjustmentReason(e.target.value)
                   }
-                  placeholder="à¦•à§‡à¦¨ à¦à¦‡ Transaction à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦›à§‡à¦¨ à¦¤à¦¾ à¦²à¦¿à¦–à§à¦¨..."
+                  placeholder="কেন এই Transaction পরিবর্তন করছেন তা লিখুন..."
                   style={{ ...inputStyle, resize: "vertical" }}
                 />
               </div>
@@ -27231,7 +29198,7 @@ function renderLoanProviders() {
               Loan Providers
             </h2>
             <p style={{ color: "#7b8494", margin: "6px 0 0", fontSize: 13 }}>
-              Bank à¦à¦¬à¦‚ Personal Loan Provider à¦ªà¦°à¦¿à¦šà¦¾à¦²à¦¨à¦¾
+              Bank এবং Personal Loan Provider পরিচালনা
             </p>
           </div>
 
@@ -27355,7 +29322,7 @@ function renderLoanProviders() {
 
                 <div>
                   <label style={labelStyle}>Mobile Number</label>
-                  <input
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="digits" inputMode="numeric"
                     style={fieldStyle}
                     placeholder="Mobile Number"
                     value={loanProviderForm.mobile}
@@ -27450,14 +29417,14 @@ function renderLoanProviders() {
 
               {loanProviderEditId && (
                 <p style={{ color: "#b45309", fontSize: 12, margin: "0 0 12px" }}>
-                  Transaction à¦¥à¦¾à¦•à¦²à§‡ Backend Opening Balance à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦¤à§‡ à¦¦à§‡à¦¬à§‡ à¦¨à¦¾à¥¤
+                  Transaction থাকলে Backend Opening Balance পরিবর্তন করতে দেবে না।
                 </p>
               )}
 
               <div style={gridStyle}>
                 <div>
-                  <label style={labelStyle}>Opening Balance (à§³)</label>
-                  <input
+                  <label style={labelStyle}>Opening Balance (৳)</label>
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0"
                     step="0.01"
@@ -27570,7 +29537,7 @@ function renderLoanProviders() {
           </p>
         ) : loanProviders.length === 0 ? (
           <p style={{ color: "#7b8494", fontSize: 13 }}>
-            à¦à¦–à¦¨à§‹ à¦•à§‹à¦¨à§‹ Loan Provider à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+            এখনো কোনো Loan Provider পাওয়া যায়নি।
           </p>
         ) : (
           <div className="table-wrapper">
@@ -27604,7 +29571,7 @@ function renderLoanProviders() {
                     <td>{provider.accountNumber || "-"}</td>
 
                     <td>
-                      à§³
+                      ৳
                       {Number(provider.openingBalance || 0).toLocaleString(
                         "en-BD"
                       )}
@@ -27685,9 +29652,9 @@ async function toggleLoanProviderStatus(provider) {
   const nextStatus = !provider.isActive;
 
   const confirmed = window.confirm(
-    `${provider.providerName} Provider-à¦•à§‡ ${
+    `${provider.providerName} Provider-কে ${
       nextStatus ? "Activate" : "Deactivate"
-    } à¦•à¦°à¦¤à§‡ à¦šà¦¾à¦¨?`
+    } করতে চান?`
   );
 
   if (!confirmed) return;
@@ -27813,7 +29780,7 @@ function renderNewExpenseEntry() {
         >
           {expenseCategoryLoading || accountLoading
             ? "Loading..."
-            : "â†» Refresh Data"}
+            : "↻ Refresh Data"}
         </button>
       </div>
 
@@ -27838,7 +29805,7 @@ function renderNewExpenseEntry() {
           </h3>
 
           <p style={{ color: "#64748b", fontSize: 12, margin: "6px 0 0" }}>
-            * à¦šà¦¿à¦¹à§à¦¨à¦¿à¦¤ à¦˜à¦°à¦—à§à¦²à§‹ à¦ªà§‚à¦°à¦£ à¦•à¦°à¦¾ à¦¬à¦¾à¦§à§à¦¯à¦¤à¦¾à¦®à§‚à¦²à¦•
+            * চিহ্নিত ঘরগুলো পূরণ করা বাধ্যতামূলক
           </p>
         </div>
 
@@ -27853,7 +29820,7 @@ function renderNewExpenseEntry() {
               marginBottom: 16,
             }}
           >
-            Category à¦à¦¬à¦‚ Account à¦¤à¦¥à§à¦¯ à¦²à§‹à¦¡ à¦¹à¦šà§à¦›à§‡...
+            Category এবং Account তথ্য লোড হচ্ছে...
           </div>
         )}
 
@@ -27907,7 +29874,7 @@ function renderNewExpenseEntry() {
 
             {!expenseCategoryLoading && activeCategories.length === 0 && (
               <p style={{ color: "#dc2626", fontSize: 11, margin: "6px 0 0" }}>
-                à¦†à¦—à§‡ Expense Categories à¦¥à§‡à¦•à§‡ à¦à¦•à¦Ÿà¦¿ Active Category à¦¤à§ˆà¦°à¦¿ à¦•à¦°à§à¦¨à¥¤
+                আগে Expense Categories থেকে একটি Active Category তৈরি করুন।
               </p>
             )}
           </div>
@@ -27938,16 +29905,16 @@ function renderNewExpenseEntry() {
 
             {!accountLoading && activeAccounts.length === 0 && (
               <p style={{ color: "#dc2626", fontSize: 11, margin: "6px 0 0" }}>
-                à¦†à¦—à§‡ Accounts à¦¥à§‡à¦•à§‡ Cash, Bank à¦…à¦¥à¦¬à¦¾ bKash Account à¦¤à§ˆà¦°à¦¿ à¦•à¦°à§à¦¨à¥¤
+                আগে Accounts থেকে Cash, Bank অথবা bKash Account তৈরি করুন।
               </p>
             )}
           </div>
 
           {/* AMOUNT */}
           <div>
-            <label style={labelStyle}>Expense Amount (à§³) *</label>
+            <label style={labelStyle}>Expense Amount (৳) *</label>
 
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0.01"
               step="0.01"
@@ -28070,7 +30037,7 @@ function renderNewExpenseEntry() {
               </div>
 
               <strong style={{ fontSize: 17, color: "#0f766e" }}>
-                à§³ {formatMoney(selectedAccount.currentBalance)}
+                ৳ {formatMoney(selectedAccount.currentBalance)}
               </strong>
             </div>
           </div>
@@ -28104,7 +30071,7 @@ function renderNewExpenseEntry() {
               opacity: expenseSaving ? 0.6 : 1,
             }}
           >
-            {expenseSaving ? "Saving Expense..." : "âœ“ Save Expense"}
+            {expenseSaving ? "Saving Expense..." : "✓ Save Expense"}
           </button>
 
           <button
@@ -28155,8 +30122,8 @@ function renderNewExpenseEntry() {
             lineHeight: 1.7,
           }}
         >
-          Expense Save à¦¹à¦²à§‡ à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¿à¦¤ Cash / Bank / bKash Account à¦¥à§‡à¦•à§‡ à¦Ÿà¦¾à¦•à¦¾ OUT
-          à¦¹à¦¬à§‡ à¦à¦¬à¦‚ Account Ledger-à¦ EXPENSE à¦¹à¦¿à¦¸à§‡à¦¬à§‡ à¦°à§‡à¦•à¦°à§à¦¡ à¦¹à¦¬à§‡à¥¤
+          Expense Save হলে নির্বাচিত Cash / Bank / bKash Account থেকে টাকা OUT
+          হবে এবং Account Ledger-এ EXPENSE হিসেবে রেকর্ড হবে।
         </p>
       </div>
     </div>
@@ -28267,7 +30234,7 @@ function renderExpenseCategories() {
             opacity: expenseCategoryLoading ? 0.6 : 1,
           }}
         >
-          {expenseCategoryLoading ? "Loading..." : "â†» Refresh"}
+          {expenseCategoryLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -28547,7 +30514,7 @@ function renderExpenseCategories() {
                     </td>
 
                     <td style={cellStyle}>
-                      {category.description || "â€”"}
+                      {category.description || "—"}
                     </td>
 
                     <td style={cellStyle}>
@@ -28627,7 +30594,7 @@ function renderExpenseCategories() {
 // EXPENSE EDIT & CORRECTION HISTORY FUNCTIONS
 // ========================================
 
-// Date à¦•à§‡ input type="date" à¦à¦° à¦‰à¦ªà¦¯à§‹à¦—à§€ à¦•à¦°à¦¾
+// Date কে input type="date" এর উপযোগী করা
 const toExpenseDateInput = (value) => {
   if (!value) return "";
 
@@ -28642,7 +30609,7 @@ const toExpenseDateInput = (value) => {
   return `${year}-${month}-${day}`;
 };
 
-// Edit Modal à¦–à§‹à¦²à¦¾ à¦à¦¬à¦‚ à¦†à¦—à§‡à¦° à¦¤à¦¥à§à¦¯ à¦¬à¦¸à¦¾à¦¨à§‹
+// Edit Modal খোলা এবং আগের তথ্য বসানো
 const openExpenseEditModal = (expense) => {
   setExpenseEditingItem(expense);
 
@@ -28660,7 +30627,7 @@ const openExpenseEditModal = (expense) => {
   setExpenseEditModalOpen(true);
 };
 
-// Edit Form à¦à¦° Input à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨
+// Edit Form এর Input পরিবর্তন
 const handleExpenseEditChange = (field, value) => {
   setExpenseEditFormData((prev) => ({
     ...prev,
@@ -28671,7 +30638,7 @@ const handleExpenseEditChange = (field, value) => {
 // Expense Update API
 const saveExpenseEdit = async () => {
   if (!expenseEditingItem?._id) {
-    toast.error("Expense à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à¦¾ à¦¹à§Ÿà¦¨à¦¿");
+    toast.error("Expense নির্বাচন করা হয়নি");
     return;
   }
 
@@ -28683,17 +30650,17 @@ const saveExpenseEdit = async () => {
     !form.accountId ||
     !form.amount
   ) {
-    toast.error("à¦ªà§à¦°à§Ÿà§‹à¦œà¦¨à§€à§Ÿ à¦¸à¦¬ à¦¤à¦¥à§à¦¯ à¦ªà§‚à¦°à¦£ à¦•à¦°à§à¦¨");
+    toast.error("প্রয়োজনীয় সব তথ্য পূরণ করুন");
     return;
   }
 
   if (Number(form.amount) <= 0) {
-    toast.error("à¦¸à¦ à¦¿à¦• Amount à¦²à¦¿à¦–à§à¦¨");
+    toast.error("সঠিক Amount লিখুন");
     return;
   }
 
   if (!form.reason.trim()) {
-    toast.error("Correction Reason à¦²à¦¿à¦–à§à¦¨");
+    toast.error("Correction Reason লিখুন");
     return;
   }
 
@@ -28728,7 +30695,7 @@ await loadExpenseHistory(
 );
   } catch (error) {
     console.error("EXPENSE EDIT ERROR:", error);
-    toast.error(error.message || "Expense Update à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Expense Update করা যায়নি");
   } finally {
     setExpenseEditLoading(false);
   }
@@ -28750,7 +30717,7 @@ const loadExpenseCorrectionHistory = async (expenseId) => {
     setExpenseCorrectionData(result);
   } catch (error) {
     console.error("CORRECTION HISTORY ERROR:", error);
-    toast.error(error.message || "Correction History à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    toast.error(error.message || "Correction History পাওয়া যায়নি");
     setExpenseCorrectionModalOpen(false);
   } finally {
     setExpenseCorrectionLoading(false);
@@ -28863,7 +30830,7 @@ function renderExpenseHistory() {
             cursor: "pointer",
           }}
         >
-          {expenseHistoryLoading ? "Loading..." : "â†» Refresh"}
+          {expenseHistoryLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -28895,7 +30862,7 @@ function renderExpenseHistory() {
               marginTop: 7,
             }}
           >
-            à§³ {formatMoney(expenseHistorySummary.totalAmount)}
+            ৳ {formatMoney(expenseHistorySummary.totalAmount)}
           </div>
         </div>
 
@@ -29191,7 +31158,7 @@ function renderExpenseHistory() {
                         whiteSpace: "nowrap",
                       }}
                     >
-                      à§³ {formatMoney(expense.amount)}
+                      ৳ {formatMoney(expense.amount)}
                     </td>
 
                     <td style={{ padding: 10 }}>
@@ -29367,7 +31334,7 @@ function renderExpenseHistory() {
                   cursor: "pointer",
                 }}
               >
-                Ã—
+                ×
               </button>
             </div>
 
@@ -29428,8 +31395,8 @@ function renderExpenseHistory() {
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Amount (à§³) *</label>
-                  <input
+                  <label style={labelStyle}>Amount (৳) *</label>
+                  <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -29621,7 +31588,7 @@ function renderExpenseHistory() {
                   cursor: "pointer",
                 }}
               >
-                Ã—
+                ×
               </button>
             </div>
 
@@ -29724,7 +31691,7 @@ function renderExpenseHistory() {
                           Current Amount
                         </div>
                         <strong style={{ fontSize: 15, color: "#dc2626" }}>
-                          à§³ {formatMoney(expenseCorrectionData.expense?.amount)}
+                          ৳ {formatMoney(expenseCorrectionData.expense?.amount)}
                         </strong>
                       </div>
                     </div>
@@ -29831,7 +31798,7 @@ function renderExpenseHistory() {
                                   Previous Amount
                                 </div>
                                 <strong style={{ fontSize: 13, color: "#dc2626" }}>
-                                  à§³ {formatMoney(previous.amount)}
+                                  ৳ {formatMoney(previous.amount)}
                                 </strong>
                               </div>
 
@@ -30094,7 +32061,7 @@ function renderDateWiseExpenseReport() {
             cursor: "pointer",
           }}
         >
-          {dateWiseExpenseLoading ? "Loading..." : "â†» Refresh"}
+          {dateWiseExpenseLoading ? "Loading..." : "↻ Refresh"}
         </button>
       </div>
 
@@ -30120,7 +32087,7 @@ function renderDateWiseExpenseReport() {
           </div>
 
           <div style={{ fontSize: 23, fontWeight: 800, color: "#ea580c", marginTop: 7 }}>
-            à§³ {formatMoney(dateWiseExpenseSummary.totalAmount)}
+            ৳ {formatMoney(dateWiseExpenseSummary.totalAmount)}
           </div>
         </div>
 
@@ -30389,7 +32356,7 @@ function renderDateWiseExpenseReport() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          à§³ {formatMoney(day.totalAmount)}
+                          ৳ {formatMoney(day.totalAmount)}
                         </td>
 
                         <td style={{ padding: 11 }}>
@@ -30407,7 +32374,7 @@ function renderDateWiseExpenseReport() {
                               cursor: "pointer",
                             }}
                           >
-                            {isExpanded ? "Hide Details â–²" : "View Details â–¼"}
+                            {isExpanded ? "Hide Details â–²" : "View Details ▼"}
                           </button>
                         </td>
                       </tr>
@@ -30485,7 +32452,7 @@ function renderDateWiseExpenseReport() {
                                             whiteSpace: "nowrap",
                                           }}
                                         >
-                                          à§³ {formatMoney(expense.amount)}
+                                          ৳ {formatMoney(expense.amount)}
                                         </td>
 
                                         <td style={{ padding: 9 }}>
@@ -30516,7 +32483,7 @@ function renderDateWiseExpenseReport() {
                     {Number(dateWiseExpenseSummary.totalEntries || 0).toLocaleString("en-BD")}
                   </td>
                   <td style={{ padding: 12, color: "#dc2626", whiteSpace: "nowrap" }}>
-                    à§³ {formatMoney(dateWiseExpenseSummary.totalAmount)}
+                    ৳ {formatMoney(dateWiseExpenseSummary.totalAmount)}
                   </td>
                   <td style={{ padding: 12 }}></td>
                 </tr>
@@ -30530,7 +32497,7 @@ function renderDateWiseExpenseReport() {
 }
 
 const formatMoney = (amount) => {
-  return `à§³ ${Number(amount || 0).toLocaleString("en-BD", {
+  return `৳ ${Number(amount || 0).toLocaleString("en-BD", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -30568,7 +32535,7 @@ async function exportExpenseReportPDF(reportType) {
     );
 
     if (!response.ok) {
-      let message = "PDF à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿";
+      let message = "PDF তৈরি করা যায়নি";
 
       try {
         const errorData = await response.json();
@@ -30596,7 +32563,7 @@ async function exportExpenseReportPDF(reportType) {
 
     window.URL.revokeObjectURL(downloadUrl);
 
-    toast.success("PDF à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¤à§ˆà¦°à¦¿ à¦¹à§Ÿà§‡à¦›à§‡");
+    toast.success("PDF সফলভাবে তৈরি হয়েছে");
   } catch (error) {
     console.error("Expense PDF Download Error:", error);
     toast.error(error.message || "PDF Download failed");
@@ -31217,7 +33184,7 @@ function renderAccounts() {
           <div>
             <h2 style={{ margin: 0 }}>Account Management</h2>
             <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-              Cash, Bank à¦à¦¬à¦‚ bKash Account à¦ªà¦°à¦¿à¦šà¦¾à¦²à¦¨à¦¾
+              Cash, Bank এবং bKash Account পরিচালনা
             </p>
           </div>
 
@@ -31268,7 +33235,7 @@ function renderAccounts() {
             <label style={labelStyle}>Account Name *</label>
             <input
               style={fieldStyle}
-              placeholder="à¦¯à§‡à¦®à¦¨: Main Cash"
+              placeholder="যেমন: Main Cash"
               value={accountForm.accountName}
               onChange={(e) =>
                 setAccountForm((prev) => ({
@@ -31285,7 +33252,7 @@ function renderAccounts() {
                 <label style={labelStyle}>Bank Name *</label>
                 <input
                   style={fieldStyle}
-                  placeholder="à¦¯à§‡à¦®à¦¨: Sonali Bank"
+                  placeholder="যেমন: Sonali Bank"
                   value={accountForm.bankName}
                   onChange={(e) =>
                     setAccountForm((prev) => ({
@@ -31329,8 +33296,8 @@ function renderAccounts() {
           )}
 
           <div>
-            <label style={labelStyle}>Opening Balance (à§³)</label>
-            <input
+            <label style={labelStyle}>Opening Balance (৳)</label>
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={fieldStyle}
@@ -31351,7 +33318,7 @@ function renderAccounts() {
 
     <input
       style={fieldStyle}
-      placeholder="à¦¯à§‡à¦®à¦¨: Opening balance correction"
+      placeholder="যেমন: Opening balance correction"
       value={accountAdjustmentReason}
       onChange={(e) =>
         setAccountAdjustmentReason(e.target.value)
@@ -31359,7 +33326,7 @@ function renderAccounts() {
     />
 
     <small style={{ color: "#64748b" }}>
-      Opening Balance à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦²à§‡ à¦•à¦¾à¦°à¦£ à¦²à¦¿à¦–à¦¤à§‡ à¦¹à¦¬à§‡à¥¤
+      Opening Balance পরিবর্তন করলে কারণ লিখতে হবে।
     </small>
   </div>
 )}
@@ -31458,7 +33425,7 @@ function renderAccounts() {
           <p>Loading accounts...</p>
         ) : accounts.length === 0 ? (
           <p style={{ color: "#7b8494", fontSize: 13 }}>
-            à¦à¦–à¦¨à§‹ à¦•à§‹à¦¨à§‹ Account à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¹à§Ÿà¦¨à¦¿à¥¤
+            এখনো কোনো Account তৈরি করা হয়নি।
           </p>
         ) : (
           <div className="table-wrapper">
@@ -31489,7 +33456,7 @@ function renderAccounts() {
       <td>{account.accountNumber || "-"}</td>
 
       <td style={{ textAlign: "left", whiteSpace: "nowrap" }}>
-        à§³ {Number(account.openingBalance || 0).toLocaleString("en-BD")}
+        ৳ {Number(account.openingBalance || 0).toLocaleString("en-BD")}
       </td>
 
 
@@ -31501,7 +33468,7 @@ function renderAccounts() {
           color: "#15803d",
         }}
       >
-        à§³ {Number(
+        ৳ {Number(
           account.currentBalance ?? account.openingBalance ?? 0
         ).toLocaleString("en-BD")}
       </td>
@@ -31662,7 +33629,7 @@ if (
     "salePrice",
   ].includes(key)
 ) {
-  return `à§³${Number(value).toLocaleString("en-BD")}`;
+  return `৳${Number(value).toLocaleString("en-BD")}`;
 }
  
 
@@ -31687,7 +33654,7 @@ if (
         <div>
           <h2 style={{ margin: 0 }}>Admin Activity Log</h2>
           <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-            Admin-à¦à¦° à¦¸à¦•à¦² à¦•à¦¾à¦°à§à¦¯à¦•à§à¦°à¦®à§‡à¦° à¦‡à¦¤à¦¿à¦¹à¦¾à¦¸
+            Admin-এর সকল কার্যক্রমের ইতিহাস
           </p>
         </div>
 
@@ -31857,13 +33824,13 @@ if (
             {activityLoading ? (
               <tr>
                 <td colSpan="7" style={{ padding: 25, textAlign: "center" }}>
-                  Activity à¦²à§‹à¦¡ à¦¹à¦šà§à¦›à§‡...
+                  Activity লোড হচ্ছে...
                 </td>
               </tr>
             ) : activities.length === 0 ? (
               <tr>
                 <td colSpan="7" style={{ padding: 25, textAlign: "center" }}>
-                  à¦•à§‹à¦¨à§‹ Activity à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿
+                  কোনো Activity পাওয়া যায়নি
                 </td>
               </tr>
             ) : (
@@ -32141,7 +34108,7 @@ if (
                   fontSize: 21,
                 }}
               >
-                Ã—
+                ×
               </button>
             </div>
 
@@ -32450,7 +34417,7 @@ if (
                       renderDetails(metadata)
                     ) : (
                       <div style={{ padding: 18, color: "#64748b" }}>
-                        à¦•à§‹à¦¨à§‹ à¦…à¦¤à¦¿à¦°à¦¿à¦•à§à¦¤ à¦¤à¦¥à§à¦¯ à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤
+                        কোনো অতিরিক্ত তথ্য পাওয়া যায়নি।
                       </div>
                     )}
                   </div>
@@ -32566,7 +34533,7 @@ function renderAllSupplierReport() {
     );
 
   const money = (value) =>
-    `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
@@ -32907,7 +34874,7 @@ const rows = [
           {/* MINIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Minimum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -32920,7 +34887,7 @@ const rows = [
           {/* MAXIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Maximum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -33300,7 +35267,7 @@ function renderAllCustomerReport() {
     );
 
   const money = (value) =>
-    `à§³ ${Number(value || 0).toLocaleString("en-BD", {
+    `৳ ${Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
@@ -33643,7 +35610,7 @@ function renderAllCustomerReport() {
           {/* MINIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Minimum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -33656,7 +35623,7 @@ function renderAllCustomerReport() {
           {/* MAXIMUM AMOUNT */}
           <div>
             <label style={fieldStyle}>Maximum Amount</label>
-            <input
+            <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
               type="number"
               min="0"
               style={inputStyle}
@@ -34048,145 +36015,424 @@ function renderAllCustomerReport() {
   );
 }
 
+
 function renderSuppliers() {
+  const activeSuppliers = filteredSuppliers.filter(
+    (s) => s.isActive !== false
+  );
+
   return (
-    <div className="panel" style={{ padding: 22 }}>
-      <div style={pageHeaderStyle}>
+    <div
+      className="panel"
+      style={{
+        padding: 22,
+        borderRadius: 16,
+        border: "1px solid #e2e8f0",
+        background: "#fff",
+        boxShadow: "0 4px 18px rgba(15,23,42,0.05)",
+      }}
+    >
+      {/* PAGE HEADER */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 16,
+          padding: "18px 20px",
+          marginBottom: 20,
+          borderRadius: 13,
+          background: "linear-gradient(135deg, #172554, #1e40af)",
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0 }}>Supplier List</h2>
-          <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-            Total Suppliers: {suppliers.length}
+          <h2
+            style={{
+              margin: 0,
+              color: "#fff",
+              fontSize: 22,
+              fontWeight: 800,
+              letterSpacing: "-0.4px",
+            }}
+          >
+            Supplier Management
+          </h2>
+
+          <p
+            style={{
+              margin: "6px 0 0",
+              color: "#dbeafe",
+              fontSize: 13,
+            }}
+          >
+            Manage suppliers, payments and account statements
           </p>
         </div>
 
-               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <div
+            style={{
+              padding: "9px 15px",
+              borderRadius: 9,
+              background: "rgba(255,255,255,0.13)",
+              border: "1px solid rgba(255,255,255,0.2)",
+              color: "#fff",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: 10, color: "#bfdbfe" }}>
+              TOTAL SUPPLIERS
+            </div>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>
+              {activeSuppliers.length}
+            </div>
+          </div>
+
           <button
             className="secondary-button"
             onClick={() => {
               setActivePage("Supplier Report");
               loadAllSupplierReport();
             }}
+            style={{
+              minHeight: 42,
+              borderRadius: 9,
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              background: "#fff",
+              color: "#1e40af",
+              border: "none",
+              fontWeight: 700,
+            }}
           >
-            <BarChart3 size={18} /> All Supplier Report
+            <BarChart3 size={17} />
+            All Supplier Report
           </button>
 
           <button
             className="primary-button"
             onClick={() => openSupplierForm()}
+            style={{
+              minHeight: 42,
+              borderRadius: 9,
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              background: "#f97316",
+              border: "none",
+              fontWeight: 750,
+            }}
           >
-            <Plus size={18} /> Add Supplier
+            <Plus size={18} />
+            Add Supplier
           </button>
         </div>
       </div>
 
-      <input
-        style={{ ...inputStyle, maxWidth: 350, margin: "15px 0" }}
-        placeholder="Search supplier name or mobile..."
-        value={searchText}
-        onChange={(e) => setSearchText(e.target.value)}
-      />
+      {/* SEARCH SECTION */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
+          padding: 15,
+          marginBottom: 17,
+          background: "#f8fafc",
+          border: "1px solid #e2e8f0",
+          borderRadius: 12,
+        }}
+      >
+        <div style={{ flex: "1 1 260px", maxWidth: 420 }}>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 750,
+              color: "#334155",
+              marginBottom: 7,
+            }}
+          >
+            Search Suppliers
+          </div>
 
+          <input
+            style={{
+              ...inputStyle,
+              width: "100%",
+              maxWidth: "100%",
+              minHeight: 43,
+              boxSizing: "border-box",
+              borderRadius: 9,
+              border: "1px solid #cbd5e1",
+              background: "#fff",
+            }}
+            placeholder="Search supplier name or mobile..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        </div>
+
+        <div
+          style={{
+            fontSize: 12,
+            color: "#64748b",
+            fontWeight: 600,
+          }}
+        >
+          Showing {activeSuppliers.length} supplier(s)
+        </div>
+      </div>
+
+      {/* SUPPLIER TABLE */}
       {loading ? (
-        <p>Loading suppliers...</p>
+        <div
+          style={{
+            padding: 45,
+            textAlign: "center",
+            color: "#64748b",
+            background: "#f8fafc",
+            borderRadius: 12,
+          }}
+        >
+          Loading suppliers...
+        </div>
       ) : (
-        <div className="table-wrapper">
-          <table>
+        <div
+          className="table-wrapper"
+          style={{
+            overflowX: "auto",
+            border: "1px solid #e2e8f0",
+            borderRadius: 12,
+          }}
+        >
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "separate",
+              borderSpacing: 0,
+              minWidth: 1100,
+            }}
+          >
             <thead>
               <tr>
-                <th>SUPPLIER NAME</th>
-                <th>COMPANY</th>
-                <th>MOBILE</th>
-                <th>CONTACT PERSON</th>
-                <th>OPENING BALANCE</th>
-                <th>CURRENT BALANCE</th>
-                <th>PAYMENT</th>
-                <th>LEDGER</th>
-                <th>STATEMENT</th>
-                <th>ACTION</th>
+                {[
+                  "SUPPLIER NAME",
+                  "MOBILE",
+                  "CONTACT PERSON",
+                  "OPENING BALANCE",
+                  "CURRENT BALANCE",
+                  "PAYMENT",
+                  "LEDGER",
+                  "STATEMENT",
+                  "ACTION",
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    style={{
+                      padding: "14px 12px",
+                      background: "#f1f5f9",
+                      color: "#475569",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      textAlign: "left",
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #e2e8f0",
+                      letterSpacing: "0.4px",
+                    }}
+                  >
+                    {heading}
+                  </th>
+                ))}
               </tr>
             </thead>
 
             <tbody>
-              {filteredSuppliers
-                .filter((s) => s.isActive !== false)
-                .map((s) => (
-                  <tr key={s._id}>
-                    <td>
-                      <strong>{s.supplierName}</strong>
-                    </td>
+              {activeSuppliers.map((s) => (
+                <tr key={s._id}>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <strong
+                      style={{
+                        color: "#172554",
+                        fontSize: 13,
+                      }}
+                    >
+                      {s.supplierName}
+                    </strong>
+                  </td>
 
-                    <td>{s.companyName || "-"}</td>
-                    <td>{s.mobile || "-"}</td>
-                    <td>{s.contactPerson || "-"}</td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      color: "#475569",
+                      fontSize: 13,
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    {s.mobile || "-"}
+                  </td>
 
-                    <td>
-                      à§³ {Number(s.openingBalance || 0).toLocaleString("en-BD")}
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      color: "#475569",
+                      fontSize: 13,
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    {s.contactPerson || "-"}
+                  </td>
 
-                    <td>
-                      <strong
-                        style={{
-                          color:
-                            Number(s.currentBalance || 0) > 0
-                              ? "#dc2626"
-                              : Number(s.currentBalance || 0) < 0
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
-                      >
-                        à§³ {Number(s.currentBalance || 0).toLocaleString("en-BD", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </strong>
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      color: "#475569",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    ৳ {Number(s.openingBalance || 0).toLocaleString("en-BD")}
+                  </td>
 
-                    <td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <strong
+                      style={{
+                        color:
+                          Number(s.currentBalance || 0) > 0
+                            ? "#dc2626"
+                            : Number(s.currentBalance || 0) < 0
+                            ? "#16a34a"
+                            : "#64748b",
+                        fontSize: 13,
+                        fontWeight: 800,
+                      }}
+                    >
+                      ৳{" "}
+                      {Number(s.currentBalance || 0).toLocaleString("en-BD", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </td>
+
+                  {/* PAYMENT */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <button
+                      className="primary-button"
+                      onClick={() => openSupplierPayment(s)}
+                      style={{
+                        padding: "8px 13px",
+                        fontSize: 12,
+                        borderRadius: 8,
+                        background: "#16a34a",
+                        border: "none",
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Payment
+                    </button>
+                  </td>
+
+                  {/* LEDGER */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <button
+                      className="secondary-button"
+                      onClick={() => loadSupplierLedger(s)}
+                      style={{
+                        padding: "8px 13px",
+                        fontSize: 12,
+                        borderRadius: 8,
+                        background: "#eff6ff",
+                        color: "#1d4ed8",
+                        border: "1px solid #bfdbfe",
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Ledger
+                    </button>
+                  </td>
+
+                  {/* STATEMENT */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                    }}
+                  >
+                    <button
+                      className="secondary-button"
+                      onClick={() => {
+                        setStatementStartDate("");
+                        setStatementEndDate("");
+                        loadSupplierStatement(s, "", "");
+                      }}
+                      style={{
+                        padding: "8px 13px",
+                        fontSize: 12,
+                        borderRadius: 8,
+                        background: "#fff7ed",
+                        color: "#c2410c",
+                        border: "1px solid #fed7aa",
+                        fontWeight: 700,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Statement
+                    </button>
+                  </td>
+
+                  {/* ACTION */}
+                  <td
+                    style={{
+                      padding: "11px 10px",
+                      borderBottom: "1px solid #f1f5f9",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: 7 }}>
                       <button
-                        className="primary-button"
-                        onClick={() => openSupplierPayment(s)}
                         style={{
-                          padding: "7px 12px",
-                          fontSize: 12,
+                          ...actionButtonStyle,
+                          width: 34,
+                          height: 34,
+                          borderRadius: 8,
+                          background: "#eff6ff",
+                          color: "#2563eb",
+                          border: "1px solid #bfdbfe",
                         }}
-                      >
-                        Payment
-                      </button>
-                    </td>
-
-                    <td>
-                      <button
-                        className="secondary-button"
-                        onClick={() => loadSupplierLedger(s)}
-                        style={{
-                          padding: "7px 12px",
-                          fontSize: 12,
-                        }}
-                      >
-                        Ledger
-                      </button>
-                    </td>
-
-<td>
-  <button
-    className="secondary-button"
-    onClick={() => {
-      setStatementStartDate("");
-      setStatementEndDate("");
-      loadSupplierStatement(s, "", "");
-    }}
-    style={{
-      padding: "7px 12px",
-      fontSize: 12,
-    }}
-  >
-    Statement
-  </button>
-</td>
-
-                    <td>
-                      <button
-                        style={actionButtonStyle}
                         onClick={() => openSupplierForm(s)}
                         title="Edit"
                       >
@@ -34194,25 +36440,34 @@ function renderSuppliers() {
                       </button>
 
                       <button
-                        style={actionButtonStyle}
+                        style={{
+                          ...actionButtonStyle,
+                          width: 34,
+                          height: 34,
+                          borderRadius: 8,
+                          background: "#fef2f2",
+                          color: "#dc2626",
+                          border: "1px solid #fecaca",
+                        }}
                         onClick={() => deactivateSupplier(s)}
                         title="Deactivate"
                       >
                         <Trash2 size={16} />
                       </button>
-                    </td>
-                  </tr>
-                ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
 
-              {filteredSuppliers.filter(
-                (s) => s.isActive !== false
-              ).length === 0 && (
+              {activeSuppliers.length === 0 && (
                 <tr>
                   <td
-                    colSpan="10"
+                    colSpan="9"
                     style={{
                       textAlign: "center",
-                      padding: 25,
+                      padding: 35,
+                      color: "#94a3b8",
+                      fontSize: 14,
                     }}
                   >
                     No suppliers found
@@ -34226,6 +36481,7 @@ function renderSuppliers() {
     </div>
   );
 }
+
 
 function renderCustomers() {
   const activeCustomerList = customers.filter(
@@ -34302,7 +36558,7 @@ function renderCustomers() {
         }}>
           <p style={{ margin: 0, color: "#dc2626" }}>Total Customer Due</p>
           <h2 style={{ margin: "8px 0 0", color: "#b91c1c" }}>
-            à§³ {totalCustomerDue.toLocaleString("en-BD", {
+            ৳ {totalCustomerDue.toLocaleString("en-BD", {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}
@@ -34336,7 +36592,7 @@ function renderCustomers() {
             <thead>
               <tr>
                 <th>CUSTOMER NAME</th>
-                <th>COMPANY</th>
+           
                 <th>MOBILE</th>
                 <th>CONTACT PERSON</th>
                 <th>CUSTOMER TYPE</th>
@@ -34355,13 +36611,13 @@ function renderCustomers() {
                 .map((c) => (
                   <tr key={c._id}>
                     <td><strong>{c.customerName}</strong></td>
-                    <td>{c.companyName || "-"}</td>
+                    
                     <td>{c.mobile || "-"}</td>
                     <td>{c.contactPerson || "-"}</td>
                     <td>{c.customerType || "REGULAR"}</td>
 
                     <td>
-                      à§³ {Number(c.openingBalance || 0).toLocaleString("en-BD")}
+                      ৳ {Number(c.openingBalance || 0).toLocaleString("en-BD")}
                     </td>
 
                     <td>
@@ -34375,7 +36631,7 @@ function renderCustomers() {
                               : "#64748b",
                         }}
                       >
-                        à§³ {Number(c.currentBalance || 0).toLocaleString(
+                        ৳ {Number(c.currentBalance || 0).toLocaleString(
                           "en-BD",
                           {
                             minimumFractionDigits: 2,
@@ -34550,7 +36806,7 @@ function renderCustomerDueSummary() {
         <div class="total">
           Total Due Customers: ${dueSummary.totalDueCustomers || 0}
           <br />
-          Total Customer Due: à§³ ${formatMoney(dueSummary.totalDueAmount)}
+          Total Customer Due: ৳ ${formatMoney(dueSummary.totalDueAmount)}
         </div>
         <script>
           window.onload = function() {
@@ -34618,7 +36874,7 @@ function renderCustomerDueSummary() {
             Total Customer Due
           </p>
           <h2 style={{ margin: "8px 0 0", color: "#b91c1c" }}>
-            à§³ {formatMoney(dueSummary.totalDueAmount)}
+            ৳ {formatMoney(dueSummary.totalDueAmount)}
           </h2>
         </div>
       </div>
@@ -34729,12 +36985,12 @@ function renderCustomerDueSummary() {
                   <td>{c.address || "-"}</td>
 
                   <td>
-                    à§³ {formatMoney(c.openingDueAtStart)}
+                    ৳ {formatMoney(c.openingDueAtStart)}
                   </td>
 
                   <td>
                     <strong style={{ color: "#dc2626" }}>
-                      à§³ {formatMoney(c.currentBalance)}
+                      ৳ {formatMoney(c.currentBalance)}
                     </strong>
                   </td>
 
@@ -34978,7 +37234,7 @@ function renderProductModal() {
 
             {/* Minimum Stock */}
             <Field label="Minimum Stock (KG)">
-              <input
+              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
                 style={inputStyle}
                 type="number"
                 min="0"
@@ -35010,7 +37266,7 @@ function renderProductModal() {
           </Field>
 
           <p style={{ fontSize: 12, color: "#7b8494" }}>
-            SKU à¦¸à§à¦¬à§Ÿà¦‚à¦•à§à¦°à¦¿à§Ÿà¦­à¦¾à¦¬à§‡ à¦¤à§ˆà¦°à¦¿ à¦¹à¦¬à§‡à¥¤ à¦•à§à¦°à§Ÿà¦®à§‚à¦²à§à¦¯ Lot Entry-à¦¤à§‡ à¦à¦¬à¦‚ à¦¬à¦¿à¦•à§à¦°à§Ÿà¦®à§‚à¦²à§à¦¯ Sales Entry-à¦¤à§‡ à¦¨à¦¿à¦°à§à¦§à¦¾à¦°à¦£ à¦•à¦°à¦¾ à¦¹à¦¬à§‡à¥¤ à¦¬à¦¸à§à¦¤à¦¾à¦° à¦¨à¦¿à¦°à§à¦¦à¦¿à¦·à§à¦Ÿ à¦“à¦œà¦¨ à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡ à¦¨à¦¾à¥¤
+            SKU স্বয়ংক্রিয়ভাবে তৈরি হবে। ক্রয়মূল্য Lot Entry-তে এবং বিক্রয়মূল্য Sales Entry-তে নির্ধারণ করা হবে। বস্তার নির্দিষ্ট ওজন দিতে হবে না।
           </p>
 
           <div style={modalFooterStyle}>
@@ -35032,62 +37288,333 @@ function renderProductModal() {
   );
 }
 
+
+
 function renderSupplierModal() {
-    return (
-      <div style={modalOverlayStyle}>
-        <div style={modalStyle}>
-          <div style={modalHeaderStyle}>
-            <h2 style={{ margin: 0 }}>{editingId ? "Edit Supplier" : "Add New Supplier"}</h2>
-            <button style={closeButtonStyle} onClick={() => setShowForm(false)}><X /></button>
+  return (
+    <div style={modalOverlayStyle}>
+      <div
+        style={{
+          ...modalStyle,
+          width: "95%",
+          maxWidth: 600,
+          padding: 0,
+          borderRadius: 18,
+          overflow: "hidden",
+          background: "#fff",
+          boxShadow: "0 24px 70px rgba(15,23,42,0.22)",
+          border: "1px solid #e2e8f0",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          style={{
+            padding: "20px 24px",
+            background: "linear-gradient(135deg, #172554, #1e40af)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                margin: 0,
+                color: "#fff",
+                fontSize: 21,
+                fontWeight: 750,
+                letterSpacing: "-0.4px",
+              }}
+            >
+              {editingId ? "Edit Supplier" : "Add New Supplier"}
+            </h2>
+
+            <p
+              style={{
+                margin: "5px 0 0",
+                color: "#dbeafe",
+                fontSize: 13,
+              }}
+            >
+              {editingId
+                ? "Update supplier information"
+                : "Add a new supplier to your business"}
+            </p>
           </div>
 
-          <form onSubmit={saveSupplier}>
-            <div style={formGridStyle}>
-              <Field label="Supplier Name *">
-                <input style={inputStyle} required value={supplierForm.supplierName}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, supplierName: e.target.value })} />
-              </Field>
-              <Field label="Company Name">
-                <input style={inputStyle} value={supplierForm.companyName}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, companyName: e.target.value })} />
-              </Field>
-              <Field label="Contact Person">
-                <input style={inputStyle} value={supplierForm.contactPerson}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, contactPerson: e.target.value })} />
-              </Field>
-              <Field label="Mobile">
-                <input style={inputStyle} value={supplierForm.mobile}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, mobile: e.target.value })} />
-              </Field>
-              <Field label="Alternate Mobile">
-                <input style={inputStyle} value={supplierForm.alternateMobile}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, alternateMobile: e.target.value })} />
-              </Field>
-              <Field label="Opening Balance (à§³)">
-                <input style={inputStyle} type="number" step="0.01"
-                  value={supplierForm.openingBalance}
-                  onChange={(e) => setSupplierForm({ ...supplierForm, openingBalance: e.target.value })} />
-              </Field>
-            </div>
-
-            <Field label="Address">
-              <textarea style={{ ...inputStyle, minHeight: 70 }} value={supplierForm.address}
-                onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })} />
-            </Field>
-            <Field label="Notes">
-              <textarea style={{ ...inputStyle, minHeight: 70 }} value={supplierForm.notes}
-                onChange={(e) => setSupplierForm({ ...supplierForm, notes: e.target.value })} />
-            </Field>
-
-            <div style={modalFooterStyle}>
-              <button type="button" className="date-button" onClick={() => setShowForm(false)}>Cancel</button>
-              <button type="submit" className="primary-button">{editingId ? "Update Supplier" : "Save Supplier"}</button>
-            </div>
-          </form>
+          <button
+            type="button"
+            onClick={() => setShowForm(false)}
+            style={{
+              width: 38,
+              height: 38,
+              border: "1px solid rgba(255,255,255,0.25)",
+              borderRadius: 10,
+              background: "rgba(255,255,255,0.12)",
+              color: "#fff",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <X size={19} />
+          </button>
         </div>
+
+        <form onSubmit={saveSupplier}>
+          <div
+            style={{
+              padding: 22,
+              maxHeight: "70vh",
+              overflowY: "auto",
+              background: "#f8fafc",
+            }}
+          >
+            {/* SUPPLIER INFORMATION */}
+            <div
+              style={{
+                padding: 18,
+                background: "#fff",
+                border: "1px solid #e2e8f0",
+                borderRadius: 14,
+                boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 9,
+                  marginBottom: 18,
+                  paddingBottom: 12,
+                  borderBottom: "1px solid #f1f5f9",
+                }}
+              >
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: "#fff7ed",
+                    color: "#ea580c",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 800,
+                    fontSize: 16,
+                  }}
+                >
+                  S
+                </div>
+
+                <div>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: 15,
+                      color: "#1e293b",
+                      fontWeight: 750,
+                    }}
+                  >
+                    Supplier Information
+                  </h3>
+
+                  <p
+                    style={{
+                      margin: "3px 0 0",
+                      fontSize: 11,
+                      color: "#94a3b8",
+                    }}
+                  >
+                    Enter supplier contact and account details
+                  </p>
+                </div>
+              </div>
+
+              {/* FORM GRID */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                  gap: 15,
+                }}
+              >
+                <Field label="Supplier Name *">
+                  <input
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    required
+                    placeholder="Enter supplier name"
+                    value={supplierForm.supplierName || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        supplierName: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Contact Person">
+                  <input
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    placeholder="Enter contact person"
+                    value={supplierForm.contactPerson || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        contactPerson: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Mobile">
+                  <input
+                    onChangeCapture={handleEnglishNumericInput}
+                    data-numeric-kind="digits"
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="Enter mobile number"
+                    value={supplierForm.mobile || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        mobile: e.target.value.replace(/[^0-9]/g, ""),
+                      }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Opening Balance (৳)">
+                  <input
+                    onChangeCapture={handleEnglishNumericInput}
+                    data-numeric-kind="decimal"
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 44,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      background: "#fff",
+                    }}
+                    type="number"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={supplierForm.openingBalance ?? ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        openingBalance: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
+
+              {/* ADDRESS */}
+              <div style={{ marginTop: 17 }}>
+                <Field label="Address">
+                  <textarea
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      minHeight: 90,
+                      boxSizing: "border-box",
+                      borderRadius: 9,
+                      padding: 12,
+                      resize: "vertical",
+                      background: "#fff",
+                    }}
+                    rows="3"
+                    placeholder="Enter supplier address..."
+                    value={supplierForm.address || ""}
+                    onChange={(e) =>
+                      setSupplierForm((prev) => ({
+                        ...prev,
+                        address: e.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          {/* FOOTER */}
+          <div
+            style={{
+              padding: "15px 22px",
+              borderTop: "1px solid #e2e8f0",
+              display: "flex",
+              justifyContent: "flex-end",
+              alignItems: "center",
+              gap: 10,
+              background: "#fff",
+              flexWrap: "wrap",
+            }}
+          >
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setShowForm(false)}
+              style={{
+                minWidth: 100,
+                minHeight: 42,
+                borderRadius: 9,
+              }}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              className="primary-button"
+              style={{
+                minWidth: 155,
+                minHeight: 42,
+                borderRadius: 9,
+                fontWeight: 750,
+                background: "#f97316",
+                border: "none",
+                boxShadow: "0 3px 8px rgba(249,115,22,0.18)",
+              }}
+            >
+              {editingId ? "Update Supplier" : "Save Supplier"}
+            </button>
+          </div>
+        </form>
       </div>
-    );
-  }
+    </div>
+  );
+}
+
+
+
 
 function renderCustomerModal() {
   return (
@@ -35099,6 +37626,7 @@ function renderCustomerModal() {
           </h2>
 
           <button
+            type="button"
             style={closeButtonStyle}
             onClick={() => setShowCustomerForm(false)}
           >
@@ -35112,25 +37640,12 @@ function renderCustomerModal() {
               <input
                 style={inputStyle}
                 required
-                value={customerForm.customerName}
+                value={customerForm.customerName || ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     customerName: e.target.value,
-                  })
-                }
-              />
-            </Field>
-
-            <Field label="Company Name">
-              <input
-                style={inputStyle}
-                value={customerForm.companyName}
-                onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
-                    companyName: e.target.value,
-                  })
+                  }))
                 }
               />
             </Field>
@@ -35138,38 +37653,28 @@ function renderCustomerModal() {
             <Field label="Contact Person">
               <input
                 style={inputStyle}
-                value={customerForm.contactPerson}
+                value={customerForm.contactPerson || ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     contactPerson: e.target.value,
-                  })
+                  }))
                 }
               />
             </Field>
 
             <Field label="Mobile">
-              <input
+              <input onChangeCapture={handleEnglishNumericInput}
+data-numeric-kind="digits"
                 style={inputStyle}
-                value={customerForm.mobile}
+                type="tel"
+                inputMode="numeric"
+                value={customerForm.mobile || ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
-                    mobile: e.target.value,
-                  })
-                }
-              />
-            </Field>
-
-            <Field label="Alternate Mobile">
-              <input
-                style={inputStyle}
-                value={customerForm.alternateMobile}
-                onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
-                    alternateMobile: e.target.value,
-                  })
+                  setCustomerForm((prev) => ({
+                    ...prev,
+                    mobile: e.target.value.replace(/[^0-9]/g, ""),
+                  }))
                 }
               />
             </Field>
@@ -35177,12 +37682,12 @@ function renderCustomerModal() {
             <Field label="Customer Type">
               <select
                 style={inputStyle}
-                value={customerForm.customerType}
+                value={customerForm.customerType || "REGULAR"}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     customerType: e.target.value,
-                  })
+                  }))
                 }
               >
                 <option value="REGULAR">Regular</option>
@@ -35191,17 +37696,19 @@ function renderCustomerModal() {
               </select>
             </Field>
 
-            <Field label="Opening Balance (à§³)">
-              <input
+            <Field label="Opening Balance (৳)">
+              <input onChangeCapture={handleEnglishNumericInput}
+data-numeric-kind="digits"
                 style={inputStyle}
                 type="number"
                 step="0.01"
-                value={customerForm.openingBalance}
+                inputMode="decimal"
+                value={customerForm.openingBalance ?? ""}
                 onChange={(e) =>
-                  setCustomerForm({
-                    ...customerForm,
+                  setCustomerForm((prev) => ({
+                    ...prev,
                     openingBalance: e.target.value,
-                  })
+                  }))
                 }
               />
             </Field>
@@ -35210,25 +37717,12 @@ function renderCustomerModal() {
           <Field label="Address">
             <textarea
               style={{ ...inputStyle, minHeight: 70 }}
-              value={customerForm.address}
+              value={customerForm.address || ""}
               onChange={(e) =>
-                setCustomerForm({
-                  ...customerForm,
+                setCustomerForm((prev) => ({
+                  ...prev,
                   address: e.target.value,
-                })
-              }
-            />
-          </Field>
-
-          <Field label="Notes">
-            <textarea
-              style={{ ...inputStyle, minHeight: 70 }}
-              value={customerForm.notes}
-              onChange={(e) =>
-                setCustomerForm({
-                  ...customerForm,
-                  notes: e.target.value,
-                })
+                }))
               }
             />
           </Field>
@@ -35254,6 +37748,308 @@ function renderCustomerModal() {
 
 
 
+
+function renderManagerManagement() {
+  if (!isAdminRole) return null;
+  const cardStyle = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 14 };
+  const checkStyle = { display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: "#334155", margin: "7px 0" };
+  return (
+    <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div style={{ marginBottom: 18 }}>
+        <h2 style={{ margin: 0, color: "#172554" }}>Manager Management</h2>
+        <p style={{ margin: "6px 0 0", color: "#64748b", fontSize: 13 }}>Manager account তৈরি করুন এবং module/page অনুযায়ী access নিয়ন্ত্রণ করুন।</p>
+      </div>
+      <form onSubmit={saveManager} style={cardStyle}>
+       
+<h3 className="manager-form-title">
+  {managerEditingId ? "Edit Manager" : "Create New Manager"}
+</h3>
+
+<div className="manager-form-grid">
+  <label className="manager-form-field">
+    Name
+    <input
+      className="manager-form-input"
+      value={managerForm.name}
+      onChange={(e) =>
+        setManagerForm((p) => ({ ...p, name: e.target.value }))
+      }
+    />
+  </label>
+
+  <label className="manager-form-field">
+    Username
+    <input
+      className="manager-form-input"
+      autoComplete="off"
+      value={managerForm.username}
+      onChange={(e) =>
+        setManagerForm((p) => ({ ...p, username: e.target.value }))
+      }
+    />
+  </label>
+
+  <label className="manager-form-field">
+    Email (optional)
+    <input
+      className="manager-form-input"
+      type="email"
+      value={managerForm.email}
+      onChange={(e) =>
+        setManagerForm((p) => ({ ...p, email: e.target.value }))
+      }
+    />
+  </label>
+
+  {!managerEditingId && (
+    <label className="manager-form-field">
+      Password
+      <input
+        className="manager-form-input"
+        type="password"
+        minLength={6}
+        autoComplete="new-password"
+        value={managerForm.password}
+        onChange={(e) =>
+          setManagerForm((p) => ({ ...p, password: e.target.value }))
+        }
+      />
+    </label>
+  )}
+</div>
+
+
+
+       
+<div className="manager-permissions-section">
+  <div className="manager-permissions-heading">
+    <div>
+      <h3>Module & Page Permissions</h3>
+      <p>Control which modules, pages and actions this manager can access.</p>
+    </div>
+  </div>
+
+  <div className="manager-permissions-grid">
+    {MANAGER_PERMISSION_MODULES.map((module) => {
+      const permission = managerForm.permissions[module.key] || {};
+
+      return (
+        <div className="manager-permission-card" key={module.key}>
+          <div className="manager-permission-card-header">
+            <div>
+              <h4>{module.label}</h4>
+              <span>Module Access</span>
+            </div>
+
+            <label className="manager-permission-switch">
+              <input
+                type="checkbox"
+                checked={permission.enabled === true}
+                onChange={(e) =>
+                  updateManagerModule(module.key, e.target.checked)
+                }
+              />
+              <span className="manager-switch-slider"></span>
+            </label>
+          </div>
+
+          <div className="manager-permission-card-body">
+            <div className="manager-permission-group">
+              <div className="manager-permission-group-title">
+                Page Permissions
+              </div>
+
+              <div className="manager-permission-options">
+                {module.pages.map((page) => (
+                  <label className="manager-permission-option" key={page}>
+                    <input
+                      type="checkbox"
+                      disabled={!permission.enabled}
+                      checked={permission.pages?.[page] === true}
+                      onChange={(e) =>
+                        updateManagerPage(module.key, page, e.target.checked)
+                      }
+                    />
+                    <span>{page}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {(MANAGER_FEATURES[module.key] || []).length > 0 && (
+              <div className="manager-permission-group manager-feature-group">
+                <div className="manager-permission-group-title">
+                  Feature Permissions
+                </div>
+
+                <div className="manager-permission-options">
+                  {(MANAGER_FEATURES[module.key] || []).map(
+                    ([feature, label]) => (
+                      <label
+                        className="manager-permission-option"
+                        key={feature}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!permission.enabled}
+                          checked={permission.features?.[feature] === true}
+                          onChange={(e) =>
+                            updateManagerFeature(
+                              module.key,
+                              feature,
+                              e.target.checked
+                            )
+                          }
+                        />
+                        <span>{label}</span>
+                      </label>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    })}
+  </div>
+</div>
+
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16 }}>
+          {managerEditingId && <button type="button" className="date-button" onClick={resetManagerForm}>Cancel Edit</button>}
+          <button type="submit" className="primary-button" disabled={managerSaving}>{managerSaving ? "Saving..." : managerEditingId ? "Update Manager" : "Create Manager"}</button>
+        </div>
+      </form>
+      
+<div className="manager-list-card">
+  <div className="manager-list-header">
+    <div>
+      <h3>Manager Accounts</h3>
+      <p>Manage and monitor all manager accounts.</p>
+    </div>
+
+    <span className="manager-total-badge">
+      Total: {managers.length}
+    </span>
+  </div>
+
+  {managerLoading ? (
+    <div className="manager-empty-state">
+      Loading managers...
+    </div>
+  ) : managers.length === 0 ? (
+    <div className="manager-empty-state">
+      এখনো কোনো Manager তৈরি করা হয়নি।
+    </div>
+  ) : (
+    <div className="manager-table-wrapper">
+      <table className="manager-table">
+        <thead>
+          <tr>
+            {["Name", "Username", "Status", "Last Login", "Actions"].map(
+              (x) => (
+                <th key={x}>{x}</th>
+              )
+            )}
+          </tr>
+        </thead>
+
+        <tbody>
+          {managers.map((manager) => (
+            <tr key={manager.id || manager._id}>
+              <td className="manager-name-cell">
+                {manager.name}
+              </td>
+
+              <td className="manager-username-cell">
+                @{manager.username}
+              </td>
+
+              <td>
+                <span
+                  className={
+                    manager.isActive
+                      ? "manager-status active"
+                      : "manager-status inactive"
+                  }
+                >
+                  {manager.isActive ? "Active" : "Inactive"}
+                </span>
+              </td>
+
+              <td className="manager-login-cell">
+                {manager.lastLogin
+                  ? new Date(manager.lastLogin).toLocaleString()
+                  : "Never"}
+              </td>
+
+              <td>
+                <div className="manager-action-buttons">
+                  <button
+                    type="button"
+                    className="manager-action-btn edit"
+                    onClick={() => editManager(manager)}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    className="manager-action-btn status"
+                    onClick={() => toggleManagerStatus(manager)}
+                  >
+                    {manager.isActive ? "Deactivate" : "Activate"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="manager-action-btn password"
+                    onClick={() => {
+                      setManagerPasswordId(manager.id || manager._id);
+                      setManagerNewPassword("");
+                    }}
+                  >
+                    Password
+                  </button>
+                </div>
+
+                {managerPasswordId === (manager.id || manager._id) && (
+                  <div className="manager-password-box">
+                    <input
+                      className="manager-form-input"
+                      type="password"
+                      placeholder="New password"
+                      value={managerNewPassword}
+                      onChange={(e) =>
+                        setManagerNewPassword(e.target.value)
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() =>
+                        changeManagerPassword(managerPasswordId)
+                      }
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+</div>
+
+    </div>
+  );
+}
+
 if (authChecking) {
   return <div>Checking Admin Login...</div>;
 }
@@ -35277,10 +38073,29 @@ async function handleAdminLogout() {
 
     setAdminUser(null);
   } catch (error) {
-    alert(error.message || "Logout à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿");
+    alert(error.message || "Logout করা যায়নি");
   }
 }
 
+const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
+  group.items.flatMap((item) => {
+    if (item.children?.length) {
+      return item.children.map((child) => ({
+        label: child.label,
+        group: group.title,
+        icon: child.icon,
+      }));
+    }
+
+    return [{
+      label: item.label,
+      group: group.title,
+      icon: item.icon,
+    }];
+  })
+).filter((item) =>
+  item.label.toLowerCase().includes(globalSearch.trim().toLowerCase())
+);
 
   return (
     <div className="erp-app">
@@ -35302,17 +38117,10 @@ async function handleAdminLogout() {
           </button>
         </div>
 
-        <div className="company-switch">
-          <div className="company-avatar">B</div>
-          <div className="company-info">
-            <strong>My Business</strong>
-            <span>Business Owner</span>
-          </div>
-          <ChevronDown size={17} />
-        </div>
+
 
         <nav className="navigation">
-       {navigation.map((group) => (
+       {getNavigationForUser(adminUser).map((group) => (
   <div className="nav-group" key={group.title}>
     <p className="nav-heading">{group.title}</p>
 
@@ -35365,7 +38173,7 @@ async function handleAdminLogout() {
                   transition: "transform 0.2s ease",
                 }}
               >
-                â–¼
+                ▼
               </span>
             )}
           </button>
@@ -35414,23 +38222,21 @@ async function handleAdminLogout() {
 ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon">?</div>
-            <strong>Need Help?</strong>
-            <p>Contact our support team anytime.</p>
-            <button>Get Support</button>
-          </div>
-        
-<button
-  className="nav-item logout"
-  onClick={handleAdminLogout}
->
-  <LogOut size={19} />
-  <span>Sign Out</span>
-</button>
+<div className="sidebar-bottom">
+  <button
+    type="button"
+    className="nav-item logout professional-logout"
+    onClick={handleAdminLogout}
+  >
+    <span className="logout-icon">
+      <LogOut size={18} />
+    </span>
 
-        </div>
+    <span className="logout-text">Sign Out</span>
+
+    <span className="logout-arrow">→</span>
+  </button>
+</div>
       </aside>
 
       <main className="main-content">
@@ -35445,24 +38251,126 @@ async function handleAdminLogout() {
             </div>
           </div>
 
-          <div className="topbar-right">
-            <div className="search-box">
-              <Search size={18} />
-              <input placeholder="Search anything..." />
-              <kbd>âŒ˜ K</kbd>
-            </div>
-            <button className="icon-button notification">
-              <Bell size={20} /><span />
-             </button>
-            <div className="profile">
-              <div className="profile-avatar">A</div>
-              <div className="profile-info">
-                <strong>Admin User</strong>
-                <span>Super Admin</span>
-              </div>
-              <ChevronDown size={16} />
-            </div>
-          </div>
+         
+<div className="topbar-right">
+  
+<div className="search-box global-search-box">
+  <Search size={18} />
+
+  <input
+    value={globalSearch}
+    placeholder="Search any module..."
+    onChange={(e) => {
+      setGlobalSearch(e.target.value);
+      setGlobalSearchIndex(0);
+    }}
+    onKeyDown={(e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setGlobalSearchIndex((prev) =>
+          Math.min(prev + 1, globalSearchResults.length - 1)
+        );
+      }
+
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setGlobalSearchIndex((prev) => Math.max(prev - 1, 0));
+      }
+
+      if (e.key === "Enter" && globalSearchResults.length > 0) {
+        const item = globalSearchResults[globalSearchIndex];
+        if (!item) return;
+
+        setActivePage(item.label);
+        setExpandedMenus({});
+        setSearchText("");
+        setGlobalSearch("");
+        setSidebarOpen(false);
+      }
+
+      if (e.key === "Escape") {
+        setGlobalSearch("");
+      }
+    }}
+  />
+
+  <kbd>ESC</kbd>
+
+  {globalSearch.trim() && (
+    <div className="global-search-dropdown">
+      {globalSearchResults.length > 0 ? (
+        globalSearchResults.map((item, index) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              type="button"
+              key={`${item.group}-${item.label}`}
+              className={`global-search-result ${
+                index === globalSearchIndex ? "selected" : ""
+              }`}
+              onMouseEnter={() => setGlobalSearchIndex(index)}
+              onClick={() => {
+                setActivePage(item.label);
+                setExpandedMenus({});
+                setSearchText("");
+                setGlobalSearch("");
+                setSidebarOpen(false);
+              }}
+            >
+              <span className="global-search-result-icon">
+                <Icon size={17} />
+              </span>
+
+              <span className="global-search-result-info">
+                <strong>{item.label}</strong>
+                <small>{item.group}</small>
+              </span>
+            </button>
+          );
+        })
+      ) : (
+        <div className="global-search-empty">
+          No matching module found
+        </div>
+      )}
+    </div>
+  )}
+</div>
+
+
+  <button type="button" className="icon-button notification">
+    <Bell size={20} />
+    <span />
+  </button>
+
+  <div className="profile">
+    <div className="profile-avatar">
+      {(adminUser?.name || adminUser?.username || "A")
+        .charAt(0).toUpperCase()}
+    </div>
+
+    <div className="profile-info">
+      <strong>
+        {adminUser?.name || adminUser?.username || "Admin User"}
+      </strong>
+      <span>
+        {adminUser?.role || "User"}
+      </span>
+    </div>
+
+    <button
+      type="button"
+      className="topbar-logout"
+      onClick={handleAdminLogout}
+      title="Sign Out"
+    >
+      <LogOut size={18} />
+    
+    </button>
+  </div>
+</div>
+
         </header>
 
        
@@ -35470,6 +38378,7 @@ async function handleAdminLogout() {
 
 <div key={activePage} className="dashboard-content page-transition">
   {activePage === "Dashboard" && renderDashboard()}
+  {activePage === "Business Overview" && renderBusinessOverview()}
   {activePage === "Inventory Dashboard" && renderInventoryDashboard()}
   {activePage === "Products" && renderProducts()}
 {activePage === "Add Account" && renderAccounts()}
@@ -35520,6 +38429,15 @@ async function handleAdminLogout() {
   ].includes(activePage) && renderSales()}
 
 
+{activePage === "Purchase Entry" && (
+  <MokamPurchaseEntry apiRequest={apiRequest} />
+)}
+{activePage === "Purchase History" && (
+  <MokamPurchaseHistory apiRequest={apiRequest} />
+)}
+{activePage === "Stock Location" && (
+  <MokamLocationManager apiRequest={apiRequest} />
+)}
 {activePage === "Purchases" && renderPurchases()}
 
 {(activePage === "Stock In" || activePage === "Stock Out") &&
@@ -35546,7 +38464,7 @@ async function handleAdminLogout() {
 ].includes(activePage) && (
   <div className="panel" style={{ padding: 30 }}>
     <h2>{activePage}</h2>
-    <p>Inventory Module à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¹à¦šà§à¦›à§‡à¥¤</p>
+    <p>Inventory Module তৈরি করা হচ্ছে।</p>
   </div>
 )}
 
@@ -35557,9 +38475,11 @@ async function handleAdminLogout() {
   {activePage === "Commission History" && renderCommissionHistory()}
   {activePage === "Commission Reports" && renderCommissionReports()}
   {activePage === "Activity Log" && renderActivityLog()}
+  {activePage === "Manager Management" && isAdminRole && renderManagerManagement()}
 
   {![
     "Dashboard",
+    "Business Overview",
     "Products",
     "Suppliers",
     "Customer List",
@@ -35573,6 +38493,7 @@ async function handleAdminLogout() {
     "Commission History",
     "Commission Reports",
     "Activity Log",
+    "Manager Management",
     "Financial Summary",
 
     "Sales",
@@ -35596,7 +38517,7 @@ async function handleAdminLogout() {
   ]}
 
   <footer className="footer">
-    <span>Â© 2026 Business ERP. All rights reserved.</span>
+    <span>© 2026 Business ERP. All rights reserved.</span>
     <span>Version 1.0.0</span>
   </footer>
 </div>
@@ -35608,10 +38529,10 @@ async function handleAdminLogout() {
       {showForm && activePage === "Products" && renderProductModal()}
      
       {showForm && activePage === "Suppliers" && renderSupplierModal()}
-{showCustomerForm &&
-  (activePage === "Customer List" ||
-    activePage === "Customer Due Summary") &&
-  renderCustomerModal()}
+
+{showCustomerForm && renderCustomerModal()}
+
+
       {showPaymentForm && renderSupplierPaymentModal()}
 {showCustomerPaymentForm &&
   (activePage === "Customer List" ||
@@ -35721,6 +38642,11 @@ const modalFooterStyle = {
 };
 
 export default App;
+
+
+
+
+
 
 
 

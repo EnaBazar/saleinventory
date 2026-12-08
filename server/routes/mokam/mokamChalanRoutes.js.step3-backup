@@ -1,0 +1,737 @@
+﻿import express from "express";
+import mongoose from "mongoose";
+
+import MokamPurchase from "../../models/mokam/MokamPurchase.js";
+import MokamLocation from "../../models/mokam/MokamLocation.js";
+import MokamStock from "../../models/mokam/MokamStock.js";
+import MokamStockMovement from "../../models/mokam/MokamStockMovement.js";
+import MokamChalan from "../../models/mokam/MokamChalan.js";
+
+const router = express.Router();
+
+const getAdminId = (req) => req.admin?.adminId;
+
+const getCreatedBy = (req) => ({
+  adminId: getAdminId(req),
+  adminName: req.admin?.adminName || "",
+  adminUsername: req.admin?.adminUsername || "",
+});
+
+const sumWeights = (weights = []) =>
+  weights.reduce((sum, weight) => sum + Number(weight || 0), 0);
+
+const toNumber = (value) => {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? number : 0;
+};
+
+const generateChalanNumber = async (adminId) => {
+  const date = new Date();
+  const datePart = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("");
+
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const number = `CH-${String(adminId).slice(-6).toUpperCase()}-${datePart}-${Date.now()}-${attempt}`;
+
+    const exists = await MokamChalan.exists({ chalanNumber: number });
+
+    if (!exists) return number;
+  }
+
+  throw new Error("Challan number à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤ à¦†à¦¬à¦¾à¦° à¦šà§‡à¦·à§à¦Ÿà¦¾ à¦•à¦°à§à¦¨à¥¤");
+};
+
+// ------------------------------------------------------
+// GET: Purchase History Lots + Available Location Stocks
+// ------------------------------------------------------
+
+const getAvailableSources = async (req, res) => {
+  try {
+    const adminId = getAdminId(req);
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin authentication à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+      });
+    }
+
+    const [purchases, stocks, oldChalans] = await Promise.all([
+      MokamPurchase.find({ adminId }).sort({ createdAt: -1 }).lean(),
+
+      MokamStock.find({
+        adminId,
+        status: "AVAILABLE",
+        totalBags: { $gt: 0 },
+      }).sort({ createdAt: 1 }).lean(),
+
+      MokamChalan.find({
+        adminId,
+        status: "COMPLETED",
+        "items.sourceType": "PURCHASE",
+      })
+        .select("items.purchaseId items.purchaseProductIndex")
+        .lean(),
+    ]);
+
+    // à¦¯à§‡à¦¸à¦¬ Purchase Lot à¦‡à¦¤à§‹à¦®à¦§à§à¦¯à§‡ Location Stock-à¦ à¦—à§‡à¦›à§‡
+    const stockLotKeys = new Set(
+      (await MokamStock.find({ adminId })
+        .select("purchaseId purchaseProductIndex")
+        .lean())
+        .map((stock) => `${stock.purchaseId}_${stock.purchaseProductIndex}`)
+    );
+
+    // à¦ªà§à¦°à§‹à¦¨à§‹ Challan records à¦¥à§‡à¦•à§‡à¦“ Lot à¦¬à§à¦¯à¦¬à¦¹à§ƒà¦¤ à¦¹à§Ÿà§‡à¦›à§‡ à¦•à¦¿ à¦¨à¦¾ à¦¯à¦¾à¦šà¦¾à¦‡
+    const oldChallanKeys = new Set();
+
+    oldChalans.forEach((chalan) => {
+      (chalan.items || []).forEach((item) => {
+        if (item.purchaseId && item.purchaseProductIndex !== null && item.purchaseProductIndex !== undefined) {
+          oldChallanKeys.add(
+            `${item.purchaseId}_${item.purchaseProductIndex}`
+          );
+        }
+      });
+    });
+
+    const purchaseLots = [];
+
+    purchases.forEach((purchase) => {
+      (purchase.products || []).forEach((product, index) => {
+        const key = `${purchase._id}_${index}`;
+
+        if (stockLotKeys.has(key) || oldChallanKeys.has(key)) return;
+
+        const bagWeights = (product.bagWeights || []).map(Number);
+
+        if (!bagWeights.length || bagWeights.some((weight) => !Number.isFinite(weight) || weight <= 0)) {
+          return;
+        }
+
+        purchaseLots.push({
+          sourceType: "PURCHASE",
+          purchaseId: purchase._id,
+          purchaseNumber: product.lotNo || purchase.lotNo || "",
+          purchaseProductIndex: index,
+          purchaseDate: purchase.purchaseDate,
+          productName: product.productName || "",
+          farmerName: product.farmerName || "",
+          farmerAddress: product.farmerAddress || "",
+          farmerMobile: product.farmerMobile || "",
+          bags: bagWeights.length,
+          bagWeights,
+          weightKg: sumWeights(bagWeights),
+          ratePerMon: product.ratePerMon || 0,
+          amount: product.amount || 0,
+        });
+      });
+    });
+
+    const availableStocks = stocks
+      .filter((stock) => {
+        const weights = (stock.bagWeights || []).map(Number);
+
+        return (
+          weights.length > 0 &&
+          weights.every((weight) => Number.isFinite(weight) && weight > 0)
+        );
+      })
+      .map((stock) => ({
+        sourceType: "LOCATION",
+        stockId: stock._id,
+        purchaseId: stock.purchaseId,
+        purchaseNumber: stock.purchaseNumber || "",
+        purchaseProductIndex: stock.purchaseProductIndex,
+        locationId: stock.locationId,
+        locationName: stock.locationName,
+        productName: stock.productName,
+        farmerName: stock.farmerName || "",
+        farmerMobile: stock.farmerMobile || "",
+        bags: stock.bagWeights.length,
+        bagWeights: stock.bagWeights,
+        weightKg: sumWeights(stock.bagWeights),
+      }));
+
+    return res.json({
+      success: true,
+      purchaseLots,
+      stocks: availableStocks,
+    });
+  } catch (error) {
+    console.error("Get Challan Sources Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Challan-à¦à¦° Source à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+    });
+  }
+};
+
+router.get("/sources", getAvailableSources);
+
+// à¦ªà§à¦°à§‹à¦¨à§‹ Frontend-à¦à¦° à¦¸à¦¾à¦®à§Ÿà¦¿à¦• compatibility
+router.get("/purchase-ready", getAvailableSources);
+
+// ------------------------------------------------------
+// ------------------------------------------------------
+// GET: Challan History
+// ------------------------------------------------------
+
+router.get("/", async (req, res) => {
+  try {
+    const adminId = getAdminId(req);
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin authentication à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+      });
+    }
+
+    const challans = await MokamChalan.find({ adminId })
+      .sort({ chalanDate: -1, createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      challans,
+    });
+  } catch (error) {
+    console.error("Challan History Load Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Challan History à¦²à§‹à¦¡ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+    });
+  }
+});
+// POST: Create Challan from Multiple Sources
+// ------------------------------------------------------
+
+router.post("/create", async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const adminId = getAdminId(req);
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin authentication à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+      });
+    }
+
+    const {
+      locationId,
+      purchaseSources = [],
+      stockSources = [],
+      challanBags,
+      chalanDate,
+      vehicleNumber,
+      driverName,
+      driverMobile,
+      transportCost,
+      commission,
+      labour,
+      previousCash,
+      otherCosts,
+      notes,
+    } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(locationId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Destination Location à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨à¥¤",
+      });
+    }
+
+    if (!Array.isArray(purchaseSources) || !Array.isArray(stockSources)) {
+      return res.status(400).json({
+        success: false,
+        message: "Source selection à¦¸à¦ à¦¿à¦• à¦¨à§Ÿà¥¤",
+      });
+    }
+
+    if (!purchaseSources.length && !stockSources.length) {
+      return res.status(400).json({
+        success: false,
+        message: "à¦•à¦®à¦ªà¦•à§à¦·à§‡ à¦à¦•à¦Ÿà¦¿ Purchase Lot à¦…à¦¥à¦¬à¦¾ Location Stock à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à§à¦¨à¥¤",
+      });
+    }
+
+    const requestedBags = Number(challanBags);
+
+    if (!Number.isInteger(requestedBags) || requestedBags < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Challan-à¦à¦° à¦¬à§à¦¯à¦¾à¦— à¦¸à¦‚à¦–à§à¦¯à¦¾ à¦¸à¦ à¦¿à¦•à¦­à¦¾à¦¬à§‡ à¦¦à¦¿à¦¨à¥¤",
+      });
+    }
+
+    const destination = await MokamLocation.findOne({
+      _id: locationId,
+      adminId,
+      isActive: { $ne: false },
+    });
+
+    if (!destination) {
+      return res.status(404).json({
+        success: false,
+        message: "Destination Location à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+      });
+    }
+
+    // Duplicate source à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦¬à¦¨à§à¦§
+    const purchaseKeys = new Set();
+
+    for (const source of purchaseSources) {
+      if (
+        !mongoose.Types.ObjectId.isValid(source.purchaseId) ||
+        !Number.isInteger(Number(source.purchaseProductIndex)) ||
+        Number(source.purchaseProductIndex) < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Purchase Lot Source à¦¸à¦ à¦¿à¦• à¦¨à§Ÿà¥¤",
+        });
+      }
+
+      const key = `${source.purchaseId}_${Number(source.purchaseProductIndex)}`;
+
+      if (purchaseKeys.has(key)) {
+        return res.status(400).json({
+          success: false,
+          message: "à¦à¦•à¦‡ Purchase Lot à¦à¦•à¦¾à¦§à¦¿à¦•à¦¬à¦¾à¦° à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡à¥¤",
+        });
+      }
+
+      purchaseKeys.add(key);
+    }
+
+    const stockIds = stockSources.map((source) => String(source.stockId));
+
+    if (
+      stockIds.some((id) => !mongoose.Types.ObjectId.isValid(id)) ||
+      new Set(stockIds).size !== stockIds.length
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Location Stock Source à¦¸à¦ à¦¿à¦• à¦¨à§Ÿ à¦…à¦¥à¦¬à¦¾ à¦à¦•à¦‡ Stock à¦à¦•à¦¾à¦§à¦¿à¦•à¦¬à¦¾à¦° à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¨ à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡à¥¤",
+      });
+    }
+
+    // à¦¸à¦¬ Source-à¦à¦° à¦¬à§à¦¯à¦¾à¦— à¦“ à¦“à¦œà¦¨ à¦¸à¦‚à¦—à§à¦°à¦¹
+    const sourceGroups = [];
+
+    for (const source of purchaseSources) {
+      const purchase = await MokamPurchase.findOne({
+        _id: source.purchaseId,
+        adminId,
+      }).lean();
+
+      if (!purchase) {
+        return res.status(404).json({
+          success: false,
+          message: "à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¿à¦¤ Purchase à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+        });
+      }
+
+      const index = Number(source.purchaseProductIndex);
+      const product = purchase.products?.[index];
+
+      if (!product) {
+        return res.status(404).json({
+          success: false,
+          message: "Purchase-à¦à¦° Product à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+        });
+      }
+
+      const alreadyProcessed = await MokamStock.exists({
+        adminId,
+        purchaseId: purchase._id,
+        purchaseProductIndex: index,
+      });
+
+      const oldChallan = await MokamChalan.exists({
+        adminId,
+        status: "COMPLETED",
+        items: {
+          $elemMatch: {
+            sourceType: "PURCHASE",
+            purchaseId: purchase._id,
+            purchaseProductIndex: index,
+          },
+        },
+      });
+
+      if (alreadyProcessed || oldChallan) {
+        return res.status(409).json({
+          success: false,
+          message: `${product.productName || "à¦à¦‡ Lot"} à¦‡à¦¤à§‹à¦®à¦§à§à¦¯à§‡ Process à¦•à¦°à¦¾ à¦¹à§Ÿà§‡à¦›à§‡à¥¤`,
+        });
+      }
+
+      const weights = (product.bagWeights || []).map(Number);
+
+      if (
+        !weights.length ||
+        weights.some((weight) => !Number.isFinite(weight) || weight <= 0)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Purchase Lot-à¦à¦° Bag Weight à¦¸à¦ à¦¿à¦• à¦¨à§Ÿà¥¤",
+        });
+      }
+
+      sourceGroups.push({
+        sourceType: "PURCHASE",
+        purchaseId: purchase._id,
+        purchaseNumber: product.lotNo || purchase.lotNo || "",
+        purchaseProductIndex: index,
+        productName: product.productName || "",
+        farmerName: product.farmerName || "",
+        farmerMobile: product.farmerMobile || "",
+        bagWeights: weights,
+        sourceLocationId: null,
+        sourceLocationName: "",
+      });
+    }
+
+    for (const source of stockSources) {
+      const stock = await MokamStock.findOne({
+        _id: source.stockId,
+        adminId,
+        status: "AVAILABLE",
+      });
+
+      if (!stock) {
+        return res.status(404).json({
+          success: false,
+          message: "à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¿à¦¤ Location Stock à¦ªà¦¾à¦“à§Ÿà¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+        });
+      }
+
+      const weights = (stock.bagWeights || []).map(Number);
+
+      if (
+        !weights.length ||
+        weights.some((weight) => !Number.isFinite(weight) || weight <= 0)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Location Stock-à¦à¦° Bag Weight à¦¸à¦ à¦¿à¦• à¦¨à§Ÿà¥¤",
+        });
+      }
+
+      sourceGroups.push({
+        sourceType: "LOCATION",
+        stock,
+        stockId: stock._id,
+        purchaseId: stock.purchaseId || null,
+        purchaseNumber: stock.purchaseNumber || "",
+        purchaseProductIndex: stock.purchaseProductIndex,
+        productName: stock.productName,
+        farmerName: stock.farmerName || "",
+        farmerMobile: stock.farmerMobile || "",
+        bagWeights: weights,
+        sourceLocationId: stock.locationId,
+        sourceLocationName: stock.locationName,
+      });
+    }
+
+    const totalAvailableBags = sourceGroups.reduce(
+      (sum, source) => sum + source.bagWeights.length,
+      0
+    );
+
+    if (requestedBags > totalAvailableBags) {
+      return res.status(400).json({
+        success: false,
+        message: `à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¿à¦¤ Source-à¦ à¦®à§‹à¦Ÿ ${totalAvailableBags} à¦¬à§à¦¯à¦¾à¦— à¦†à¦›à§‡à¥¤`,
+      });
+    }
+
+    // à¦¨à¦¿à¦°à§à¦¬à¦¾à¦šà¦¿à¦¤ Source-à¦à¦° à¦•à§à¦°à¦®à¦¾à¦¨à§à¦¸à¦¾à¦°à§‡ Challan Bag à¦¬à¦£à§à¦Ÿà¦¨
+    let remainingChallanBags = requestedBags;
+
+    for (const source of sourceGroups) {
+      const sendCount = Math.min(
+        remainingChallanBags,
+        source.bagWeights.length
+      );
+
+      source.sentWeights = source.bagWeights.slice(0, sendCount);
+      source.remainingWeights = source.bagWeights.slice(sendCount);
+
+      remainingChallanBags -= sendCount;
+    }
+
+    const challanItems = [];
+
+    for (const source of sourceGroups) {
+      if (!source.sentWeights.length) continue;
+
+      challanItems.push({
+        sourceType: source.sourceType,
+        stockId: source.sourceType === "LOCATION" ? source.stockId : null,
+        sourceStockSnapshot:
+          source.sourceType === "LOCATION"
+            ? {
+                locationId: source.stock.locationId,
+                locationName: source.stock.locationName,
+                bagWeights: [...source.stock.bagWeights],
+                totalBags: source.stock.totalBags,
+                totalWeightKg: source.stock.totalWeightKg,
+                status: source.stock.status,
+              }
+            : undefined,
+        purchaseId: source.purchaseId,
+        purchaseNumber: source.purchaseNumber,
+        purchaseProductIndex: source.purchaseProductIndex,
+        productName: source.productName,
+        farmerName: source.farmerName,
+        sourceLocationId: source.sourceLocationId,
+        sourceLocationName: source.sourceLocationName,
+        bags: source.sentWeights.length,
+        bagWeights: source.sentWeights,
+        weightKg: sumWeights(source.sentWeights),
+      });
+    }
+
+    const totalBags = challanItems.reduce(
+      (sum, item) => sum + item.bags,
+      0
+    );
+
+    const totalWeightKg = challanItems.reduce(
+      (sum, item) => sum + item.weightKg,
+      0
+    );
+
+const chalanNumber = await generateChalanNumber(adminId);
+
+    const costTransport = toNumber(transportCost);
+    const costCommission = toNumber(commission);
+    const costLabour = toNumber(labour);
+    const costPreviousCash = toNumber(previousCash);
+ const costOther = Array.isArray(otherCosts)
+  ? otherCosts.reduce((sum, item) => sum + toNumber(item.amount), 0)
+  : toNumber(otherCosts);
+
+    if (
+      [costTransport, costCommission, costLabour, costPreviousCash, costOther]
+        .some((value) => value < 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "à¦–à¦°à¦šà§‡à¦° à¦ªà¦°à¦¿à¦®à¦¾à¦£ à¦‹à¦£à¦¾à¦¤à§à¦®à¦• à¦¹à¦¤à§‡ à¦ªà¦¾à¦°à¦¬à§‡ à¦¨à¦¾à¥¤",
+      });
+    }
+
+    const movementDate = chalanDate ? new Date(chalanDate) : new Date();
+
+    if (Number.isNaN(movementDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Challan Date à¦¸à¦ à¦¿à¦• à¦¨à§Ÿà¥¤",
+      });
+    }
+
+    let createdChallan;
+
+    await session.withTransaction(async () => {
+      const [chalan] = await MokamChalan.create(
+        [
+          {
+            adminId,
+            chalanNumber,
+            chalanDate: movementDate,
+            destinationType: "OWN_LOCATION",
+            destinationLocationId: destination._id,
+            destinationName: destination.locationName,
+            destinationAddress: destination.address || "",
+            destinationMobile: destination.mobile || "",
+            vehicleNumber: vehicleNumber || "",
+            driverName: driverName || "",
+            driverMobile: driverMobile || "",
+            items: challanItems,
+            totalBags,
+            totalWeightKg,
+            transportCost: costTransport,
+            commission: costCommission,
+            labour: costLabour,
+            previousCash: costPreviousCash,
+          otherCosts:
+  Array.isArray(otherCosts)
+    ? otherCosts
+        .filter((item) => item.description && toNumber(item.amount) > 0)
+        .map((item) => ({
+          description: String(item.description).trim(),
+          amount: toNumber(item.amount),
+        }))
+    : costOther > 0
+      ? [{ description: "à¦…à¦¨à§à¦¯à¦¾à¦¨à§à¦¯ à¦–à¦°à¦š", amount: costOther }]
+      : [],
+            totalOtherCost:
+              costTransport + costCommission + costLabour + costOther,
+            notes: notes || "",
+            status: "COMPLETED",
+            createdBy: getCreatedBy(req),
+          },
+        ],
+        { session }
+      );
+
+      createdChallan = chalan;
+
+      // à¦ªà§à¦°à¦¤à¦¿à¦Ÿà¦¿ Source-à¦à¦° à¦¬à¦¾à¦•à¦¿ Stock Destination Location-à¦ à¦°à¦¾à¦–à¦¾
+      for (const source of sourceGroups) {
+        const sentBags = source.sentWeights.length;
+        const sentWeight = sumWeights(source.sentWeights);
+        const remainingBags = source.remainingWeights.length;
+        const remainingWeight = sumWeights(source.remainingWeights);
+
+        // Challan-à¦ à¦ªà¦¾à¦ à¦¾à¦¨à§‹ à¦¬à§à¦¯à¦¾à¦—à§‡à¦° Movement
+        if (sentBags > 0) {
+          await MokamStockMovement.create(
+            [
+              {
+                adminId,
+                movementType: "CHALAN",
+                referenceId: chalan._id,
+                referenceNumber: chalanNumber,
+                productName: source.productName,
+                purchaseId: source.purchaseId,
+                sourceLocationId: source.sourceLocationId,
+                sourceLocationName: source.sourceLocationName,
+                destinationLocationId: null,
+                destinationLocationName: "",
+                bags: sentBags,
+                bagWeights: source.sentWeights,
+                weightKg: sentWeight,
+                movementDate,
+                notes: `Challan ${chalanNumber}`,
+                createdBy: getCreatedBy(req),
+              },
+            ],
+            { session }
+          );
+        }
+
+        if (source.sourceType === "PURCHASE") {
+          // Purchase Lot-à¦à¦° à¦¬à¦¾à¦•à¦¿ à¦¬à§à¦¯à¦¾à¦— Destination Location-à¦ Stock à¦¹à¦¬à§‡à¥¤
+          // à¦ªà§à¦°à§‹ Lot à¦¶à§‡à¦· à¦¹à¦²à§‡à¦“ EMPTY Stock record à¦°à¦¾à¦–à¦¾ à¦¹à¦¬à§‡, à¦¯à¦¾à¦¤à§‡ Lot à¦†à¦¬à¦¾à¦° Ready List-à¦ à¦¨à¦¾ à¦†à¦¸à§‡à¥¤
+          const [newStock] = await MokamStock.create(
+            [
+              {
+                adminId,
+                purchaseId: source.purchaseId,
+                purchaseNumber: source.purchaseNumber || "N/A",
+                purchaseProductIndex: source.purchaseProductIndex,
+                locationId: destination._id,
+                locationName: destination.locationName,
+                productName: source.productName,
+                farmerName: source.farmerName,
+                farmerMobile: source.farmerMobile,
+                bagWeights: source.remainingWeights,
+                totalBags: remainingBags,
+                totalWeightKg: remainingWeight,
+                status: remainingBags > 0 ? "AVAILABLE" : "EMPTY",
+              },
+            ],
+            { session }
+          );
+
+          if (remainingBags > 0) {
+            await MokamStockMovement.create(
+              [
+                {
+                  adminId,
+                  movementType: "PURCHASE",
+                  referenceId: chalan._id,
+                  referenceNumber: chalanNumber,
+                  productName: source.productName,
+                  purchaseId: source.purchaseId,
+                  sourceLocationId: null,
+                  sourceLocationName: "",
+                  destinationLocationId: destination._id,
+                  destinationLocationName: destination.locationName,
+                  bags: remainingBags,
+                  bagWeights: source.remainingWeights,
+                  weightKg: remainingWeight,
+                  movementDate,
+                  notes: `Purchase Lot remainder from Challan ${chalanNumber}`,
+                  createdBy: getCreatedBy(req),
+                },
+              ],
+              { session }
+            );
+          }
+        } else {
+          // Location Stock-à¦à¦° à¦¬à¦¾à¦•à¦¿ à¦¬à§à¦¯à¦¾à¦— Destination Location-à¦ à¦¸à¦°à¦¾à¦¨à§‹ à¦¹à¦¬à§‡à¥¤
+          const stock = source.stock;
+
+          stock.bagWeights = source.remainingWeights;
+          stock.totalBags = remainingBags;
+          stock.totalWeightKg = remainingWeight;
+          stock.locationId = destination._id;
+          stock.locationName = destination.locationName;
+          stock.status = remainingBags > 0 ? "AVAILABLE" : "EMPTY";
+
+          await stock.save({ session });
+
+          const locationChanged =
+            String(source.sourceLocationId) !== String(destination._id);
+
+          if (remainingBags > 0 && locationChanged) {
+            await MokamStockMovement.create(
+              [
+                {
+                  adminId,
+                  movementType: "TRANSFER",
+                  referenceId: chalan._id,
+                  referenceNumber: chalanNumber,
+                  productName: source.productName,
+                  purchaseId: source.purchaseId,
+                  sourceLocationId: source.sourceLocationId,
+                  sourceLocationName: source.sourceLocationName,
+                  destinationLocationId: destination._id,
+                  destinationLocationName: destination.locationName,
+                  bags: remainingBags,
+                  bagWeights: source.remainingWeights,
+                  weightKg: remainingWeight,
+                  movementDate,
+                  notes: `Remaining stock moved after Challan ${chalanNumber}`,
+                  createdBy: getCreatedBy(req),
+                },
+              ],
+              { session }
+            );
+          }
+        }
+      }
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Challan à¦¸à¦«à¦²à¦­à¦¾à¦¬à§‡ à¦¤à§ˆà¦°à¦¿ à¦¹à§Ÿà§‡à¦›à§‡à¥¤",
+      challan: createdChallan,
+    });
+  } catch (error) {
+    console.error("Create Challan Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Challan à¦¤à§ˆà¦°à¦¿ à¦•à¦°à¦¾ à¦¯à¦¾à§Ÿà¦¨à¦¿à¥¤",
+    });
+  } finally {
+    await session.endSession();
+  }
+});
+
+export default router;
+
