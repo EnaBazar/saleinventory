@@ -494,6 +494,14 @@ const [mokamCategoryLoading, setMokamCategoryLoading] = useState(false);
 const [mokamCategoryType, setMokamCategoryType] = useState("DEPOSIT");
 const [mokamCategoryName, setMokamCategoryName] = useState("");
 const [editingMokamCategory, setEditingMokamCategory] = useState(null);
+const [mokamNameSuggestions, setMokamNameSuggestions] = useState(() => {
+  try {
+    return JSON.parse(localStorage.getItem("mokamNameSuggestions") || "[]");
+  } catch {
+    return [];
+  }
+});
+
 // MOKAM MONEY RECEIVED
 const [mokamDepositCategory, setMokamDepositCategory] = useState("");
 const [mokamDepositAmount, setMokamDepositAmount] = useState("");

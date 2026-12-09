@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 
 import MokamChalan from "../../models/mokam/MokamChalan.js";
 import MokamAccountTransaction from "../../models/mokam/MokamAccountTransaction.js";
+import MokamPurchase from "../../models/mokam/MokamPurchase.js";
+
 
 const router = express.Router();
 
@@ -288,11 +290,20 @@ router.post("/money-received", async (req, res) => {
   }
 });
 
+
 // POST: Save Mokam Other Expense
 router.post("/other-expenses", async (req, res) => {
   try {
     const adminId = getAdminId(req);
-    const { categoryId, amount, paymentMethod, transactionDate, notes } = req.body;
+
+    const {
+      categoryId,
+      masterInvoiceId,
+      amount,
+      paymentMethod,
+      transactionDate,
+      notes,
+    } = req.body;
 
     if (!adminId) {
       return res.status(401).json({
@@ -322,7 +333,28 @@ router.post("/other-expenses", async (req, res) => {
       });
     }
 
+    if (!mongoose.Types.ObjectId.isValid(masterInvoiceId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Master Invoice নির্বাচন করুন।",
+      });
+    }
+
+    const masterInvoice = await mongoose.model("MokamMasterInvoice").findOne({
+      _id: masterInvoiceId,
+      adminId,
+      status: { $ne: "CANCELLED" },
+    });
+
+    if (!masterInvoice) {
+      return res.status(404).json({
+        success: false,
+        message: "Master Invoice পাওয়া যায়নি।",
+      });
+    }
+
     const expenseAmount = toNumber(amount);
+
     if (expenseAmount <= 0) {
       return res.status(400).json({
         success: false,
@@ -331,6 +363,7 @@ router.post("/other-expenses", async (req, res) => {
     }
 
     const allowedMethods = ["CASH", "BANK", "BKASH", "NAGAD", "ROCKET"];
+
     if (!allowedMethods.includes(paymentMethod)) {
       return res.status(400).json({
         success: false,
@@ -342,13 +375,21 @@ router.post("/other-expenses", async (req, res) => {
       adminId,
       transactionNumber: generateTransactionNumber(),
       transactionType: "OTHER_EXPENSE",
+
       categoryId: category._id,
+
+      masterInvoiceId: masterInvoice._id,
+      masterInvoiceNumber: masterInvoice.invoiceNumber,
+
       transactionDate: transactionDate || new Date(),
       amount: expenseAmount,
       paymentMethod,
+
+      partyName: masterInvoice.supplierName || "",
       expenseCategory: category.categoryName,
-      description: category.categoryName,
+      description: `${category.categoryName} - ${masterInvoice.invoiceNumber}`,
       notes: notes || "",
+
       createdBy: {
         adminId,
         adminName: req.admin?.adminName || "",
@@ -363,6 +404,7 @@ router.post("/other-expenses", async (req, res) => {
     });
   } catch (error) {
     console.error("Mokam other expense error:", error);
+
     return res.status(500).json({
       success: false,
       message: "খরচ সংরক্ষণ করা যায়নি।",
@@ -370,8 +412,8 @@ router.post("/other-expenses", async (req, res) => {
   }
 });
 
+
 // GET: Mokam Account Transaction History
-// GET: Mokam Account Transaction History with Filters
 router.get("/transactions", async (req, res) => {
   try {
     const adminId = getAdminId(req);
@@ -392,6 +434,7 @@ router.get("/transactions", async (req, res) => {
       purchaseId,
       challanId,
       partyName,
+      masterInvoiceId,
     } = req.query;
 
     const allowedTypes = [
@@ -415,6 +458,7 @@ router.get("/transactions", async (req, res) => {
           message: "Transaction Type সঠিক নয়।",
         });
       }
+
       filter.transactionType = type;
     } else {
       filter.transactionType = { $in: allowedTypes };
@@ -424,32 +468,41 @@ router.get("/transactions", async (req, res) => {
       filter.paymentMethod = paymentMethod;
     }
 
-    if (fromDate || toDate) {
-      filter.transactionDate = {};
+    let startDate = null;
+    let endDate = null;
 
-      if (fromDate) {
-        const start = new Date(fromDate);
-        if (Number.isNaN(start.getTime())) {
-          return res.status(400).json({
-            success: false,
-            message: "From Date সঠিক নয়।",
-          });
-        }
-        start.setHours(0, 0, 0, 0);
-        filter.transactionDate.$gte = start;
+    if (fromDate) {
+      startDate = new Date(fromDate);
+
+      if (Number.isNaN(startDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "From Date সঠিক নয়।",
+        });
       }
 
-      if (toDate) {
-        const end = new Date(toDate);
-        if (Number.isNaN(end.getTime())) {
-          return res.status(400).json({
-            success: false,
-            message: "To Date সঠিক নয়।",
-          });
-        }
-        end.setHours(23, 59, 59, 999);
-        filter.transactionDate.$lte = end;
+      startDate.setHours(0, 0, 0, 0);
+      filter.transactionDate = {
+        ...(filter.transactionDate || {}),
+        $gte: startDate,
+      };
+    }
+
+    if (toDate) {
+      endDate = new Date(toDate);
+
+      if (Number.isNaN(endDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "To Date সঠিক নয়।",
+        });
       }
+
+      endDate.setHours(23, 59, 59, 999);
+      filter.transactionDate = {
+        ...(filter.transactionDate || {}),
+        $lte: endDate,
+      };
     }
 
     if (purchaseId) {
@@ -459,6 +512,7 @@ router.get("/transactions", async (req, res) => {
           message: "Purchase ID সঠিক নয়।",
         });
       }
+
       filter.purchaseId = purchaseId;
     }
 
@@ -469,7 +523,19 @@ router.get("/transactions", async (req, res) => {
           message: "Challan ID সঠিক নয়।",
         });
       }
+
       filter.challanId = challanId;
+    }
+
+    if (masterInvoiceId) {
+      if (!mongoose.Types.ObjectId.isValid(masterInvoiceId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Master Invoice ID সঠিক নয়।",
+        });
+      }
+
+      filter.masterInvoiceId = masterInvoiceId;
     }
 
     if (partyName) {
@@ -497,10 +563,172 @@ router.get("/transactions", async (req, res) => {
       ];
     }
 
-    const transactions = await MokamAccountTransaction.find(filter)
+    // আগের Account Transactions
+    const accountTransactions = await MokamAccountTransaction.find(filter)
       .populate("categoryId", "categoryName categoryType")
       .sort({ transactionDate: -1, createdAt: -1 })
       .lean();
+
+    let purchaseCostTransactions = [];
+
+    // Purchase-এর Other Costs শুধু ALL অথবা OTHER_EXPENSE Filter-এ আসবে
+    if (!type || type === "ALL" || type === "OTHER_EXPENSE") {
+      const purchaseFilter = {
+        adminId,
+        otherCosts: { $exists: true, $ne: [] },
+      };
+
+      if (startDate || endDate) {
+        purchaseFilter.purchaseDate = {};
+
+        if (startDate) {
+          purchaseFilter.purchaseDate.$gte = startDate;
+        }
+
+        if (endDate) {
+          purchaseFilter.purchaseDate.$lte = endDate;
+        }
+      }
+
+      if (masterInvoiceId) {
+        purchaseFilter.masterInvoiceId = masterInvoiceId;
+      }
+
+      if (partyName) {
+        purchaseFilter.$or = [
+          { mokamName: { $regex: partyName, $options: "i" } },
+          { supplierName: { $regex: partyName, $options: "i" } },
+        ];
+      }
+
+      const purchases = await MokamPurchase.find(purchaseFilter)
+        .populate("masterInvoiceId", "invoiceNumber supplierName")
+        .sort({ purchaseDate: -1 })
+        .lean();
+
+      const searchValue = String(search || "").trim().toLowerCase();
+
+      purchases.forEach((purchase) => {
+        const invoice = purchase.masterInvoiceId || {};
+
+        (purchase.otherCosts || []).forEach((cost, index) => {
+          const amount = Number(cost.amount || 0);
+
+          if (!Number.isFinite(amount) || amount <= 0) {
+            return;
+          }
+
+          const costDate =
+            cost.transactionDate ||
+            cost.date ||
+            purchase.purchaseDate;
+
+          const transactionDate = new Date(costDate);
+
+          if (Number.isNaN(transactionDate.getTime())) {
+            return;
+          }
+
+          if (startDate && transactionDate < startDate) {
+            return;
+          }
+
+          if (endDate && transactionDate > endDate) {
+            return;
+          }
+
+          const costPaymentMethod =
+            cost.paymentMethod || cost.method || "";
+
+          if (
+            paymentMethod &&
+            paymentMethod !== "ALL" &&
+            costPaymentMethod !== paymentMethod
+          ) {
+            return;
+          }
+
+          const description = String(
+            cost.description ||
+            cost.expenseCategory ||
+            cost.category ||
+            cost.costName ||
+            cost.name ||
+            cost.title ||
+            "অন্যান্য খরচ"
+          );
+
+          const notes = String(cost.notes || cost.note || "");
+
+          const invoiceNumber = invoice.invoiceNumber || "";
+
+          const supplier = purchase.supplierName || purchase.mokamName || "";
+
+          if (searchValue) {
+            const searchable = [
+              invoiceNumber,
+              purchase.lotNo,
+              supplier,
+              purchase.mokamName,
+              description,
+              notes,
+            ]
+              .join(" ")
+              .toLowerCase();
+
+            if (!searchable.includes(searchValue)) {
+              return;
+            }
+          }
+
+          purchaseCostTransactions.push({
+            _id: `${purchase._id}_COST_${index}`,
+
+            transactionNumber: `${purchase.lotNo || "PURCHASE"}-COST-${index + 1}`,
+
+            transactionType: "OTHER_EXPENSE",
+            transactionDate,
+            amount,
+
+            paymentMethod: costPaymentMethod,
+
+            partyName: supplier,
+
+            purchaseId: purchase._id,
+            purchaseNumber: invoiceNumber || purchase.lotNo || "",
+            purchaseProductName: purchase.lotNo
+              ? `Lot: ${purchase.lotNo}`
+              : "",
+
+            masterInvoiceId: invoice._id || null,
+            masterInvoiceNumber: invoiceNumber,
+
+            referenceId: invoice._id
+              ? String(invoice._id)
+              : `PURCHASE_${purchase._id}`,
+
+            invoiceNumber,
+
+            expenseCategory: description,
+            description,
+            notes,
+
+            categoryId: null,
+            isPurchaseOtherCost: true,
+          });
+        });
+      });
+    }
+
+    // পুরোনো Transaction + Purchase Other Costs একসঙ্গে
+    const transactions = [
+      ...accountTransactions,
+      ...purchaseCostTransactions,
+    ].sort(
+      (a, b) =>
+        new Date(b.transactionDate).getTime() -
+        new Date(a.transactionDate).getTime()
+    );
 
     return res.json({
       success: true,

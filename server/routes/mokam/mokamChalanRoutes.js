@@ -949,6 +949,22 @@ const saveChallanExpense = async ({
   session,
   createdBy,
 }) => {
+const sourcePurchase = await MokamPurchase.findOne({
+  _id: challan.items?.find((item) => item.purchaseId)?.purchaseId,
+  adminId,
+})
+  .select("masterInvoiceId")
+  .session(session);
+
+const masterInvoiceId = sourcePurchase?.masterInvoiceId || null;
+
+const masterInvoice = masterInvoiceId
+  ? await mongoose.model("MokamMasterInvoice")
+      .findById(masterInvoiceId)
+      .select("invoiceNumber")
+      .session(session)
+  : null;
+
   const existing = await MokamAccountTransaction.findOne({
     adminId,
     challanId: challan._id,
@@ -957,6 +973,9 @@ const saveChallanExpense = async ({
 
   if (amount > 0) {
     if (existing) {
+      existing.masterInvoiceId = masterInvoiceId;
+      existing.masterInvoiceNumber =
+      masterInvoice?.invoiceNumber || "";
       existing.amount = amount;
       existing.transactionDate = movementDate;
       existing.challanNumber = challan.chalanNumber;
@@ -972,6 +991,13 @@ const saveChallanExpense = async ({
       await MokamAccountTransaction.create(
         [
           {
+
+            masterInvoiceId,
+            masterInvoiceNumber: masterInvoice?.invoiceNumber || "",
+            referenceId: masterInvoiceId
+            ? String(masterInvoiceId)
+            : String(challan._id),
+            invoiceNumber: masterInvoice?.invoiceNumber || "",
             adminId,
             transactionNumber: `MA-CH-${challan._id}`,
             transactionType: "CHALLAN_EXPENSE",

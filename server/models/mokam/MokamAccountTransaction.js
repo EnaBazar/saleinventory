@@ -110,6 +110,20 @@ const mokamAccountTransactionSchema = new mongoose.Schema(
       default: null,
     },
 
+    masterInvoiceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "MokamMasterInvoice",
+      default: null,
+      index: true,
+    },
+
+    masterInvoiceNumber: {
+      type: String,
+      default: "",
+      trim: true,
+      index: true,
+    },
+
     description: {
       type: String,
       default: "",
@@ -194,5 +208,9 @@ const MokamAccountTransaction = mongoose.model(
   "MokamAccountTransaction",
   mokamAccountTransactionSchema
 );
-
+mokamAccountTransactionSchema.index({
+  adminId: 1,
+  masterInvoiceId: 1,
+  transactionDate: -1,
+});
 export default MokamAccountTransaction;

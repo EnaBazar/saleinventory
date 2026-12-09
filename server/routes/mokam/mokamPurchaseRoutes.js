@@ -16,6 +16,33 @@ function calculateOtherCostsTotal(otherCosts) {
     0
   );
 }
+
+// Normalize Other Costs
+function normalizeOtherCosts(otherCosts) {
+  const allowedMethods = [
+    "CASH",
+    "BANK",
+    "BKASH",
+    "NAGAD",
+    "ROCKET",
+    "OTHER",
+  ];
+
+  return (Array.isArray(otherCosts) ? otherCosts : []).map((cost) => {
+    const requestedMethod = String(
+      cost.paymentMethod || cost.method || "CASH"
+    ).toUpperCase();
+
+    return {
+      ...cost,
+      description: String(cost.description || "").trim(),
+      amount: Number(cost.amount || 0),
+      paymentMethod: allowedMethods.includes(requestedMethod)
+        ? requestedMethod
+        : "CASH",
+    };
+  });
+}
 // Create Mokam Account Transactions for Purchase Payments
 async function createPurchasePaymentTransactions(purchase, admin) {
   const transactions = [];
@@ -251,9 +278,7 @@ if (masterInvoiceId) {
       };
     });
 
-    const cleanOtherCosts = Array.isArray(otherCosts)
-      ? otherCosts
-      : [];
+   const cleanOtherCosts = normalizeOtherCosts(otherCosts);
 
     const otherCostsTotal =
       calculateOtherCostsTotal(cleanOtherCosts);
@@ -486,9 +511,7 @@ router.put("/:purchaseId", async (req, res) => {
       };
     });
 
-    const cleanOtherCosts = Array.isArray(otherCosts)
-      ? otherCosts
-      : [];
+    const cleanOtherCosts = normalizeOtherCosts(otherCosts);
 
     const otherCostsTotal =
       calculateOtherCostsTotal(cleanOtherCosts);

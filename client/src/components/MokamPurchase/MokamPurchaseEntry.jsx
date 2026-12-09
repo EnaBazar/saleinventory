@@ -291,12 +291,16 @@ export default function MokamPurchaseEntry({ apiRequest }) {
     );
   }
 
-  function addOtherCost() {
-    setOtherCosts((previous) => [
-      ...previous,
-      { description: "", amount: "" },
-    ]);
-  }
+function addOtherCost() {
+  setOtherCosts((previous) => [
+    ...previous,
+    {
+      description: "",
+      amount: "",
+      paymentMethod: "CASH",
+    },
+  ]);
+}
 
   function removeOtherCost(index) {
     setOtherCosts((previous) => previous.filter((_, i) => i !== index));
@@ -345,10 +349,11 @@ export default function MokamPurchaseEntry({ apiRequest }) {
       return;
     }
 
-    const cleanOtherCosts = otherCosts.map((cost) => ({
-      description: cost.description.trim(),
-      amount: Number(cost.amount),
-    }));
+const cleanOtherCosts = otherCosts.map((cost) => ({
+  description: cost.description.trim(),
+  amount: Number(cost.amount),
+  paymentMethod: cost.paymentMethod || "CASH",
+}));
 
     if (
       cleanOtherCosts.some(
@@ -443,15 +448,37 @@ export default function MokamPurchaseEntry({ apiRequest }) {
             </div>
 
             <div>
-              <label style={labelStyle}>মোকামের নাম *</label>
-              <input
-                style={inputStyle}
-                value={purchase.mokamName}
-                onChange={(e) => updatePurchase("mokamName", e.target.value)}
-                placeholder="মোকামের নাম"
-                required
-              />
-            </div>
+  <label style={labelStyle}>মোকামের নাম *e</label>
+  <input
+    style={inputStyle}
+    list="mokam-name-suggestions"
+    value={purchase.mokamName}
+    onChange={(e) => {
+      const name = e.target.value;
+      updatePurchase("mokamName", name);
+
+      if (name.trim()) {
+        const updated = [
+          name.trim(),
+          ...mokamNameSuggestions.filter(
+            (item) => item.toLowerCase() !== name.trim().toLowerCase()
+          ),
+        ];
+
+        setMokamNameSuggestions(updated);
+        localStorage.setItem("mokamNameSuggestions", JSON.stringify(updated));
+      }
+    }}
+    placeholder="মোকামের নাম লিখুন বা নির্বাচন করুন"
+    autoComplete="off"
+  />
+
+  <datalist id="mokam-name-suggestions">
+    {mokamNameSuggestions.map((name, index) => (
+      <option key={index} value={name} />
+    ))}
+  </datalist>
+</div>
 
             <div>
               <label style={labelStyle}>মোকামের মোবাইল</label>
@@ -641,61 +668,78 @@ export default function MokamPurchaseEntry({ apiRequest }) {
               খরচ যোগ করুন
             </button>
           </div>
+{otherCosts.map((cost, index) => (
+  <div
+    key={index}
+    style={{
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+      gap: 10,
+      marginTop: 12,
+      alignItems: "end",
+    }}
+  >
+    <div>
+      <label style={labelStyle}>খরচের বিবরণ</label>
+      <input
+        style={inputStyle}
+        value={cost.description}
+        onChange={(e) =>
+          updateOtherCost(index, "description", e.target.value)
+        }
+        placeholder="যেমন: পরিবহন"
+      />
+    </div>
 
-          {otherCosts.map((cost, index) => (
-            <div
-              key={index}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-                gap: 10,
-                marginTop: 12,
-                alignItems: "end",
-              }}
-            >
-              <div>
-                <label style={labelStyle}>খরচের বিবরণ</label>
-                <input
-                  style={inputStyle}
-                  value={cost.description}
-                  onChange={(e) =>
-                    updateOtherCost(index, "description", e.target.value)
-                  }
-                  placeholder="যেমন: পরিবহন"
-                />
-              </div>
+    <div>
+      <label style={labelStyle}>টাকার পরিমাণ</label>
+      <input
+        type="number"
+        min="0"
+        step="any"
+        style={inputStyle}
+        value={cost.amount}
+        onChange={(e) =>
+          updateOtherCost(index, "amount", e.target.value)
+        }
+        placeholder="টাকা"
+      />
+    </div>
 
-              <div>
-                <label style={labelStyle}>টাকার পরিমাণ</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  style={inputStyle}
-                  value={cost.amount}
-                  onChange={(e) =>
-                    updateOtherCost(index, "amount", e.target.value)
-                  }
-                  placeholder="টাকা"
-                />
-              </div>
+    <div>
+      <label style={labelStyle}>Payment Method *</label>
+      <select
+        style={inputStyle}
+        value={cost.paymentMethod || "CASH"}
+        onChange={(e) =>
+          updateOtherCost(index, "paymentMethod", e.target.value)
+        }
+      >
+        <option value="CASH">CASH</option>
+        <option value="BANK">BANK</option>
+        <option value="BKASH">BKASH</option>
+        <option value="NAGAD">NAGAD</option>
+        <option value="ROCKET">ROCKET</option>
+        <option value="OTHER">OTHER</option>
+      </select>
+    </div>
 
-              <button
-                type="button"
-                onClick={() => removeOtherCost(index)}
-                style={{
-                  padding: 11,
-                  border: "1px solid #fecaca",
-                  borderRadius: 8,
-                  background: "#fff",
-                  color: "#dc2626",
-                  cursor: "pointer",
-                }}
-              >
-                <Trash2 size={17} />
-              </button>
-            </div>
-          ))}
+    <button
+      type="button"
+      onClick={() => removeOtherCost(index)}
+      style={{
+        padding: 11,
+        border: "1px solid #fecaca",
+        borderRadius: 8,
+        background: "#fff",
+        color: "#dc2626",
+        cursor: "pointer",
+      }}
+    >
+      <Trash2 size={17} />
+    </button>
+  </div>
+))}
         </section>
 
         <section style={{ ...cardStyle, background: "#f8fafc" }}>

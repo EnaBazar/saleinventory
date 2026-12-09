@@ -121,8 +121,19 @@ export default function MokamPurchaseEntryNew({
   onEditComplete,
 }) {
   const [purchase, setPurchase] = useState(emptyPurchase());
+  const [mokamNameSuggestions, setMokamNameSuggestions] = useState(() => {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("mokamNameSuggestions") || "[]"
+      );
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
   const [products, setProducts] = useState([]);
   const [otherCosts, setOtherCosts] = useState([]);
+  const [expenseCategories, setExpenseCategories] = useState([]);
   const [draftProduct, setDraftProduct] = useState(emptyProduct());
 
   const [masterInvoices, setMasterInvoices] = useState([]);
@@ -215,6 +226,33 @@ export default function MokamPurchaseEntryNew({
 
   useEffect(() => {
     loadPurchaseHistory();
+  }, [apiRequest]);
+
+  // Load Expense Categories for Other Costs suggestions
+  useEffect(() => {
+    let active = true;
+
+    async function loadExpenseCategories() {
+      try {
+        const result = await apiRequest("/mokam-account-categories");
+        const categories = Array.isArray(result)
+          ? result
+          : result.categories || result.data?.categories || [];
+
+        if (active) {
+          setExpenseCategories(
+            categories.filter((category) => category.categoryType === "EXPENSE")
+          );
+        }
+      } catch (error) {
+        console.error("Expense Categories Load Error:", error);
+      }
+    }
+
+    loadExpenseCategories();
+    return () => {
+      active = false;
+    };
   }, [apiRequest]);
 
   // Selected Master Invoice
@@ -895,6 +933,63 @@ export default function MokamPurchaseEntryNew({
     };
   }, [products, otherCosts]);
 
+  // Group saved Other Costs by Master Invoice
+  const otherCostTransactions = useMemo(() => {
+    const groups = new Map();
+
+    purchaseHistory.forEach((item) => {
+      // Purchase API-তে Master Invoice populated object অথবা শুধু ID হতে পারে।
+      const masterInvoice = item.masterInvoiceId || item.masterInvoice || null;
+      const masterInvoiceId =
+        typeof masterInvoice === "object"
+          ? masterInvoice?._id || masterInvoice?.id || ""
+          : masterInvoice || "";
+
+      // শুধু ID থাকলে Master Invoice list থেকে invoice number বের করি।
+      const matchedInvoice = masterInvoices.find(
+        (invoice) => String(invoice._id || invoice.id) === String(masterInvoiceId)
+      );
+      const invoiceNumber =
+        (typeof masterInvoice === "object" &&
+          (masterInvoice?.invoiceNumber || masterInvoice?.masterInvoiceNumber)) ||
+        item.masterInvoiceNumber ||
+        matchedInvoice?.invoiceNumber ||
+        matchedInvoice?.masterInvoiceNumber ||
+        (masterInvoiceId ? `Invoice ID: ${masterInvoiceId}` : "No Master Invoice");
+
+      const groupKey = masterInvoiceId || `purchase-${item._id}`;
+      const costs = Array.isArray(item.otherCosts) ? item.otherCosts : [];
+
+      if (!groups.has(groupKey)) {
+        groups.set(groupKey, {
+          id: groupKey,
+          invoiceNumber,
+          mokamName: item.mokamName || "—",
+          purchases: [],
+          costs: [],
+          total: 0,
+        });
+      }
+
+      const group = groups.get(groupKey);
+      group.purchases.push(item);
+      costs.forEach((cost) => {
+        const amount = Number(cost.amount || 0);
+        group.costs.push({
+          ...cost,
+          purchaseId: item._id,
+          purchaseDate: item.purchaseDate,
+          mokamName: item.mokamName || "—",
+        });
+        group.total += Number.isFinite(amount) ? amount : 0;
+      });
+    });
+
+    return Array.from(groups.values())
+      .filter((group) => group.costs.length > 0)
+      .sort((a, b) => String(b.invoiceNumber).localeCompare(String(a.invoiceNumber)));
+  }, [purchaseHistory, masterInvoices]);
+
   if (loadingDraft) {
     return (
       <div style={{ padding: 30, textAlign: "center", color: "#64748b" }}>
@@ -980,10 +1075,36 @@ export default function MokamPurchaseEntryNew({
             <label style={labelStyle}>মোকামের নাম *</label>
             <input
               style={inputStyle}
+              list="mokam-name-suggestions"
               value={purchase.mokamName}
               onChange={(e) => updatePurchase("mokamName", e.target.value)}
-              placeholder="মোকামের নাম"
+              onBlur={() => {
+                const name = String(purchase.mokamName || "").trim();
+                if (!name) return;
+
+                setMokamNameSuggestions((previous) => {
+                  const updated = [
+                    name,
+                    ...previous.filter(
+                      (item) =>
+                        String(item).toLowerCase() !== name.toLowerCase()
+                    ),
+                  ];
+                  localStorage.setItem(
+                    "mokamNameSuggestions",
+                    JSON.stringify(updated)
+                  );
+                  return updated;
+                });
+              }}
+              placeholder="মোকামের নাম লিখুন বা নির্বাচন করুন"
+              autoComplete="off"
             />
+            <datalist id="mokam-name-suggestions">
+              {mokamNameSuggestions.map((name, index) => (
+                <option key={`${name}-${index}`} value={name} />
+              ))}
+            </datalist>
           </div>
 
           <div>
@@ -1332,11 +1453,13 @@ export default function MokamPurchaseEntryNew({
               <label style={labelStyle}>খরচের বিবরণ</label>
               <input
                 style={inputStyle}
+                list="mokam-expense-category-list"
                 value={cost.description}
                 onChange={(e) =>
                   updateOtherCost(index, "description", e.target.value)
                 }
-                placeholder="যেমন: পরিবহন"
+                placeholder="খরচের Category নির্বাচন বা লিখুন"
+                autoComplete="off"
               />
             </div>
 
@@ -1371,6 +1494,12 @@ export default function MokamPurchaseEntryNew({
             </button>
           </div>
         ))}
+
+        <datalist id="mokam-expense-category-list">
+          {expenseCategories.map((category) => (
+            <option key={category._id} value={category.categoryName} />
+          ))}
+        </datalist>
       </section>
 
       {/* Purchase Summary */}
@@ -1583,6 +1712,116 @@ export default function MokamPurchaseEntryNew({
           </div>
         )}
       </div>
+
+      {/* Other Cost Transaction List - grouped by Master Invoice */}
+      <section style={cardStyle}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 10,
+            marginBottom: 14,
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0, color: "#172554", fontSize: 16 }}>
+              Other Cost Transaction List
+            </h3>
+            <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>
+              একই Master Invoice-এর সব Purchase-এর খরচ একসঙ্গে দেখানো হয়েছে।
+            </p>
+          </div>
+          <strong style={{ color: "#b45309", fontSize: 14 }}>
+            মোট Invoice: {otherCostTransactions.length}
+          </strong>
+        </div>
+
+        {loadingHistory ? (
+          <p style={{ padding: 18, textAlign: "center", color: "#64748b" }}>
+            Transaction লোড হচ্ছে...
+          </p>
+        ) : otherCostTransactions.length === 0 ? (
+          <p style={{ padding: 18, textAlign: "center", color: "#64748b" }}>
+            এখনো কোনো Other Cost Transaction পাওয়া যায়নি।
+          </p>
+        ) : (
+          <div style={{ display: "grid", gap: 14 }}>
+            {otherCostTransactions.map((group) => (
+              <div
+                key={group.id}
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 10,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    padding: "12px 14px",
+                    background: "#f8fafc",
+                  }}
+                >
+                  <div>
+                    <strong style={{ color: "#172554" }}>
+                      Invoice: {group.invoiceNumber}
+                    </strong>
+                    <div style={{ marginTop: 3, color: "#64748b", fontSize: 12 }}>
+                      Mokam: {group.mokamName} · Purchase: {group.purchases.length}
+                    </div>
+                  </div>
+                  <strong style={{ color: "#b45309" }}>
+                    মোট খরচ: ৳{money(group.total)}
+                  </strong>
+                </div>
+
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", minWidth: 520, borderCollapse: "collapse", fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ background: "#fff", color: "#64748b", textAlign: "left" }}>
+                        <th style={{ padding: 10, borderBottom: "1px solid #e2e8f0" }}>তারিখ</th>
+                        <th style={{ padding: 10, borderBottom: "1px solid #e2e8f0" }}>মোকাম</th>
+                        <th style={{ padding: 10, borderBottom: "1px solid #e2e8f0" }}>খরচের বিবরণ</th>
+                        <th style={{ padding: 10, borderBottom: "1px solid #e2e8f0", textAlign: "right" }}>টাকা</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.costs.map((cost, index) => (
+                        <tr key={`${cost.purchaseId}-${index}`}>
+                          <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", whiteSpace: "nowrap" }}>
+                            {cost.purchaseDate ? String(cost.purchaseDate).slice(0, 10) : "—"}
+                          </td>
+                          <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{cost.mokamName}</td>
+                          <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9" }}>{cost.description || "—"}</td>
+                          <td style={{ padding: 10, borderBottom: "1px solid #f1f5f9", textAlign: "right", fontWeight: 600 }}>
+                            ৳{money(cost.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr style={{ background: "#fffbeb" }}>
+                        <td colSpan={3} style={{ padding: 11, textAlign: "right", fontWeight: 700, color: "#92400e" }}>
+                          Invoice-এর মোট Other Costs
+                        </td>
+                        <td style={{ padding: 11, textAlign: "right", fontWeight: 700, color: "#92400e" }}>
+                          ৳{money(group.total)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Draft Notice */}
       <div
