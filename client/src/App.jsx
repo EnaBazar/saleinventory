@@ -21,6 +21,7 @@ import {
 import toast, { Toaster } from "react-hot-toast";
 import "./App.css";
 import AdminLogin from "./components/AdminLogin";
+import AIAssistant from "./components/AIAssistant";
 import FinancialSummary from "./components/FinancialSummary";
 import MokamLocationManager from "./components/MokamPurchase/MokamLocationManager";
 import MokamPurchaseEntry from "./components/MokamPurchase/MokamPurchaseEntry";
@@ -70,6 +71,7 @@ const navigation = [
     title: "MAIN MENU",
     items: [
       { label: "Dashboard", icon: LayoutDashboard },
+      { label: "AI Assistant", icon: ClipboardList },
       { label: "Business Overview", icon: BarChart3 },
       { label: "Products", icon: Package },
       { label: "Purchases", icon: ShoppingBag },
@@ -2211,7 +2213,9 @@ function renderMokamOtherExpenses() {
 
 
 
+
 function renderMokamTransactionHistory() {
+  
   const money = (value) =>
     `৳ ${Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
@@ -2225,6 +2229,7 @@ function renderMokamTransactionHistory() {
     PURCHASE_PAYMENT: "Purchase Payment",
     OTHER_EXPENSE: "অন্যান্য খরচ",
     LOAN_REPAYMENT: "ঋণ পরিশোধ",
+    MASTER_INVOICE: "Master Invoice",
   };
 
   const searchText = mokamTransactionSearch.trim().toLowerCase();
@@ -2262,6 +2267,7 @@ function renderMokamTransactionHistory() {
         item.purchaseNumber,
         item.purchaseProductName,
         item.challanNumber,
+        item.masterInvoiceNumber,
         item.expenseCategory,
         item.description,
         item.notes,
@@ -2274,20 +2280,30 @@ function renderMokamTransactionHistory() {
     return true;
   });
 
-  // একই Purchase / Challan-এর লেনদেন একসঙ্গে দেখানো হবে।
-  // Original transaction records অপরিবর্তিত থাকবে।
+  // ==========================================
+  // GROUP TRANSACTIONS
+  // ==========================================
 
-
-
-
-  // একই Invoice-এর সব Transaction এক Row-তে Group হবে।
-  // মহাজনের জমা প্রতিটি আলাদা Row-তে থাকবে।
   const groups = new Map();
 
   filteredTransactions.forEach((item) => {
     let key = `SINGLE_${item._id}`;
 
-    if (item.transactionType === "PURCHASE_PAYMENT" && item.purchaseId) {
+    // জমা সবসময় আলাদা থাকবে
+    if (item.transactionType === "MONEY_RECEIVED") {
+      key = `RECEIVED_${item._id}`;
+    }
+
+    // Master Invoice অনুযায়ী Group
+    else if (item.masterInvoiceId) {
+      key = `MASTER_${item.masterInvoiceId}`;
+    }
+
+    // Master Invoice না থাকলে আগের Grouping
+    else if (
+      item.transactionType === "PURCHASE_PAYMENT" &&
+      item.purchaseId
+    ) {
       key = `PURCHASE_${item.purchaseId}`;
     } else if (
       ["CHALLAN_EXPENSE", "CHALLAN_PAYMENT"].includes(item.transactionType) &&
@@ -2301,51 +2317,80 @@ function renderMokamTransactionHistory() {
       key = `OTHER_${item.referenceId || item.invoiceNumber || item.transactionNumber}`;
     }
 
-    // MONEY_RECEIVED কখনো Group হবে না।
-    if (item.transactionType === "MONEY_RECEIVED") {
-      key = `RECEIVED_${item._id}`;
-    }
-
     if (!groups.has(key)) {
       groups.set(key, {
         key,
         items: [],
-        transactionType: item.transactionType,
+        transactionType: item.masterInvoiceId
+          ? "MASTER_INVOICE"
+          : item.transactionType,
+        masterInvoiceId: item.masterInvoiceId || null,
+        masterInvoiceNumber: item.masterInvoiceNumber || "",
         purchaseNumber: item.purchaseNumber || "",
         purchaseProductName: item.purchaseProductName || "",
         challanNumber: item.challanNumber || "",
         partyName: item.partyName || "",
-        category:
-          item.categoryId?.categoryName ||
-          item.expenseCategory ||
-          item.description ||
-          "-",
+        category: item.masterInvoiceId
+          ? item.masterInvoiceNumber || "Master Invoice"
+          : item.categoryId?.categoryName ||
+            item.expenseCategory ||
+            item.description ||
+            "-",
       });
     }
 
-    groups.get(key).items.push(item);
+    const group = groups.get(key);
+    group.items.push(item);
+
+    // Group-এর মধ্যে কোনো Transaction-এ তথ্য থাকলে সেটি সংরক্ষণ
+    if (!group.masterInvoiceNumber && item.masterInvoiceNumber) {
+      group.masterInvoiceNumber = item.masterInvoiceNumber;
+    }
+
+    if (!group.partyName && item.partyName) {
+      group.partyName = item.partyName;
+    }
+
+    if (!group.challanNumber && item.challanNumber) {
+      group.challanNumber = item.challanNumber;
+    }
+
+    if (!group.purchaseNumber && item.purchaseNumber) {
+      group.purchaseNumber = item.purchaseNumber;
+    }
+
+    if (!group.purchaseProductName && item.purchaseProductName) {
+      group.purchaseProductName = item.purchaseProductName;
+    }
   });
 
   const groupedTransactions = Array.from(groups.values()).map((group) => {
     const items = group.items;
 
-    const total = items.reduce(
-      (sum, item) => sum + Number(item.amount || 0),
-      0
-    );
+    // Master Invoice-এর খরচে Challan Payment যোগ হবে না
+    const total = items.reduce((sum, item) => {
+      if (
+        group.masterInvoiceId &&
+        item.transactionType === "CHALLAN_PAYMENT"
+      ) {
+        return sum;
+      }
+
+      return sum + Number(item.amount || 0);
+    }, 0);
 
     const dates = items
       .map((item) => new Date(item.transactionDate))
       .filter((date) => !Number.isNaN(date.getTime()));
 
-    const types = [...new Set(items.map((item) => item.transactionType))];
+    const costItems = items.filter((item) =>
+      ["CHALLAN_EXPENSE", "OTHER_EXPENSE"].includes(item.transactionType)
+    );
 
     return {
       ...group,
-      transactionType:
-        types.length > 1 ? "CHALLAN_EXPENSE" : group.transactionType,
       total,
-      count: items.length,
+      count: group.masterInvoiceId ? costItems.length : items.length,
       date: dates.length
         ? new Date(Math.min(...dates.map((date) => date.getTime())))
         : null,
@@ -2355,6 +2400,9 @@ function renderMokamTransactionHistory() {
     };
   });
 
+  // ==========================================
+  // SUMMARY
+  // ==========================================
 
   const totalReceived = filteredTransactions
     .filter((item) => item.transactionType === "MONEY_RECEIVED")
@@ -2365,12 +2413,34 @@ function renderMokamTransactionHistory() {
       [
         "OTHER_EXPENSE",
         "CHALLAN_EXPENSE",
-        "CHALLAN_PAYMENT",
         "PURCHASE_PAYMENT",
         "LOAN_REPAYMENT",
       ].includes(item.transactionType)
     )
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+  // ==========================================
+  // TRANSACTION DETAIL ROW
+  // ==========================================
+
+  const renderMokamTransactionRow = (item) => (
+    <tr key={item._id}>
+      <td>
+        {item.transactionDate
+          ? new Date(item.transactionDate).toLocaleDateString("en-GB")
+          : "-"}
+      </td>
+      <td>{item.transactionNumber || "-"}</td>
+      <td>{typeLabels[item.transactionType] || item.transactionType}</td>
+      <td>
+        <span className="mokam-tx-payment-badge">
+          {item.paymentMethod || "-"}
+        </span>
+      </td>
+      <td>{item.notes || item.description || "-"}</td>
+      <td className="mokam-tx-amount">{money(item.amount)}</td>
+    </tr>
+  );
 
   return (
     <div className="mokam-deposit-page">
@@ -2393,12 +2463,18 @@ function renderMokamTransactionHistory() {
       <div className="mokam-history-summary">
         <div className="mokam-history-summary-card">
           <span>মোট জমা</span>
-          <strong className="mokam-history-income">{money(totalReceived)}</strong>
+          <strong className="mokam-history-income">
+            {money(totalReceived)}
+          </strong>
         </div>
+
         <div className="mokam-history-summary-card">
           <span>মোট খরচ</span>
-          <strong className="mokam-history-expense">{money(totalExpense)}</strong>
+          <strong className="mokam-history-expense">
+            {money(totalExpense)}
+          </strong>
         </div>
+
         <div className="mokam-history-summary-card">
           <span>নিট টাকা</span>
           <strong>{money(totalReceived - totalExpense)}</strong>
@@ -2496,27 +2572,46 @@ function renderMokamTransactionHistory() {
                         ? group.date.toLocaleDateString("en-GB")
                         : "-"}
                     </td>
+
                     <td>
                       <span className="mokam-history-type expense">
-                        {typeLabels[group.transactionType] || group.transactionType}
+                        {typeLabels[group.transactionType] ||
+                          group.transactionType}
                       </span>
                     </td>
+
                     <td>
-                      {group.purchaseNumber ||
-                        group.challanNumber ||
-                        group.category}
-                      {group.purchaseProductName && (
-                        <div>{group.purchaseProductName}</div>
+                      {group.masterInvoiceNumber ? (
+                        <>
+                          <strong>{group.masterInvoiceNumber}</strong>
+                          <div>Master Invoice</div>
+                        </>
+                      ) : (
+                        <>
+                          {group.purchaseNumber ||
+                            group.challanNumber ||
+                            group.category}
+
+                          {group.purchaseProductName && (
+                            <div>{group.purchaseProductName}</div>
+                          )}
+                        </>
                       )}
                     </td>
+
                     <td>{group.partyName || "-"}</td>
                     <td>{group.count} টি</td>
-                    <td className="mokam-history-amount">{money(group.total)}</td>
+                    <td className="mokam-history-amount">
+                      {money(group.total)}
+                    </td>
                     <td>{group.paymentMethods.join(", ") || "-"}</td>
+
                     <td>
                       <button
                         type="button"
-                        onClick={() => setSelectedMokamTransactionGroup(group)}
+                        onClick={() =>
+                          setSelectedMokamTransactionGroup(group)
+                        }
                       >
                         View Details
                       </button>
@@ -2537,158 +2632,268 @@ function renderMokamTransactionHistory() {
         )}
       </div>
 
-     
-{selectedMokamTransactionGroup && (
-  <div
-    className="mokam-tx-modal-overlay"
-    onClick={() => setSelectedMokamTransactionGroup(null)}
-  >
-    <div
-      className="mokam-tx-modal"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="mokam-tx-modal-header">
-        <div>
-          <span className="mokam-tx-eyebrow">MOKAM ACCOUNTS</span>
-          <h2>Transaction Details</h2>
-          <p>
-            {selectedMokamTransactionGroup.purchaseNumber ||
-              selectedMokamTransactionGroup.challanNumber ||
-              selectedMokamTransactionGroup.category}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className="mokam-tx-close"
+      {selectedMokamTransactionGroup && (
+        <div
+          className="mokam-tx-modal-overlay"
           onClick={() => setSelectedMokamTransactionGroup(null)}
         >
-          ✕
-        </button>
-      </div>
+          <div
+            className="mokam-tx-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mokam-tx-modal-header">
+              <div>
+                <span className="mokam-tx-eyebrow">MOKAM ACCOUNTS</span>
+                <h2>Transaction Details</h2>
+                <p>
+                  {selectedMokamTransactionGroup.masterInvoiceNumber ||
+                    selectedMokamTransactionGroup.purchaseNumber ||
+                    selectedMokamTransactionGroup.challanNumber ||
+                    selectedMokamTransactionGroup.category}
+                </p>
+              </div>
 
-      <div className="mokam-tx-summary">
-        <div className="mokam-tx-summary-card">
-          <span>Total Amount</span>
-          <strong>{money(selectedMokamTransactionGroup.total)}</strong>
-        </div>
+              <button
+                type="button"
+                className="mokam-tx-close"
+                onClick={() => setSelectedMokamTransactionGroup(null)}
+              >
+                ✕
+              </button>
+            </div>
 
-        <div className="mokam-tx-summary-card">
-          <span>Total Transactions</span>
-          <strong>{selectedMokamTransactionGroup.count}</strong>
-        </div>
+            <div className="mokam-tx-summary">
+              <div className="mokam-tx-summary-card">
+                <span>Total Amount</span>
+                <strong>
+                  {money(selectedMokamTransactionGroup.total)}
+                </strong>
+              </div>
 
-        <div className="mokam-tx-summary-card">
-          <span>Payment Method</span>
-          <strong>
-            {selectedMokamTransactionGroup.paymentMethods.join(", ") || "-"}
-          </strong>
-        </div>
-      </div>
+              <div className="mokam-tx-summary-card">
+                <span>Total Transactions</span>
+                <strong>{selectedMokamTransactionGroup.count}</strong>
+              </div>
 
-      <div className="mokam-tx-info">
-        <div>
-          <span>Transaction Type</span>
-          <strong>
-            {typeLabels[selectedMokamTransactionGroup.transactionType] ||
-              selectedMokamTransactionGroup.transactionType}
-          </strong>
-        </div>
+              <div className="mokam-tx-summary-card">
+                <span>Payment Method</span>
+                <strong>
+                  {selectedMokamTransactionGroup.paymentMethods.join(", ") ||
+                    "-"}
+                </strong>
+              </div>
+            </div>
 
-        <div>
-          <span>Party / Supplier</span>
-          <strong>{selectedMokamTransactionGroup.partyName || "-"}</strong>
-        </div>
+            <div className="mokam-tx-info">
+              <div>
+                <span>Transaction Type</span>
+                <strong>
+                  {typeLabels[selectedMokamTransactionGroup.transactionType] ||
+                    selectedMokamTransactionGroup.transactionType}
+                </strong>
+              </div>
 
-        <div>
-          <span>Product</span>
-          <strong>
-            {selectedMokamTransactionGroup.purchaseProductName || "-"}
-          </strong>
-        </div>
-      </div>
+              <div>
+                <span>Party / Supplier</span>
+                <strong>
+                  {selectedMokamTransactionGroup.partyName || "-"}
+                </strong>
+              </div>
 
-      <div className="mokam-tx-section-header">
-        <div>
-          <h3>Payment History</h3>
-          <p>প্রতিটি লেনদেনের বিস্তারিত হিসাব</p>
-        </div>
+              <div>
+                <span>Product</span>
+                <strong>
+                  {selectedMokamTransactionGroup.purchaseProductName || "-"}
+                </strong>
+              </div>
+            </div>
 
-        <button
-          type="button"
-          className="mokam-tx-print"
-          onClick={() => window.print()}
-        >
-          Print
-        </button>
-      </div>
+            <div className="mokam-tx-section-header">
+              <div>
+                <h3>Payment History</h3>
+                <p>প্রতিটি লেনদেনের বিস্তারিত হিসাব</p>
+              </div>
 
-      <div className="mokam-tx-table-wrap">
-        <table className="mokam-tx-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Transaction ID</th>
-              <th>Type</th>
-              <th>Payment Method</th>
-              <th>Note</th>
-              <th className="text-right">Amount</th>
-            </tr>
-          </thead>
+              <button
+                type="button"
+                className="mokam-tx-print"
+                onClick={() => window.print()}
+              >
+                Print
+              </button>
+            </div>
 
-          <tbody>
-            {selectedMokamTransactionGroup.items.map((item) => (
-              <tr key={item._id}>
+            <div className="mokam-tx-table-wrap">
+              <table className="mokam-tx-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Transaction ID</th>
+                    <th>Type</th>
+                    <th>Payment Method</th>
+                    <th>Note</th>
+                    <th className="text-right">Amount</th>
+                  </tr>
+                </thead>
+
+         
+<tbody>
+  {selectedMokamTransactionGroup.masterInvoiceId ? (
+    <>
+      <tr>
+        <td colSpan="6">
+          <strong>Challan Cost</strong>
+        </td>
+      </tr>
+
+      {selectedMokamTransactionGroup.items
+        .filter(
+          (item) => item.transactionType === "CHALLAN_EXPENSE"
+        )
+        .map((item) => {
+          let costDetails = [];
+
+          // Backend থেকে আলাদা খরচের তথ্য পাওয়া গেলে
+          if (Array.isArray(item.costDetails)) {
+            costDetails = item.costDetails;
+          }
+
+          return (
+            <React.Fragment key={item._id}>
+              <tr>
                 <td>
-                  {item.transactionDate
-                    ? new Date(item.transactionDate).toLocaleDateString("en-GB")
-                    : "-"}
+                  {new Date(item.transactionDate).toLocaleDateString("en-GB")}
                 </td>
-                <td>{item.transactionNumber || "-"}</td>
+                <td>{item.transactionNumber}</td>
+                <td>চালান খরচ</td>
+                <td>{item.paymentMethod || "-"}</td>
                 <td>
-                  {typeLabels[item.transactionType] || item.transactionType}
+                  {costDetails.length > 0 ? (
+                    <details>
+                      <summary style={{ cursor: "pointer", color: "#2563eb" }}>
+                        View Cost Details
+                      </summary>
+
+                      <div style={{ padding: "8px 0" }}>
+                        {costDetails.map((cost, index) => (
+                          <div
+                            key={index}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: 15,
+                              padding: "4px 0",
+                              borderBottom: "1px solid #e5e7eb",
+                            }}
+                          >
+                            <span>{cost.title || cost.description}</span>
+                            <strong>
+                              ৳ {Number(cost.amount || 0).toLocaleString("en-BD", {
+                                minimumFractionDigits: 2,
+                              })}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  ) : (
+                    item.notes || item.description || "-"
+                  )}
                 </td>
                 <td>
-                  <span className="mokam-tx-payment-badge">
-                    {item.paymentMethod || "-"}
-                  </span>
+                  ৳ {Number(item.amount || 0).toLocaleString("en-BD", {
+                    minimumFractionDigits: 2,
+                  })}
                 </td>
-                <td>{item.notes || item.description || "-"}</td>
-                <td className="mokam-tx-amount">{money(item.amount)}</td>
               </tr>
-            ))}
-          </tbody>
+            </React.Fragment>
+          );
+        })}
 
-          <tfoot>
-            <tr>
-              <td colSpan="5">Grand Total</td>
-              <td className="mokam-tx-amount">
-                {money(selectedMokamTransactionGroup.total)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <tr>
+        <td colSpan="6">
+          <strong>Other Cost</strong>
+        </td>
+      </tr>
 
-      <div className="mokam-tx-footer">
-        <span>
-          Showing {selectedMokamTransactionGroup.count} transaction(s)
-        </span>
+      {selectedMokamTransactionGroup.items
+        .filter((item) => item.transactionType === "OTHER_EXPENSE")
+        .map(renderMokamTransactionRow)}
 
-        <button
-          type="button"
-          onClick={() => setSelectedMokamTransactionGroup(null)}
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+      <tr>
+        <td colSpan="6">
+          <strong>Challan Payment History</strong>
+        </td>
+      </tr>
 
+      {selectedMokamTransactionGroup.items
+        .filter((item) => item.transactionType === "CHALLAN_PAYMENT")
+        .map(renderMokamTransactionRow)}
+
+      {selectedMokamTransactionGroup.items.filter(
+        (item) =>
+          ![
+            "CHALLAN_EXPENSE",
+            "OTHER_EXPENSE",
+            "CHALLAN_PAYMENT",
+          ].includes(item.transactionType)
+      ).length > 0 && (
+        <>
+          <tr>
+            <td colSpan="6">
+              <strong>Other Transactions</strong>
+            </td>
+          </tr>
+
+          {selectedMokamTransactionGroup.items
+            .filter(
+              (item) =>
+                ![
+                  "CHALLAN_EXPENSE",
+                  "OTHER_EXPENSE",
+                  "CHALLAN_PAYMENT",
+                ].includes(item.transactionType)
+            )
+            .map(renderMokamTransactionRow)}
+        </>
+      )}
+    </>
+  ) : (
+    selectedMokamTransactionGroup.items.map(renderMokamTransactionRow)
+  )}
+</tbody>
+
+
+                <tfoot>
+                  <tr>
+                    <td colSpan="5">Grand Total</td>
+                    <td className="mokam-tx-amount">
+                      {money(selectedMokamTransactionGroup.total)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div className="mokam-tx-footer">
+              <span>
+                Showing {selectedMokamTransactionGroup.count} transaction(s)
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setSelectedMokamTransactionGroup(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
 
 
 async function submitMokamChallanPayment() {
@@ -40146,6 +40351,7 @@ return (
 
 <div key={activePage} className="dashboard-content page-transition">
   {activePage === "Dashboard" && renderDashboard()}
+{activePage === "AI Assistant" && <AIAssistant />}
   {activePage === "Business Overview" && renderBusinessOverview()}
   {activePage === "Inventory Dashboard" && renderInventoryDashboard()}
   {activePage === "Products" && renderProducts()}

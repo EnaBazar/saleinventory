@@ -8,6 +8,8 @@ import MokamStock from "../../models/mokam/MokamStock.js";
 import MokamStockMovement from "../../models/mokam/MokamStockMovement.js";
 import MokamChalan from "../../models/mokam/MokamChalan.js";
 import MokamAccountTransaction from "../../models/mokam/MokamAccountTransaction.js";
+import MokamMasterInvoice from "../../models/mokam/MokamMasterInvoice.js";
+
 
 const router = express.Router();
 
@@ -939,91 +941,283 @@ const restoreChallanStock = async ({
 // ------------------------------------------------------
 // SAVE CHALLAN EXPENSE
 // ------------------------------------------------------
+// ------------------------------------------------------
+// RESOLVE CHALLAN MASTER INVOICE
+// ------------------------------------------------------
+
+const resolveChallanMasterInvoice = async ({
+  adminId,
+  groups,
+  session,
+  excludeChalanId = null,
+}) => {
+  const purchaseIds = [
+    ...new Set(
+      groups
+        .filter((item) => item.purchaseId)
+        .map((item) => String(item.purchaseId))
+    ),
+  ];
+
+  if (!purchaseIds.length) {
+    return {
+      masterInvoiceId: null,
+      masterInvoiceNumber: "",
+    };
+  }
+
+  const validPurchaseIds = purchaseIds
+    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
+
+  const purchases = await MokamPurchase.find({
+    adminId,
+    _id: { $in: validPurchaseIds },
+  })
+    .select("masterInvoiceId")
+    .session(session)
+    .lean();
+
+  if (purchases.length !== validPurchaseIds.length) {
+    throw new Error("Challan-এর Purchase Source পাওয়া যায়নি।");
+  }
+
+  const masterInvoiceIds = [
+    ...new Set(
+      purchases
+        .filter((item) => item.masterInvoiceId)
+        .map((item) => String(item.masterInvoiceId))
+    ),
+  ];
+
+  if (masterInvoiceIds.length > 1) {
+    throw new Error(
+      "একটি Challan-এর সব Purchase একই Master Invoice-এর হতে হবে।"
+    );
+  }
+
+  if (!masterInvoiceIds.length) {
+    return {
+      masterInvoiceId: null,
+      masterInvoiceNumber: "",
+    };
+  }
+
+  const masterInvoiceObjectId =
+    new mongoose.Types.ObjectId(masterInvoiceIds[0]);
+
+  const masterInvoice = await MokamMasterInvoice.findOne({
+    _id: masterInvoiceObjectId,
+    adminId,
+  })
+    .select("invoiceNumber")
+    .session(session);
+
+  if (!masterInvoice) {
+    throw new Error("Master Invoice পাওয়া যায়নি।");
+  }
+
+  const duplicateQuery = {
+    adminId,
+    masterInvoiceId: masterInvoice._id,
+    status: "COMPLETED",
+  };
+
+  if (excludeChalanId) {
+    duplicateQuery._id = { $ne: excludeChalanId };
+  }
+
+  const existingChallan = await MokamChalan.exists(
+    duplicateQuery
+  ).session(session);
+
+  if (existingChallan) {
+    throw new Error(
+      `Master Invoice ${masterInvoice.invoiceNumber}-এর Challan ইতিমধ্যে তৈরি হয়েছে।`
+    );
+  }
+
+  return {
+    masterInvoiceId: masterInvoice._id,
+    masterInvoiceNumber: masterInvoice.invoiceNumber || "",
+  };
+};
 
 const saveChallanExpense = async ({
   adminId,
   challan,
-  amount,
+  costs,
   movementDate,
   notes,
   session,
   createdBy,
 }) => {
-const sourcePurchase = await MokamPurchase.findOne({
-  _id: challan.items?.find((item) => item.purchaseId)?.purchaseId,
-  adminId,
-})
-  .select("masterInvoiceId")
-  .session(session);
+  // ------------------------------------------
+  // MASTER INVOICE RESOLVE
+  // ------------------------------------------
+  // MASTER INVOICE RESOLVE
+  // ------------------------------------------
 
-const masterInvoiceId = sourcePurchase?.masterInvoiceId || null;
+  const purchaseIds = [
+    ...new Set(
+      (challan.items || [])
+        .filter((item) => item.purchaseId)
+        .map((item) => String(item.purchaseId))
+    ),
+  ];
 
-const masterInvoice = masterInvoiceId
-  ? await mongoose.model("MokamMasterInvoice")
-      .findById(masterInvoiceId)
-      .select("invoiceNumber")
-      .session(session)
-  : null;
+  const validPurchaseIds = purchaseIds
+    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
 
-  const existing = await MokamAccountTransaction.findOne({
+  const purchases = validPurchaseIds.length
+    ? await MokamPurchase.find({
+        _id: { $in: validPurchaseIds },
+        adminId,
+      })
+        .select("masterInvoiceId")
+        .session(session)
+    : [];
+
+  const masterInvoiceIds = [
+    ...new Set(
+      purchases
+        .filter((purchase) => purchase.masterInvoiceId)
+        .map((purchase) => String(purchase.masterInvoiceId))
+    ),
+  ];
+
+  if (masterInvoiceIds.length > 1) {
+    throw new Error(
+      "একটি Challan-এর সব Purchase একই Master Invoice-এর হতে হবে।"
+    );
+  }
+
+  const masterInvoiceId =
+    masterInvoiceIds.length === 1
+      ? new mongoose.Types.ObjectId(masterInvoiceIds[0])
+      : null;
+
+  const masterInvoice = masterInvoiceId
+    ? await MokamMasterInvoice.findOne({
+        _id: masterInvoiceId,
+        adminId,
+      })
+        .select("invoiceNumber")
+        .session(session)
+    : null;
+
+  if (masterInvoiceId && !masterInvoice) {
+    throw new Error("এই Challan-এর Master Invoice পাওয়া যায়নি।");
+  }
+
+  const masterInvoiceNumber =
+    masterInvoice?.invoiceNumber || "";
+  // ------------------------------------------
+  // INDIVIDUAL COST ITEMS
+  // ------------------------------------------
+
+  const expenseItems = [];
+
+  const addExpense = (key, title, amount) => {
+    const value = roundAmount(amount);
+
+    if (value > 0) {
+      expenseItems.push({
+        key,
+        title,
+        amount: value,
+      });
+    }
+  };
+
+  addExpense("TRANSPORT", "Transport Cost", costs.transport);
+  addExpense("COMMISSION", "Commission Cost", costs.commission);
+  addExpense("LABOUR", "Labour Cost", costs.labour);
+
+  (costs.otherCosts || []).forEach((item, index) => {
+    addExpense(
+      `OTHER-${index + 1}`,
+      item.description || "Other Cost",
+      item.amount
+    );
+  });
+
+  // ------------------------------------------
+  // OLD TRANSACTIONS VOID
+  // ------------------------------------------
+
+  const oldTransactions = await MokamAccountTransaction.find({
     adminId,
     challanId: challan._id,
     transactionType: "CHALLAN_EXPENSE",
   }).session(session);
 
-  if (amount > 0) {
-    if (existing) {
-      existing.masterInvoiceId = masterInvoiceId;
-      existing.masterInvoiceNumber =
-      masterInvoice?.invoiceNumber || "";
-      existing.amount = amount;
-      existing.transactionDate = movementDate;
-      existing.challanNumber = challan.chalanNumber;
-      existing.description =
-        `Challan Expense - ${challan.chalanNumber}`;
-      existing.notes = notes || "";
-      existing.isVoided = false;
-      existing.voidedAt = null;
-      existing.voidReason = "";
+  // আগের একসাথে থাকা Transaction-টি আর Active থাকবে না।
+  for (const old of oldTransactions) {
+    old.isVoided = true;
+    old.voidedAt = new Date();
+    old.voidReason = "Replaced by individual Challan expenses";
+    await old.save({ session });
+  }
 
-      await existing.save({ session });
+  // ------------------------------------------
+  // CREATE / UPDATE INDIVIDUAL TRANSACTIONS
+  // ------------------------------------------
+
+  for (const expense of expenseItems) {
+    const transactionNumber =
+      `MA-CH-${challan._id}-${expense.key}`;
+
+    let transaction = await MokamAccountTransaction.findOne({
+      adminId,
+      transactionNumber,
+    }).session(session);
+
+    const transactionData = {
+      adminId,
+      masterInvoiceId,
+      masterInvoiceNumber,
+
+      referenceId: masterInvoiceId
+        ? String(masterInvoiceId)
+        : String(challan._id),
+
+      invoiceNumber: masterInvoiceNumber,
+
+      transactionNumber,
+      transactionType: "CHALLAN_EXPENSE",
+      transactionDate: movementDate,
+      amount: expense.amount,
+      paymentMethod: "",
+
+      challanId: challan._id,
+      challanNumber: challan.chalanNumber,
+
+      description:
+        `${expense.title} - ${challan.chalanNumber}`,
+
+      notes: expense.title,
+
+      createdBy,
+      isVoided: false,
+      voidedAt: null,
+      voidReason: "",
+    };
+
+    if (transaction) {
+      Object.assign(transaction, transactionData);
+      await transaction.save({ session });
     } else {
       await MokamAccountTransaction.create(
-        [
-          {
-
-            masterInvoiceId,
-            masterInvoiceNumber: masterInvoice?.invoiceNumber || "",
-            referenceId: masterInvoiceId
-            ? String(masterInvoiceId)
-            : String(challan._id),
-            invoiceNumber: masterInvoice?.invoiceNumber || "",
-            adminId,
-            transactionNumber: `MA-CH-${challan._id}`,
-            transactionType: "CHALLAN_EXPENSE",
-            transactionDate: movementDate,
-            amount,
-            paymentMethod: "",
-            challanId: challan._id,
-            challanNumber: challan.chalanNumber,
-            description:
-              `Challan Expense - ${challan.chalanNumber}`,
-            notes: notes || "",
-            createdBy,
-          },
-        ],
+        [transactionData],
         { session }
       );
     }
-  } else if (existing) {
-    existing.isVoided = true;
-    existing.voidedAt = new Date();
-    existing.voidReason =
-      "Challan expense amount became zero";
-
-    await existing.save({ session });
   }
 };
+
+
 
 // ------------------------------------------------------
 // CHALLAN TOTALS
@@ -1279,6 +1473,7 @@ router.get("/purchase-ready", getAvailableSources);
 // GET CHALLAN HISTORY
 // ------------------------------------------------------
 
+
 router.get("/", async (req, res) => {
   try {
     const adminId = getAdminId(req);
@@ -1290,10 +1485,12 @@ router.get("/", async (req, res) => {
       });
     }
 
+    // LOAD CHALLANS
     const challans = await MokamChalan.find({ adminId })
       .sort({ chalanDate: -1, createdAt: -1 })
       .lean();
 
+    // PURCHASE IDS
     const purchaseIds = [
       ...new Set(
         challans.flatMap((challan) =>
@@ -1304,11 +1501,18 @@ router.get("/", async (req, res) => {
       ),
     ];
 
-    const purchases = purchaseIds.length
+    const validPurchaseIds = purchaseIds
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    // LOAD PURCHASES
+    const purchases = validPurchaseIds.length
       ? await MokamPurchase.find({
           adminId,
-          _id: { $in: purchaseIds },
-        }).lean()
+          _id: { $in: validPurchaseIds },
+        })
+          .select("masterInvoiceId products")
+          .lean()
       : [];
 
     const purchaseMap = new Map(
@@ -1318,9 +1522,96 @@ router.get("/", async (req, res) => {
       ])
     );
 
+    // MASTER INVOICE IDS
+    const masterInvoiceIds = [
+      ...new Set(
+        purchases
+          .filter((purchase) => purchase.masterInvoiceId)
+          .map((purchase) => String(purchase.masterInvoiceId))
+      ),
+    ];
+
+    const validMasterInvoiceIds = masterInvoiceIds
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    // LOAD MASTER INVOICES
+    const masterInvoices = validMasterInvoiceIds.length
+      ? await MokamMasterInvoice.find({
+          adminId,
+          _id: { $in: validMasterInvoiceIds },
+        })
+          .select("invoiceNumber")
+          .lean()
+      : [];
+
+    const masterInvoiceMap = new Map(
+      masterInvoices.map((invoice) => [
+        String(invoice._id),
+        invoice.invoiceNumber || "",
+      ])
+    );
+
+    console.log("CHALLAN DEBUG:", {
+      purchaseIds,
+      foundPurchases: purchases.length,
+      masterInvoiceIds,
+      foundMasterInvoices: masterInvoices.length,
+      invoiceNumbers: masterInvoices.map(
+        (invoice) => invoice.invoiceNumber
+      ),
+    });
+
+    // BUILD HISTORY
     const result = challans.map((challan) => {
       let productAmount = 0;
 
+      const challanMasterInvoiceIds = [
+        ...new Set(
+          (challan.items || [])
+            .map((item) => {
+              if (!item.purchaseId) return null;
+
+              const purchase = purchaseMap.get(
+                String(item.purchaseId)
+              );
+
+              return purchase?.masterInvoiceId
+                ? String(purchase.masterInvoiceId)
+                : null;
+            })
+            .filter(Boolean)
+        ),
+      ];
+
+      let resolvedMasterInvoiceId =
+        challan.masterInvoiceId
+          ? String(challan.masterInvoiceId)
+          : null;
+
+      let resolvedMasterInvoiceNumber =
+        challan.masterInvoiceNumber || "";
+
+      // OLD CHALLAN FALLBACK
+      if (
+        !resolvedMasterInvoiceId &&
+        challanMasterInvoiceIds.length === 1
+      ) {
+        resolvedMasterInvoiceId =
+          challanMasterInvoiceIds[0];
+      }
+
+      if (
+        !resolvedMasterInvoiceNumber &&
+        challanMasterInvoiceIds.length === 1
+      ) {
+        resolvedMasterInvoiceNumber =
+          masterInvoiceMap.get(
+            challanMasterInvoiceIds[0]
+          ) || "";
+      }
+
+      // BUILD ITEMS
       const items = (challan.items || []).map((item) => {
         let itemAmount = toNumber(item.challanAmount);
 
@@ -1340,8 +1631,7 @@ router.get("/", async (req, res) => {
           item.purchaseTotalKg
         );
 
-        // পুরোনো Challan-এর জন্য fallback।
-        // নতুন Challan-এর সংরক্ষিত Amount পরিবর্তন করা হবে না।
+        // OLD CHALLAN AMOUNT FALLBACK
         if (
           item.challanAmount === undefined ||
           item.challanAmount === null
@@ -1395,28 +1685,40 @@ router.get("/", async (req, res) => {
         };
       });
 
+      // TOTALS
       const totalCost = toNumber(
         challan.totalOtherCost
       );
 
       return {
         ...challan,
+
+        masterInvoiceId: resolvedMasterInvoiceId,
+        masterInvoiceNumber:
+          resolvedMasterInvoiceNumber,
+
         items,
+
         productAmount: roundAmount(productAmount),
         totalCost,
+
         totalAmount: roundAmount(
           productAmount + totalCost
         ),
+
         totalChallanAmount: roundAmount(
           challan.totalChallanAmount ??
             productAmount
         ),
+
         totalRemainingBags: toNumber(
           challan.totalRemainingBags
         ),
+
         totalRemainingWeightKg: toNumber(
           challan.totalRemainingWeightKg
         ),
+
         totalRemainingAmount: toNumber(
           challan.totalRemainingAmount
         ),
@@ -1440,6 +1742,7 @@ router.get("/", async (req, res) => {
     });
   }
 });
+
 
 // ------------------------------------------------------
 // POST CREATE CHALLAN
@@ -1487,7 +1790,20 @@ router.post("/create", async (req, res) => {
         stockSources,
         session,
       });
+console.log(
+  "CHALLAN PURCHASE GROUPS:",
+  groups.map((item) => ({
+    purchaseId: item.purchaseId,
+    productName: item.productName,
+  }))
+);
 
+const masterInvoiceData =
+  await resolveChallanMasterInvoice({
+    adminId,
+    groups,
+    session,
+  });
       const items = buildChallanItems(groups);
       const totals = getChallanTotals(items);
 
@@ -1498,6 +1814,8 @@ router.post("/create", async (req, res) => {
         [
           {
             adminId,
+            masterInvoiceId: masterInvoiceData.masterInvoiceId,
+masterInvoiceNumber: masterInvoiceData.masterInvoiceNumber,
             chalanNumber,
             chalanDate: movementDate,
 
@@ -1554,15 +1872,15 @@ router.post("/create", async (req, res) => {
         createdBy: getCreatedBy(req),
       });
 
-      await saveChallanExpense({
-        adminId,
-        challan,
-        amount: costs.totalOtherCost,
-        movementDate,
-        notes,
-        session,
-        createdBy: getCreatedBy(req),
-      });
+    await saveChallanExpense({
+  adminId,
+  challan,
+  costs,
+  movementDate,
+  notes,
+  session,
+  createdBy: getCreatedBy(req),
+});
 
       createdChallan = challan;
     });
@@ -1758,6 +2076,13 @@ router.put("/:chalanId", async (req, res) => {
         session,
         excludeChalanId: challan._id,
       });
+const masterInvoiceData =
+  await resolveChallanMasterInvoice({
+    adminId,
+    groups,
+    session,
+    excludeChalanId: challan._id,
+  });
 
       const items = buildChallanItems(groups);
       const totals = getChallanTotals(items);
@@ -1783,7 +2108,11 @@ router.put("/:chalanId", async (req, res) => {
       challan.vehicleNumber = vehicleNumber || "";
       challan.driverName = driverName || "";
       challan.driverMobile = driverMobile || "";
+challan.masterInvoiceId =
+  masterInvoiceData.masterInvoiceId;
 
+challan.masterInvoiceNumber =
+  masterInvoiceData.masterInvoiceNumber;
       challan.items = items;
 
       challan.totalBags = totals.totalBags;
@@ -1821,15 +2150,15 @@ router.put("/:chalanId", async (req, res) => {
         createdBy: getCreatedBy(req),
       });
 
-      await saveChallanExpense({
-        adminId,
-        challan,
-        amount: costs.totalOtherCost,
-        movementDate,
-        notes,
-        session,
-        createdBy: getCreatedBy(req),
-      });
+     await saveChallanExpense({
+  adminId,
+  challan,
+  costs,
+  movementDate,
+  notes,
+  session,
+  createdBy: getCreatedBy(req),
+});
 
       updatedChallan = challan;
     });

@@ -164,23 +164,27 @@ router.post("/challans/:challanId/pay", async (req, res) => {
       });
     }
 
-    const payment = await MokamAccountTransaction.create({
-      adminId,
-      transactionNumber: generateTransactionNumber(),
-      transactionType: "CHALLAN_PAYMENT",
-      transactionDate: transactionDate || new Date(),
-      amount: payAmount,
-      paymentMethod,
-      challanId: challan._id,
-      challanNumber: challan.chalanNumber,
-      description: `Challan Payment - ${challan.chalanNumber}`,
-      notes: notes || "",
-      createdBy: {
-        adminId,
-        adminName: req.admin?.adminName || "",
-        adminUsername: req.admin?.adminUsername || "",
-      },
-    });
+   const payment = await MokamAccountTransaction.create({
+  adminId,
+
+  masterInvoiceId: challan.masterInvoiceId || null,
+  masterInvoiceNumber: challan.masterInvoiceNumber || "",
+
+  transactionNumber: generateTransactionNumber(),
+  transactionType: "CHALLAN_PAYMENT",
+  transactionDate: transactionDate || new Date(),
+  amount: payAmount,
+  paymentMethod,
+  challanId: challan._id,
+  challanNumber: challan.chalanNumber,
+  description: `Challan Payment - ${challan.chalanNumber}`,
+  notes: notes || "",
+  createdBy: {
+    adminId,
+    adminName: req.admin?.adminName || "",
+    adminUsername: req.admin?.adminUsername || "",
+  },
+});
 
     return res.status(201).json({
       success: true,
@@ -568,6 +572,113 @@ router.get("/transactions", async (req, res) => {
       .populate("categoryId", "categoryName categoryType")
       .sort({ transactionDate: -1, createdAt: -1 })
       .lean();
+
+// Challan Cost-এর বিস্তারিত তথ্য Master Invoice History-তে যুক্ত করা
+
+// Challan Cost Details - Match by Challan ID and Master Invoice ID
+const challanExpenseTransactions = accountTransactions.filter(
+  (item) => item.transactionType === "CHALLAN_EXPENSE"
+);
+
+const challanIds = [
+  ...new Set(
+    challanExpenseTransactions
+      .map((item) => item.challanId)
+      .filter(Boolean)
+      .map((id) => String(id))
+  ),
+];
+
+const masterInvoiceIds = [
+  ...new Set(
+    challanExpenseTransactions
+      .map((item) => item.masterInvoiceId)
+      .filter(Boolean)
+      .map((id) => String(id))
+  ),
+];
+
+const challanConditions = [];
+
+if (challanIds.length > 0) {
+  challanConditions.push({ _id: { $in: challanIds } });
+}
+
+if (masterInvoiceIds.length > 0) {
+  challanConditions.push({
+    masterInvoiceId: { $in: masterInvoiceIds },
+  });
+}
+
+let challanMap = new Map();
+
+if (challanConditions.length > 0) {
+  const challans = await MokamChalan.find({
+    adminId,
+    $or: challanConditions,
+  }).lean();
+
+  challanMap = new Map();
+
+  challans.forEach((challan) => {
+    challanMap.set(String(challan._id), challan);
+  });
+
+  const challansByInvoice = new Map();
+
+  challans.forEach((challan) => {
+    const invoiceId = String(challan.masterInvoiceId || "");
+
+    if (!invoiceId) return;
+
+    if (!challansByInvoice.has(invoiceId)) {
+      challansByInvoice.set(invoiceId, []);
+    }
+
+    challansByInvoice.get(invoiceId).push(challan);
+  });
+
+  accountTransactions.forEach((transaction) => {
+    if (transaction.transactionType !== "CHALLAN_EXPENSE") return;
+
+    let challan = transaction.challanId
+      ? challanMap.get(String(transaction.challanId))
+      : null;
+
+    if (!challan && transaction.masterInvoiceId) {
+      const invoiceChallans = challansByInvoice.get(
+        String(transaction.masterInvoiceId)
+      );
+
+      if (invoiceChallans?.length === 1) {
+        challan = invoiceChallans[0];
+      }
+    }
+
+    const costDetails = [];
+
+    const addCost = (title, amount) => {
+      const value = toNumber(amount);
+
+      if (value > 0) {
+        costDetails.push({ title, amount: value });
+      }
+    };
+
+    if (challan) {
+      addCost("Transport Cost", challan.transportCost);
+      addCost("Commission Cost", challan.commission);
+      addCost("Labour Cost", challan.labour);
+
+      (challan.otherCosts || []).forEach((cost) => {
+        addCost(cost.description || "Other Cost", cost.amount);
+      });
+    }
+
+    transaction.costDetails = costDetails;
+  });
+}
+
 
     let purchaseCostTransactions = [];
 

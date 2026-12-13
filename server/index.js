@@ -35,7 +35,7 @@ import mokamPurchaseNewRoutes from "./routes/mokam/mokamPurchaseNewRoutes.js";
 import mokamAccountRoutes from "./routes/mokam/mokamAccountRoutes.js";
 import mokamAccountCategoryRoutes from "./routes/mokam/mokamAccountCategoryRoutes.js";
 import mokamMasterInvoiceRoutes from "./routes/mokam/mokamMasterInvoiceRoutes.js";
-
+import aiAgentRoutes from "./modules/ai-agent/aiAgent.routes.js";
 
 // Load packages only after DNS configuration
 const express = (await import("express")).default;
@@ -104,6 +104,8 @@ app.use(
   mokamAccountRoutes
 );
 
+// AI Agent Routes
+app.use("/api/ai-agent", requireAdmin, aiAgentRoutes);
 app.use(
   "/api/mokam-account-categories",
   requireAdmin,

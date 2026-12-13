@@ -184,7 +184,14 @@ export default function MokamPurchaseEntryNew({
           result.data?.invoices ||
           result.data ||
           [];
-
+console.log(
+  "MASTER INVOICE CHECK:",
+  invoices.map((item) => ({
+    invoiceNumber: item.invoiceNumber,
+    id: item._id,
+    challanCreated: item.challanCreated,
+  }))
+);
         setMasterInvoices(Array.isArray(invoices) ? invoices : []);
       } catch (error) {
         console.error("Master Invoice load error:", error);
@@ -886,16 +893,16 @@ export default function MokamPurchaseEntryNew({
       )
     );
   }
-
-  function addOtherCost() {
-    setOtherCosts((previous) => [
-      ...previous,
-      {
-        description: "",
-        amount: "",
-      },
-    ]);
-  }
+function addOtherCost() {
+  setOtherCosts((previous) => [
+    ...previous,
+    {
+      description: "",
+      amount: "",
+      paymentMethod: "CASH",
+    },
+  ]);
+}
 
   function removeOtherCost(index) {
     setOtherCosts((previous) =>
@@ -1109,12 +1116,24 @@ export default function MokamPurchaseEntryNew({
 
           <div>
             <label style={labelStyle}>মোকামের মোবাইল</label>
-            <input
-              style={inputStyle}
-              value={purchase.mokamMobile}
-              onChange={(e) => updatePurchase("mokamMobile", e.target.value)}
-              placeholder="মোবাইল নম্বর"
-            />
+         <input
+  type="tel"
+  inputMode="numeric"
+  style={inputStyle}
+  value={purchase.mokamMobile}
+  maxLength={11}
+  onChange={(e) => {
+    const englishValue = e.target.value
+      .replace(/[০-৯]/g, (digit) =>
+        "০১২৩৪৫৬৭৮৯".indexOf(digit)
+      )
+      .replace(/[^0-9]/g, "")
+      .slice(0, 11);
+
+    updatePurchase("mokamMobile", englishValue);
+  }}
+  placeholder="মোবাইল নম্বর (১১ ডিজিট)"
+/>
           </div>
         </div>
 
@@ -1130,26 +1149,32 @@ export default function MokamPurchaseEntryNew({
         >
           <label style={labelStyle}>Master Mokam Invoice *</label>
 
-          <select
-            style={inputStyle}
-            value={purchase.masterInvoiceId}
-            onChange={(e) => selectMasterInvoice(e.target.value)}
-            disabled={loadingMasterInvoices}
-          >
-            <option value="">
-              {loadingMasterInvoices
-                ? "Master Invoice লোড হচ্ছে..."
-                : "-- Master Invoice নির্বাচন করুন --"}
-            </option>
+         <select
+  style={inputStyle}
+  value={purchase.masterInvoiceId}
+  onChange={(e) => selectMasterInvoice(e.target.value)}
+  disabled={loadingMasterInvoices}
+>
+  <option value="">
+    {loadingMasterInvoices
+      ? "Master Invoice লোড হচ্ছে..."
+      : "-- Master Invoice নির্বাচন করুন --"}
+  </option>
 
-            {masterInvoices.map((invoice) => (
-              <option key={invoice._id} value={invoice._id}>
-                {invoice.invoiceNumber || "Invoice"} —{" "}
-                {invoice.supplierName || "Supplier"} —{" "}
-                {invoice.challanSerial || "No Challan"}
-              </option>
-            ))}
-          </select>
+  {masterInvoices
+    .filter(
+      (invoice) =>
+        !invoice.challanCreated ||
+        String(invoice._id) === String(purchase.masterInvoiceId)
+    )
+    .map((invoice) => (
+      <option key={invoice._id} value={invoice._id}>
+        {invoice.invoiceNumber || "Invoice"} —{" "}
+        {invoice.supplierName || "Supplier"} —{" "}
+        {invoice.challanSerial || "No Challan"}
+      </option>
+    ))}
+</select>
 
           {selectedMasterInvoice && (
             <div
@@ -1232,25 +1257,27 @@ export default function MokamPurchaseEntryNew({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openProductModal}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              padding: "11px 16px",
-              border: "none",
-              borderRadius: 8,
-              color: "#fff",
-              background: "#f47b20",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            <Plus size={17} />
-            Add Product
-          </button>
+        <button
+  type="button"
+  onClick={openProductModal}
+  disabled={!purchase.masterInvoiceId}
+  style={{
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+    padding: "11px 16px",
+    border: "none",
+    borderRadius: 8,
+    color: "#fff",
+    background: purchase.masterInvoiceId ? "#f47b20" : "#94a3b8",
+    fontWeight: 700,
+    cursor: purchase.masterInvoiceId ? "pointer" : "not-allowed",
+    opacity: purchase.masterInvoiceId ? 1 : 0.65,
+  }}
+>
+  <Plus size={17} />
+  Add Product
+</button>
         </div>
 
         {products.length === 0 ? (
@@ -1465,17 +1492,21 @@ export default function MokamPurchaseEntryNew({
 
             <div>
               <label style={labelStyle}>টাকার পরিমাণ</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                style={inputStyle}
-                value={cost.amount}
-                onChange={(e) =>
-                  updateOtherCost(index, "amount", e.target.value)
-                }
-                placeholder="টাকা"
-              />
+          <input
+  type="text"
+  inputMode="decimal"
+  style={inputStyle}
+  value={cost.amount}
+  onChange={(e) => {
+    const englishValue = e.target.value.replace(
+      /[০-৯]/g,
+      (digit) => "০১২৩৪৫৬৭৮৯".indexOf(digit)
+    );
+
+    updateOtherCost(index, "amount", englishValue);
+  }}
+  placeholder="টাকা"
+/>
             </div>
 
             <button
@@ -2130,30 +2161,42 @@ export default function MokamPurchaseEntryNew({
 
                     <div>
                       <label style={labelStyle}>মোট বস্তা *</label>
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        style={inputStyle}
-                        value={draftProduct.bags}
-                        onChange={(e) => updateDraft("bags", e.target.value)}
-                        placeholder="বস্তার সংখ্যা"
-                      />
+                  <input
+  type="text"
+  inputMode="numeric"
+  min="1"
+  step="1"
+  style={inputStyle}
+  value={draftProduct.bags}
+  onChange={(e) => {
+    const englishValue = e.target.value.replace(
+      /[০-৯]/g,
+      (digit) => "০১২৩৪৫৬৭৮৯".indexOf(digit)
+    );
+
+    updateDraft("bags", englishValue);
+  }}
+  placeholder="বস্তার সংখ্যা"
+/>
                     </div>
 
                     <div>
                       <label style={labelStyle}>দর (টাকা / মণ) *</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        style={inputStyle}
-                        value={draftProduct.ratePerMon}
-                        onChange={(e) =>
-                          updateDraft("ratePerMon", e.target.value)
-                        }
-                        placeholder="যেমন: 1600"
-                      />
+    <input
+  type="text"
+  inputMode="decimal"
+  style={inputStyle}
+  value={draftProduct.ratePerMon}
+  onChange={(e) => {
+    const englishValue = e.target.value.replace(
+      /[০-৯]/g,
+      (digit) => "০১২৩৪৫৬৭৮৯".indexOf(digit)
+    );
+
+    updateDraft("ratePerMon", englishValue);
+  }}
+  placeholder="যেমন: 1600"
+/>
                     </div>
                   </div>
 
@@ -2171,9 +2214,14 @@ export default function MokamPurchaseEntryNew({
                         fontFamily: "monospace",
                       }}
                       value={draftProduct.weightsText}
-                      onChange={(e) =>
-                        updateDraft("weightsText", e.target.value)
-                      }
+                    onChange={(e) =>
+  updateDraft(
+    "weightsText",
+    e.target.value.replace(/[০-৯]/g, (digit) =>
+      "০১২৩৪৫৬৭৮৯".indexOf(digit)
+    )
+  )
+}
                       placeholder={"50\n52\n48\n51"}
                     />
 

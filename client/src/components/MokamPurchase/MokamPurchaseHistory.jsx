@@ -82,6 +82,14 @@ function dateText(value) {
   return date.toLocaleDateString("en-GB");
 }
 
+const toEnglishDigits = (value) => {
+  return String(value ?? "").replace(/[০-৯]/g, (digit) =>
+    "০১২৩৪৫৬৭৮৯".indexOf(digit)
+  );
+};
+
+
+
 export default function MokamPurchaseHistory({ apiRequest, onEdit }) {
   const [purchaseHistory, setPurchaseHistory] = useState([]);
   const [masterInvoices, setMasterInvoices] = useState([]);
@@ -695,9 +703,12 @@ function toggleSourceGroup(sources) {
   function handleFormChange(event) {
     const { name, value } = event.target;
 
+    // সব Challan input-এ বাংলা সংখ্যা ইংরেজিতে রূপান্তর
+    const englishValue = toEnglishDigits(value);
+
     setForm((previous) => ({
       ...previous,
-      [name]: value,
+      [name]: englishValue,
     }));
   }
 
@@ -1841,7 +1852,7 @@ key={
   inputMode="numeric"
   onFocus={(event) => event.target.select()}
   onChange={(event) => {
-    const rawValue = event.target.value.replace(/\D/g, "");
+    const rawValue = toEnglishDigits(event.target.value).replace(/[^0-9]/g, "");
 
     const requested = Math.min(
       rawValue === "" ? 0 : Number(rawValue),
@@ -1946,6 +1957,9 @@ key={
                 <div>
                   <label style={labelStyle}>Driver Mobile</label>
                   <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={11}
                     name="driverMobile"
                     value={form.driverMobile}
                     onChange={handleFormChange}
@@ -1957,8 +1971,8 @@ key={
                 <div>
                   <label style={labelStyle}>Vehicle Rent / Transport</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     name="transportCost"
                     value={form.transportCost}
                     onChange={handleFormChange}
@@ -1969,8 +1983,8 @@ key={
                 <div>
                   <label style={labelStyle}>Commission</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     name="commission"
                     value={form.commission}
                     onChange={handleFormChange}
@@ -1981,8 +1995,8 @@ key={
                 <div>
                   <label style={labelStyle}>Labour</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     name="labour"
                     value={form.labour}
                     onChange={handleFormChange}
@@ -1993,8 +2007,8 @@ key={
                 <div>
                   <label style={labelStyle}>Previous Cash</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     name="previousCash"
                     value={form.previousCash}
                     onChange={handleFormChange}
@@ -2016,8 +2030,8 @@ key={
                 <div>
                   <label style={labelStyle}>Other Cost Amount</label>
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     name="otherCostAmount"
                     value={form.otherCostAmount}
                     onChange={handleFormChange}

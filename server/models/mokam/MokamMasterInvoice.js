@@ -21,14 +21,13 @@ const mokamMasterInvoiceSchema = new mongoose.Schema(
       required: true,
       default: Date.now,
     },
-
-    // Challan serial: 1, 2, 3...
-    challanSerial: {
-      type: Number,
-      required: true,
-      min: 1,
-      default: 1,
-    },
+// Challan serial: প্রথম, দ্বিতীয়, তৃতীয়...
+challanSerial: {
+  type: String,
+  required: true,
+  trim: true,
+  default: "প্রথম",
+},
 
     supplierName: {
       type: String,

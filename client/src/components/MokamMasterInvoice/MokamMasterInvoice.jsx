@@ -14,7 +14,7 @@ export default function MokamMasterInvoice({ apiRequest }) {
 
   const emptyForm = {
     invoiceDate: today,
-    challanSerial: "1",
+  challanSerial: "প্রথম",
     supplierName: "",
     supplierMobile: "",
     notes: "",
@@ -22,19 +22,32 @@ export default function MokamMasterInvoice({ apiRequest }) {
 
   const [form, setForm] = useState(emptyForm);
 
-  async function loadInvoices() {
-    try {
-      setLoading(true);
-      const result = await apiRequest(
-        `/mokam-master-invoices?search=${encodeURIComponent(search)}`
-      );
-      setInvoices(result.invoices || []);
-    } catch (error) {
-      toast.error(error.message || "Invoice লোড করা যায়নি");
-    } finally {
-      setLoading(false);
+
+async function loadInvoices() {
+  try {
+    setLoading(true);
+
+    const result = await apiRequest(
+      `/mokam-master-invoices?search=${encodeURIComponent(search)}`
+    );
+
+    setInvoices(result.invoices || []);
+
+    // Backend থেকে পরবর্তী বাংলা Challan Serial
+    if (result.nextChallanSerial) {
+      setForm((prev) => ({
+        ...prev,
+        challanSerial: result.nextChallanSerial,
+      }));
     }
+
+  } catch (error) {
+    toast.error(error.message || "Invoice লোড করা যায়নি");
+  } finally {
+    setLoading(false);
   }
+}
+
 
   useEffect(() => {
     loadInvoices();
@@ -49,42 +62,42 @@ export default function MokamMasterInvoice({ apiRequest }) {
     setEditingId(null);
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+async function handleSubmit(e) {
+  e.preventDefault();
 
-    if (!form.supplierName.trim()) {
-      toast.error("Supplier Name লিখুন");
-      return;
-    }
-
-    try {
-      setSaving(true);
-
-      const url = editingId
-        ? `/mokam-master-invoices/${editingId}`
-        : "/mokam-master-invoices";
-
-      const result = await apiRequest(url, {
-        method: editingId ? "PUT" : "POST",
-        body: JSON.stringify({
-          ...form,
-          challanSerial: Number(form.challanSerial),
-        }),
-      });
-
-      toast.success(
-        result.message ||
-          (editingId ? "Invoice আপডেট হয়েছে" : "Invoice তৈরি হয়েছে")
-      );
-
-      resetForm();
-      await loadInvoices();
-    } catch (error) {
-      toast.error(error.message || "সংরক্ষণ করা যায়নি");
-    } finally {
-      setSaving(false);
-    }
+  if (!form.supplierName.trim()) {
+    toast.error("Supplier Name লিখুন");
+    return;
   }
+
+  try {
+    setSaving(true);
+
+    const url = editingId
+      ? `/mokam-master-invoices/${editingId}`
+      : "/mokam-master-invoices";
+
+    const result = await apiRequest(url, {
+      method: editingId ? "PUT" : "POST",
+      body: JSON.stringify({
+        ...form,
+        challanSerial: form.challanSerial,
+      }),
+    });
+
+    toast.success(
+      result.message ||
+        (editingId ? "Invoice আপডেট হয়েছে" : "Invoice তৈরি হয়েছে")
+    );
+
+    resetForm();
+    await loadInvoices();
+  } catch (error) {
+    toast.error(error.message || "সংরক্ষণ করা যায়নি");
+  } finally {
+    setSaving(false);
+  }
+}
 
   function handleEdit(invoice) {
     setEditingId(invoice._id);
@@ -155,13 +168,24 @@ export default function MokamMasterInvoice({ apiRequest }) {
 
           <div className="mmi-field">
             <label>Challan Serial *</label>
-            <input
-              type="number"
-              min="1"
-              value={form.challanSerial}
-              onChange={(e) => updateField("challanSerial", e.target.value)}
-              required
-            />
+<input
+  type="text"
+  value={form.challanSerial || ""}
+  readOnly
+  required
+  style={{
+    width: "100%",
+    padding: "10px 12px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    background: "#f1f5f9",
+    color: "#172554",
+    fontWeight: 800,
+    fontSize: "14px",
+    boxSizing: "border-box",
+    cursor: "not-allowed",
+  }}
+/>
           </div>
 
           <div className="mmi-field">

@@ -163,6 +163,19 @@ const mokamChalanSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+        masterInvoiceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "MokamMasterInvoice",
+      default: null,
+      index: true,
+    },
+    masterInvoiceNumber: {
+      type: String,
+      default: "",
+      trim: true,
+      index: true,
+    },
+    
     chalanNumber: {
       type: String,
       required: true,
@@ -323,7 +336,11 @@ const mokamChalanSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
+mokamChalanSchema.index({
+  adminId: 1,
+  masterInvoiceId: 1,
+  chalanDate: -1,
+});
 mokamChalanSchema.index({ adminId: 1, chalanDate: -1 });
 mokamChalanSchema.index({ adminId: 1, "items.purchaseId": 1 });
 mokamChalanSchema.index({ adminId: 1, "items.productName": 1 });

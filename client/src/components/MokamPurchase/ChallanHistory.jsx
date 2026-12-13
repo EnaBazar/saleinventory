@@ -91,6 +91,7 @@ export default function ChallanHistory({ apiRequest }) {
   });
 
   async function loadChallans() {
+      console.log("LOAD CHALLANS FUNCTION CALLED");
     try {
       setLoading(true);
 
@@ -100,6 +101,14 @@ export default function ChallanHistory({ apiRequest }) {
       ]);
 
       setChallans(challanResult.challans || []);
+      console.log(
+  "MASTER INVOICE CHECK:",
+  (challanResult.challans || []).map((c) => ({
+    challan: c.chalanNumber,
+    masterInvoiceId: c.masterInvoiceId,
+    masterInvoiceNumber: c.masterInvoiceNumber,
+  }))
+);
       setLocations(
         (locationResult.locations || []).filter(
           (location) => location.isActive !== false
@@ -128,6 +137,8 @@ export default function ChallanHistory({ apiRequest }) {
       return true;
     });
   }, [challans, fromDate, toDate]);
+
+  
 
   const summary = useMemo(() => {
     return filteredChallans.reduce(
@@ -511,7 +522,7 @@ export default function ChallanHistory({ apiRequest }) {
               Challan Records
             </h3>
             <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 12 }}>
-              Filtered challan transaction details
+              Filtereds challan transaction details
             </p>
           </div>
           <span
@@ -552,119 +563,76 @@ export default function ChallanHistory({ apiRequest }) {
             >
               <thead>
                 <tr>
-                  {[
-                    "Challan No",
-                    "Date",
-                    "Destination",
-                    "Vehicle",
-                    "Products",
-                    "Total Bags",
-                    "Total KG",
-                    "Product Amount",
-                    "Total Cost",
-                    "Total Amount",
-                    "Status",
-                    "Action",
-                  ].map((heading) => (
-                    <th key={heading}>{heading}</th>
-                  ))}
+        {[
+  "Master Invoice No",
+  "Date",
+  "Destination",
+  "Vehicle",
+  "Products",
+  "Total Bags",
+  "Total KG",
+  "Product Amount",
+  "Total Cost",
+  "Total Amount",
+  "Status",
+  "Action",
+].map((heading) => (
+  <th key={heading}>{heading}</th>
+))}
                 </tr>
               </thead>
 
-              <tbody>
-                {filteredChallans.map((challan) => (
-                  <tr key={challan._id}>
-                    <td style={{ fontWeight: 800, color: "#f47b20", whiteSpace: "nowrap" }}>
-                      {challan.chalanNumber || "-"}
-                    </td>
+           
+<tbody>
+  {filteredChallans.map((challan) => (
+    <tr key={challan._id}>
+      <td style={{ fontWeight: 800, color: "#f47b20" }}>
+        {challan.masterInvoiceNumber || "-"}
+      </td>
 
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      {getChallanDate(challan.chalanDate)}
-                    </td>
+      <td>{getChallanDate(challan.chalanDate)}</td>
+      <td>{challan.destinationName || "-"}</td>
+      <td>{challan.vehicleNumber || "-"}</td>
 
-                    <td>{challan.destinationName || "-"}</td>
+      <td>
+        {[...new Set(
+          (challan.items || []).map((item) => item.productName)
+        )].filter(Boolean).join(", ") || "-"}
+      </td>
 
-                    <td>{challan.vehicleNumber || "-"}</td>
+      <td>{number(challan.totalBags)}</td>
+      <td>{number(challan.totalWeightKg)}</td>
+      <td>৳ {money(challan.productAmount)}</td>
+      <td>৳ {money(challan.totalCost)}</td>
+      <td style={{ fontWeight: 800, color: "#047857" }}>
+        ৳ {money(challan.totalAmount)}
+      </td>
 
-                    <td style={{ minWidth: 150 }}>
-                      {[...new Set(
-                        (challan.items || []).map((item) => item.productName)
-                      )]
-                        .filter(Boolean)
-                        .join(", ") || "-"}
-                    </td>
+      <td>{challan.status || "COMPLETED"}</td>
 
-                    <td>{number(challan.totalBags)}</td>
+      <td>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button
+            type="button"
+            onClick={() => openEditChallan(challan)}
+            style={{ ...buttonStyle, background: "#2563eb", color: "#fff" }}
+          >
+            Edit
+          </button>
 
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      {number(challan.totalWeightKg)}
-                    </td>
+          <button
+            type="button"
+            onClick={() => handleDelete(challan)}
+            style={{ ...buttonStyle, background: "#fef2f2", color: "#b91c1c" }}
+          >
+            Delete
+          </button>
+        </div>
+      </td>
+    </tr>
+  ))}
+</tbody>
 
-                    <td style={{ whiteSpace: "nowrap", fontWeight: 600 }}>
-                      ৳ {money(challan.productAmount)}
-                    </td>
-
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      ৳ {money(challan.totalCost)}
-                    </td>
-
-                    <td style={{ whiteSpace: "nowrap", fontWeight: 800, color: "#047857" }}>
-                      ৳ {money(challan.totalAmount)}
-                    </td>
-
-                    <td>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          padding: "5px 9px",
-                          borderRadius: 20,
-                          background:
-                            challan.status === "CANCELLED" ? "#fee2e2" : "#dcfce7",
-                          color:
-                            challan.status === "CANCELLED" ? "#b91c1c" : "#166534",
-                          fontSize: 11,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {challan.status || "COMPLETED"}
-                      </span>
-                    </td>
-
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      {challan.status !== "CANCELLED" ? (
-                        <div style={{ display: "flex", gap: 7 }}>
-                          <button
-                            type="button"
-                            onClick={() => openEditChallan(challan)}
-                            style={{
-                              ...buttonStyle,
-                              background: "#2563eb",
-                              color: "#fff",
-                            }}
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(challan)}
-                            style={{
-                              ...buttonStyle,
-                              background: "#fef2f2",
-                              color: "#b91c1c",
-                              border: "1px solid #fecaca",
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      ) : (
-                        "-"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
 
               <tfoot>
                 <tr style={{ background: "#f8fafc", fontWeight: 800 }}>
