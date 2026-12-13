@@ -124,7 +124,7 @@ async function handleSubmit(e) {
     <div className="mmi-page">
       <div className="mmi-header">
         <div>
-          <h2>Master Mokam Invoice</h2>
+          <h2>Masters Mokam Invoice</h2>
           <p>মোকামের মূল Invoice তৈরি ও Supplier পরিচালনা</p>
         </div>
 
