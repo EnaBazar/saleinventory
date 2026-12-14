@@ -1,44 +1,83 @@
 
 import { prepareCustomerData } from "./aiAgent.tools.js";
+import Customer from "../../models/Customer.js";
 
 const customerSessions = new Map();
-
 
 const fields = [
   {
     key: "customerName",
     label: "কাস্টমারের নাম",
-    question: "কাস্টমারের নামটি বলুন।"
+    question: "কাস্টমারের নামটি বলুন।",
   },
   {
     key: "mobile",
     label: "মোবাইল নম্বর",
-    question: "কাস্টমারের মোবাইল নম্বরটি বলুন। না থাকলে Skip বলুন।"
+    question: "কাস্টমারের মোবাইল নম্বরটি বলুন। না থাকলে Skip বলুন।",
   },
   {
     key: "contactPerson",
     label: "Contact Person",
-    question: "Contact Person-এর নাম বলুন। না থাকলে Skip বলুন।"
+    question: "Contact Person-এর নাম বলুন। না থাকলে Skip বলুন।",
   },
   {
     key: "address",
     label: "ঠিকানা",
-    question: "কাস্টমারের ঠিকানা বলুন। না থাকলে Skip বলুন।"
+    question: "কাস্টমারের ঠিকানা বলুন। না থাকলে Skip বলুন।",
   },
   {
     key: "customerType",
     label: "কাস্টমারের ধরন",
-    question: "কাস্টমারের ধরন বলুন: Regular, Wholesale, নাকি Retail?"
+    question: "কাস্টমারের ধরন বলুন: Regular, Wholesale, নাকি Retail?",
   },
   {
     key: "openingBalance",
     label: "Opening Balance",
-    question: "Opening Balance কত? না থাকলে 0 বলুন।"
+    question: "Opening Balance কত? না থাকলে 0 বলুন।",
   },
 ];
 
+const normalizeText = (value) =>
+  String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
 
-export function processAgentMessage(message, adminId) {
+const normalizeMobile = (value) =>
+  String(value || "").replace(/\D/g, "");
+
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+async function findDuplicate(field, value) {
+  const cleanValue = String(value || "").trim();
+
+  if (!cleanValue) return null;
+
+  if (field === "mobile") {
+    const mobile = normalizeMobile(cleanValue);
+    if (!mobile) return null;
+
+    const customers = await Customer.find({
+      mobile: { $exists: true, $ne: "" },
+    })
+      .select("customerName mobile address")
+      .limit(500);
+
+    return customers.find(
+      (customer) => normalizeMobile(customer.mobile) === mobile
+    ) || null;
+  }
+
+  const dbField =
+    field === "customerName" ? "customerName" : "address";
+
+  return Customer.findOne({
+    [dbField]: {
+      $regex: `^${escapeRegex(cleanValue)}$`,
+      $options: "i",
+    },
+  }).select("customerName mobile address");
+}
+
+export async function processAgentMessage(message, adminId) {
   const text = String(message || "").trim();
 
   if (!text) {
@@ -48,18 +87,18 @@ export function processAgentMessage(message, adminId) {
     };
   }
 
-  const sessionKey = String(adminId);
+  const sessionKey = String(adminId || "anonymous");
   let session = customerSessions.get(sessionKey);
 
   const customerIntent =
-    /কাস্টমার|customer/i.test(text) &&
-    /যোগ|তৈরি|নতুন|add|create/i.test(text);
+    /(কাস্টমার|customer)/i.test(text) &&
+    /(যোগ|তৈরি|নতুন|add|create)/i.test(text);
 
   if (!session && !customerIntent) {
     return {
       success: true,
       action: "UNKNOWN",
-      reply: "আমি এখন Customer তৈরি করার কাজ শিখছি। নতুন কাস্টমার যোগ করতে বলুন।",
+      reply: "আমি এখন Customer তৈরি করার কাজ করতে পারি। নতুন কাস্টমার যোগ করতে বলুন।",
     };
   }
 
@@ -70,31 +109,71 @@ export function processAgentMessage(message, adminId) {
         customerType: "REGULAR",
         openingBalance: 0,
       },
+      pendingDuplicate: null,
     };
 
     customerSessions.set(sessionKey, session);
 
-    const nameMatch =
-      text.match(/নাম\s*[:：]?\s*([^,।]+)/i) ||
-      text.match(/name\s*[:：]?\s*([^,।]+)/i);
+    return {
+      success: true,
+      action: "COLLECT_CUSTOMER_INFO",
+      needsMoreInfo: true,
+      reply: fields[0].question,
+    };
+  }
 
-    if (nameMatch) {
-      session.customer.customerName = nameMatch[1].trim();
-      session.step = 1;
+  // আগের Duplicate সতর্কতার উত্তর
+  if (session.pendingDuplicate) {
+    const answer = normalizeText(text);
+
+    if (/^(বাতিল|cancel|না|no)$/i.test(answer)) {
+      customerSessions.delete(sessionKey);
+
+      return {
+        success: true,
+        action: "CANCELLED",
+        reply: "কাস্টমার তৈরি বাতিল করা হয়েছে।",
+      };
+    }
+
+    if (/^(নতুন|হ্যাঁ|yes|continue|চালিয়ে যান)$/i.test(answer)) {
+      const pending = session.pendingDuplicate;
+
+      session.customer[pending.field] = pending.value;
+      session.pendingDuplicate = null;
+      session.step++;
+
+    } else {
+      return {
+        success: true,
+        needsMoreInfo: true,
+        reply: "নতুন কাস্টমার হলে 'নতুন' বলুন, বাতিল করতে 'বাতিল' বলুন।",
+      };
     }
   } else {
     const field = fields[session.step];
 
     if (!field) {
       customerSessions.delete(sessionKey);
+
       return {
         success: false,
-        reply: "তথ্য সংগ্রহে সমস্যা হয়েছে। আবার নতুন করে শুরু করুন।",
+        reply: "তথ্য সংগ্রহে সমস্যা হয়েছে। আবার শুরু করুন।",
       };
     }
 
-    const value = text.trim();
+    const value = text;
     const skip = /^(skip|বাদ|নেই|না)$/i.test(value);
+
+    if (field.key === "customerName") {
+      if (!value || skip) {
+        return {
+          success: true,
+          needsMoreInfo: true,
+          reply: "কাস্টমারের নাম অবশ্যই দিতে হবে।",
+        };
+      }
+    }
 
     if (field.key === "customerType") {
       const type = value.toUpperCase();
@@ -114,6 +193,8 @@ export function processAgentMessage(message, adminId) {
           reply: "Regular, Wholesale অথবা Retail বলুন।",
         };
       }
+
+      session.step++;
     } else if (field.key === "openingBalance") {
       const amount = Number(value.replace(/,/g, ""));
 
@@ -126,21 +207,59 @@ export function processAgentMessage(message, adminId) {
       }
 
       session.customer.openingBalance = amount;
-    } else if (field.key === "customerName") {
-      if (!value || skip) {
-        return {
-          success: true,
-          needsMoreInfo: true,
-          reply: "কাস্টমারের নামটি অবশ্যই দিতে হবে।",
-        };
+      session.step++;
+    } else {
+      const cleanValue = skip ? "" : value;
+
+      if (field.key === "mobile" && cleanValue) {
+        const mobile = normalizeMobile(cleanValue);
+
+        if (!mobile) {
+          return {
+            success: true,
+            needsMoreInfo: true,
+            reply: "সঠিক মোবাইল নম্বর দিন অথবা Skip বলুন।",
+          };
+        }
       }
 
-      session.customer.customerName = value;
-    } else {
-      session.customer[field.key] = skip ? "" : value;
-    }
+      if (cleanValue) {
+        const duplicate = await findDuplicate(field.key, cleanValue);
 
-    session.step += 1;
+        if (duplicate) {
+          if (field.key === "mobile") {
+            return {
+              success: true,
+              action: "DUPLICATE_CUSTOMER",
+              duplicate: true,
+              needsMoreInfo: true,
+              existingCustomer: duplicate,
+              reply: `এই মোবাইল নম্বরটি আগে থেকেই ${duplicate.customerName} নামের কাস্টমারের কাছে আছে। অন্য নম্বর দিন অথবা Skip বলুন।`,
+            };
+          }
+
+          session.pendingDuplicate = {
+            field: field.key,
+            value: cleanValue,
+          };
+
+          return {
+            success: true,
+            action: "DUPLICATE_CUSTOMER",
+            duplicate: true,
+            needsMoreInfo: true,
+            existingCustomer: duplicate,
+            reply:
+              field.key === "customerName"
+                ? `এই নামে আগে থেকেই ${duplicate.customerName} নামের কাস্টমার আছে। এটি নতুন কাস্টমার হলে 'নতুন' বলুন, বাতিল করতে 'বাতিল' বলুন।`
+                : `এই ঠিকানায় আগে থেকেই ${duplicate.customerName} নামের কাস্টমার আছে। নতুন কাস্টমার হলে 'নতুন' বলুন, বাতিল করতে 'বাতিল' বলুন।`,
+          };
+        }
+      }
+
+      session.customer[field.key] = cleanValue;
+      session.step++;
+    }
   }
 
   if (session.step < fields.length) {

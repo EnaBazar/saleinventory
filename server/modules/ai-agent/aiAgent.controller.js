@@ -11,13 +11,16 @@ export const getAgentStatus = async (req, res) => {
     status: "online",
     mode: "local-agent",
     aiConnected: false,
-    features: ["Customer Management"],
+    features: ["Customer Management", "Duplicate Detection"],
   });
 };
 
 export const chatWithAgent = async (req, res) => {
   try {
-    const result = processAgentMessage(req.body.message);
+    const result = await processAgentMessage(
+      req.body.message,
+      req.admin.adminId
+    );
 
     return res.status(200).json({
       ...result,
@@ -29,7 +32,7 @@ export const chatWithAgent = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "AI Agent chat failed.",
+      message: error.message || "AI Agent chat failed.",
     });
   }
 };
@@ -49,15 +52,20 @@ export const confirmCustomerCreation = async (req, res) => {
       return res.status(400).json(result);
     }
 
-    // Duplicate Mobile Number Check
     const normalizedMobile = String(
       result.customer.mobile || ""
-    ).trim();
+    ).replace(/\D/g, "");
 
     if (normalizedMobile) {
-      const existingCustomer = await Customer.findOne({
-        mobile: normalizedMobile,
-      }).select("customerName mobile");
+      const customers = await Customer.find({
+        mobile: { $exists: true, $ne: "" },
+      }).select("customerName mobile address").limit(500);
+
+      const existingCustomer = customers.find(
+        (customer) =>
+          String(customer.mobile || "").replace(/\D/g, "") ===
+          normalizedMobile
+      );
 
       if (existingCustomer) {
         return res.status(409).json({
