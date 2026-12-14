@@ -1,48 +1,44 @@
 
+import { processAgentMessage } from "./aiAgent.service.js";
+
 export const getAgentStatus = async (req, res) => {
   try {
     res.status(200).json({
       success: true,
       agent: "SaleInventory AI Agent",
       status: "online",
-      mode: "demo",
+      mode: "local-agent",
       aiConnected: false,
-      message: "AI Agent Backend is working successfully.",
-      features: [
-        "Sales Invoice",
-        "Purchase Management",
-        "Customer Management",
-        "Supplier Management",
-        "Expense Management",
-        "Accounts",
-        "Reports"
-      ]
+      message: "AI Agent is ready.",
+      features: ["Customer Management"],
     });
   } catch (error) {
     res.status(500).json({
       success: false,
       message: "AI Agent status check failed.",
-      error: error.message
+      error: error.message,
     });
   }
 };
+
 export const chatWithAgent = async (req, res) => {
   try {
     const { message } = req.body;
 
-    res.status(200).json({
-      success: true,
-      mode: "demo",
-      userMessage: message,
-      reply: `আপনার নির্দেশ পেয়েছি: ${message}। AI Agent Demo Mode-এ চলছে।`,
-      aiConnected: false
-    });
+    const result = processAgentMessage(message);
 
+    return res.status(200).json({
+      ...result,
+      mode: "local-agent",
+      aiConnected: false,
+    });
   } catch (error) {
-    res.status(500).json({
+    console.error("AI Agent Error:", error);
+
+    return res.status(500).json({
       success: false,
       message: "AI Agent chat failed.",
-      error: error.message
+      error: error.message,
     });
   }
 };
