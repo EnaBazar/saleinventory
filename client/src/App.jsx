@@ -7104,7 +7104,54 @@ function openProductForm(product = null) {
 
     setShowForm(true);
   }
+function isBanglaText(value) {
+  const text = String(value || "").trim();
 
+  if (!text) return true;
+
+  return /^[\u0980-\u09FF\s০-৯.,!?()-]+$/.test(text);
+}
+
+// CUSTOMER SMART AUTOCOMPLETE
+function handleCustomerNameChange(value) {
+  const existing = customers.find(
+    (customer) =>
+      (customer.customerName || "").trim().toLowerCase() ===
+      value.trim().toLowerCase()
+  );
+
+  if (existing) {
+    setCustomerForm((prev) => ({
+      ...prev,
+      customerName: existing.customerName || "",
+      companyName: existing.companyName || "",
+      contactPerson: existing.contactPerson || "",
+      mobile: existing.mobile || "",
+      alternateMobile: existing.alternateMobile || "",
+      address: existing.address || "",
+      customerType: existing.customerType || "REGULAR",
+      openingBalance: String(existing.openingBalance ?? 0),
+      notes: existing.notes || "",
+    }));
+  } else {
+    setCustomerForm((prev) => ({
+      ...prev,
+      customerName: value,
+    }));
+  }
+}
+
+function findDuplicateCustomerMobile(value) {
+  const mobile = String(value || "").replace(/\D/g, "");
+
+  if (!mobile) return null;
+
+  return customers.find(
+    (customer) =>
+      customer._id !== editingCustomerId &&
+      String(customer.mobile || "").replace(/\D/g, "") === mobile
+  );
+}
 
   function openCustomerForm(customer = null) {
   if (customer) {
@@ -39244,9 +39291,56 @@ function renderProductModal() {
   );
 }
 
+function normalizeSupplierName(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function normalizeSupplierMobile(value) {
+  return String(value || "")
+    .replace(/[০-৯]/g, (digit) =>
+      String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+    )
+    .replace(/\D/g, "");
+}
+
+function findDuplicateSupplier(field, value) {
+  if (!value) return null;
+
+  return suppliers.find((supplier) => {
+    if (String(supplier._id) === String(editingId)) {
+      return false;
+    }
+
+    if (field === "supplierName") {
+      return (
+        normalizeSupplierName(supplier.supplierName) ===
+        normalizeSupplierName(value)
+      );
+    }
+
+    if (field === "mobile") {
+      return (
+        normalizeSupplierMobile(supplier.mobile) ===
+        normalizeSupplierMobile(value)
+      );
+    }
+
+    return false;
+  });
+}
 
 
 function renderSupplierModal() {
+  const duplicateName = findDuplicateSupplier(
+    "supplierName",
+    supplierForm.supplierName
+  );
+
+  const duplicateMobile = findDuplicateSupplier(
+    "mobile",
+    supplierForm.mobile
+  );
+
   return (
     <div style={modalOverlayStyle}>
       <div
@@ -39397,8 +39491,10 @@ function renderSupplierModal() {
                   gap: 15,
                 }}
               >
+                {/* SUPPLIER NAME */}
                 <Field label="Supplier Name *">
                   <input
+                    list="supplier-name-suggestions"
                     style={{
                       ...inputStyle,
                       width: "100%",
@@ -39408,17 +39504,52 @@ function renderSupplierModal() {
                       background: "#fff",
                     }}
                     required
-                    placeholder="Enter supplier name"
+                    placeholder="সরবরাহকারীর নাম বাংলায় লিখুন"
                     value={supplierForm.supplierName || ""}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const value = e.target.value;
+
+                      if (!isBanglaText(value)) {
+                        toast.error("দয়া করে Supplier Name বাংলায় লিখুন");
+                        return;
+                      }
+
                       setSupplierForm((prev) => ({
                         ...prev,
-                        supplierName: e.target.value,
-                      }))
-                    }
+                        supplierName: value,
+                      }));
+                    }}
                   />
+
+                  <datalist id="supplier-name-suggestions">
+                    {suppliers
+                      .filter(
+                        (supplier) =>
+                          String(supplier._id) !== String(editingId)
+                      )
+                      .map((supplier) => (
+                        <option
+                          key={supplier._id}
+                          value={supplier.supplierName}
+                        />
+                      ))}
+                  </datalist>
+
+                  {duplicateName && (
+                    <p
+                      style={{
+                        color: "#dc2626",
+                        fontSize: 12,
+                        margin: "6px 0 0",
+                        fontWeight: 600,
+                      }}
+                    >
+                      এই Supplier Name আগে থেকেই আছে।
+                    </p>
+                  )}
                 </Field>
 
+                {/* CONTACT PERSON */}
                 <Field label="Contact Person">
                   <input
                     style={{
@@ -39429,19 +39560,28 @@ function renderSupplierModal() {
                       borderRadius: 9,
                       background: "#fff",
                     }}
-                    placeholder="Enter contact person"
+                    placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
                     value={supplierForm.contactPerson || ""}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const value = e.target.value;
+
+                      if (!isBanglaText(value)) {
+                        toast.error("দয়া করে Contact Person বাংলায় লিখুন");
+                        return;
+                      }
+
                       setSupplierForm((prev) => ({
                         ...prev,
-                        contactPerson: e.target.value,
-                      }))
-                    }
+                        contactPerson: value,
+                      }));
+                    }}
                   />
                 </Field>
 
+                {/* MOBILE */}
                 <Field label="Mobile">
                   <input
+                    list="supplier-mobile-suggestions"
                     onChangeCapture={handleEnglishNumericInput}
                     data-numeric-kind="digits"
                     style={{
@@ -39454,21 +39594,52 @@ function renderSupplierModal() {
                     }}
                     type="tel"
                     inputMode="numeric"
-                    placeholder="Enter mobile number"
+                    placeholder="মোবাইল নম্বর লিখুন"
                     value={supplierForm.mobile || ""}
                     onChange={(e) =>
                       setSupplierForm((prev) => ({
                         ...prev,
-                        mobile: e.target.value.replace(/[^0-9]/g, ""),
+                        mobile: e.target.value
+                          .replace(/[০-৯]/g, (digit) =>
+                            String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                          )
+                          .replace(/[^0-9]/g, ""),
                       }))
                     }
                   />
+
+                  <datalist id="supplier-mobile-suggestions">
+                    {suppliers
+                      .filter(
+                        (supplier) =>
+                          String(supplier._id) !== String(editingId) &&
+                          supplier.mobile
+                      )
+                      .map((supplier) => (
+                        <option
+                          key={supplier._id}
+                          value={supplier.mobile}
+                        />
+                      ))}
+                  </datalist>
+
+                  {duplicateMobile && (
+                    <p
+                      style={{
+                        color: "#dc2626",
+                        fontSize: 12,
+                        margin: "6px 0 0",
+                        fontWeight: 600,
+                      }}
+                    >
+                      এই Mobile Number দিয়ে Supplier আগে থেকেই আছে।
+                    </p>
+                  )}
                 </Field>
 
+                {/* OPENING BALANCE */}
                 <Field label="Opening Balance (৳)">
                   <input
-                    onChangeCapture={handleEnglishNumericInput}
-                    data-numeric-kind="decimal"
                     style={{
                       ...inputStyle,
                       width: "100%",
@@ -39477,17 +39648,22 @@ function renderSupplierModal() {
                       borderRadius: 9,
                       background: "#fff",
                     }}
-                    type="number"
-                    step="0.01"
+                    type="text"
                     inputMode="decimal"
                     placeholder="0.00"
                     value={supplierForm.openingBalance ?? ""}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const value = e.target.value
+                        .replace(/[০-৯]/g, (digit) =>
+                          String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                        )
+                        .replace(/[^0-9.]/g, "");
+
                       setSupplierForm((prev) => ({
                         ...prev,
-                        openingBalance: e.target.value,
-                      }))
-                    }
+                        openingBalance: value,
+                      }));
+                    }}
                   />
                 </Field>
               </div>
@@ -39507,14 +39683,21 @@ function renderSupplierModal() {
                       background: "#fff",
                     }}
                     rows="3"
-                    placeholder="Enter supplier address..."
+                    placeholder="সরবরাহকারীর ঠিকানা বাংলায় লিখুন"
                     value={supplierForm.address || ""}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const value = e.target.value;
+
+                      if (!isBanglaText(value)) {
+                        toast.error("দয়া করে Address বাংলায় লিখুন");
+                        return;
+                      }
+
                       setSupplierForm((prev) => ({
                         ...prev,
-                        address: e.target.value,
-                      }))
-                    }
+                        address: value,
+                      }));
+                    }}
                   />
                 </Field>
               </div>
@@ -39572,6 +39755,8 @@ function renderSupplierModal() {
 
 
 
+
+
 function renderCustomerModal() {
   return (
     <div style={modalOverlayStyle}>
@@ -39592,49 +39777,126 @@ function renderCustomerModal() {
 
         <form onSubmit={saveCustomer}>
           <div style={formGridStyle}>
+            {/* CUSTOMER NAME */}
             <Field label="Customer Name *">
               <input
                 style={inputStyle}
                 required
+                list="customer-name-suggestions"
+                autoComplete="off"
+                placeholder="কাস্টমারের নাম বাংলায় লিখুন"
                 value={customerForm.customerName || ""}
-                onChange={(e) =>
-                  setCustomerForm((prev) => ({
-                    ...prev,
-                    customerName: e.target.value,
-                  }))
-                }
+                onChange={(e) => {
+                  const value = e.target.value;
+
+                  if (!isBanglaText(value)) {
+                    toast.error("দয়া করে Customer Name বাংলায় লিখুন");
+                    return;
+                  }
+
+                  handleCustomerNameChange(value);
+                }}
               />
+
+              <datalist id="customer-name-suggestions">
+                {customers.map((customer) => (
+                  <option
+                    key={customer._id}
+                    value={customer.customerName || ""}
+                  />
+                ))}
+              </datalist>
             </Field>
 
+            {/* CONTACT PERSON */}
             <Field label="Contact Person">
               <input
                 style={inputStyle}
+                list="customer-contact-suggestions"
+                autoComplete="off"
+                placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
                 value={customerForm.contactPerson || ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const value = e.target.value;
+
+                  if (!isBanglaText(value)) {
+                    toast.error("দয়া করে Contact Person বাংলায় লিখুন");
+                    return;
+                  }
+
                   setCustomerForm((prev) => ({
                     ...prev,
-                    contactPerson: e.target.value,
-                  }))
-                }
+                    contactPerson: value,
+                  }));
+                }}
               />
+
+              <datalist id="customer-contact-suggestions">
+                {customers.map((customer) => (
+                  customer.contactPerson ? (
+                    <option
+                      key={customer._id}
+                      value={customer.contactPerson}
+                    />
+                  ) : null
+                ))}
+              </datalist>
             </Field>
 
+            {/* MOBILE */}
             <Field label="Mobile">
-              <input onChangeCapture={handleEnglishNumericInput}
-data-numeric-kind="digits"
+              <input
+                onChangeCapture={handleEnglishNumericInput}
+                data-numeric-kind="digits"
                 style={inputStyle}
                 type="tel"
                 inputMode="numeric"
+                list="customer-mobile-suggestions"
+                autoComplete="off"
+                placeholder="মোবাইল নম্বর লিখুন"
                 value={customerForm.mobile || ""}
                 onChange={(e) =>
                   setCustomerForm((prev) => ({
                     ...prev,
-                    mobile: e.target.value.replace(/[^0-9]/g, ""),
+                    mobile: e.target.value
+                      .replace(/[০-৯]/g, (digit) =>
+                        String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                      )
+                      .replace(/[^0-9]/g, ""),
                   }))
                 }
               />
+
+              <datalist id="customer-mobile-suggestions">
+                {customers.map((customer) => (
+                  customer.mobile ? (
+                    <option
+                      key={customer._id}
+                      value={customer.mobile}
+                    >
+                      {customer.customerName}
+                    </option>
+                  ) : null
+                ))}
+              </datalist>
+
+              {findDuplicateCustomerMobile(customerForm.mobile) && (
+                <div
+                  style={{
+                    color: "#dc2626",
+                    fontSize: 12,
+                    marginTop: 5,
+                    fontWeight: 600,
+                  }}
+                >
+                  ⚠️ এই মোবাইল নম্বরটি আগে থেকেই{" "}
+                  {findDuplicateCustomerMobile(customerForm.mobile).customerName}
+                  {" "}নামের Customer-এর কাছে আছে।
+                </div>
+              )}
             </Field>
 
+            {/* CUSTOMER TYPE */}
             <Field label="Customer Type">
               <select
                 style={inputStyle}
@@ -39652,37 +39914,68 @@ data-numeric-kind="digits"
               </select>
             </Field>
 
+            {/* OPENING BALANCE */}
             <Field label="Opening Balance (৳)">
-              <input onChangeCapture={handleEnglishNumericInput}
-data-numeric-kind="digits"
+              <input
+                onChangeCapture={handleEnglishNumericInput}
+                data-numeric-kind="digits"
                 style={inputStyle}
-                type="number"
-                step="0.01"
+                type="text"
                 inputMode="decimal"
+                placeholder="0"
                 value={customerForm.openingBalance ?? ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const value = e.target.value
+                    .replace(/[০-৯]/g, (digit) =>
+                      String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                    )
+                    .replace(/[^0-9.]/g, "");
+
                   setCustomerForm((prev) => ({
                     ...prev,
-                    openingBalance: e.target.value,
-                  }))
-                }
+                    openingBalance: value,
+                  }));
+                }}
               />
             </Field>
           </div>
 
+          {/* ADDRESS */}
           <Field label="Address">
             <textarea
               style={{ ...inputStyle, minHeight: 70 }}
+              list="customer-address-suggestions"
+              autoComplete="off"
+              placeholder="ঠিকানা বাংলায় লিখুন"
               value={customerForm.address || ""}
-              onChange={(e) =>
+              onChange={(e) => {
+                const value = e.target.value;
+
+                if (!isBanglaText(value)) {
+                  toast.error("দয়া করে Address বাংলায় লিখুন");
+                  return;
+                }
+
                 setCustomerForm((prev) => ({
                   ...prev,
-                  address: e.target.value,
-                }))
-              }
+                  address: value,
+                }));
+              }}
             />
+
+            <datalist id="customer-address-suggestions">
+              {customers.map((customer) => (
+                customer.address ? (
+                  <option
+                    key={customer._id}
+                    value={customer.address}
+                  />
+                ) : null
+              ))}
+            </datalist>
           </Field>
 
+          {/* BUTTONS */}
           <div style={modalFooterStyle}>
             <button
               type="button"
@@ -39692,7 +39985,10 @@ data-numeric-kind="digits"
               Cancel
             </button>
 
-            <button type="submit" className="primary-button">
+            <button
+              type="submit"
+              className="primary-button"
+            >
               {editingCustomerId ? "Update Customer" : "Save Customer"}
             </button>
           </div>
@@ -39701,6 +39997,7 @@ data-numeric-kind="digits"
     </div>
   );
 }
+
 
 
 

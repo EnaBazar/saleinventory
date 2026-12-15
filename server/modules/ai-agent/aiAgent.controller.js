@@ -9,7 +9,7 @@ export const getAgentStatus = async (req, res) => {
     success: true,
     agent: "SaleInventory AI Agent",
     status: "online",
-    mode: "local-agent",
+    mode: "local-agent ",
     aiConnected: false,
     features: ["Customer Management", "Duplicate Detection"],
   });
