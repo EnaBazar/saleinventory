@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Fragment, useEffect, useState } from "react";
 import {
  LayoutDashboard, Package, ShoppingCart, ShoppingBag, Users,
@@ -7338,6 +7338,14 @@ const deactivateCategory = async (id) => {
 
   async function saveCustomer(e) {
   e.preventDefault();
+
+  
+  const duplicateMobile = findDuplicateCustomerMobile(customerForm.mobile);
+
+  if (duplicateMobile) {
+    toast.error("This mobile number already belongs to another customer");
+    return;
+  }
 
   try {
     const payload = {

@@ -1,0 +1,352 @@
+import mongoose from "mongoose";
+import { processAgentMessage } from "./aiAgent.service.js";
+import { prepareCustomerData } from "./aiAgent.tools.js";
+import Customer from "../../models/Customer.js";
+import ActivityLog from "../../models/ActivityLog.js";
+
+export const getAgentStatus = async (req, res) => {
+  res.status(200).json({
+    success: true,
+    agent: "SaleInventory AI Agent",
+    status: "online",
+    mode: "local-agent ",
+    aiConnected: false,
+    features: ["Customer Management", "Duplicate Detection"],
+  });
+};
+
+export const chatWithAgent = async (req, res) => {
+  try {
+    const message = String(req.body.message || "");
+
+    const isCustomerStatementRequest =
+      /(হিসাব|স্টেটমেন্ট|লেনদেন|খতিয়ান|বিবরণ|statement|ledger|transaction)/i.test(message) &&
+      /(কাস্টমার|customer|এর|র|হিসাব|লেনদেন)/i.test(message);
+
+    const isCustomerReadRequest =
+      (
+        /(কাস্টমার|customer)/i.test(message) &&
+        /(তালিকা|লিস্ট|দেখাও|দেখতে|list|show|বকেয়া|বাকি|পাওনা|due|outstanding)/i.test(message)
+      ) ||
+      /(কার কার টাকা বাকি|কার কাছে টাকা পাওনা|কাস্টমারদের বকেয়া)/i.test(message);
+
+    const role = String(req.admin?.role || "").toUpperCase();
+    const permissions = req.admin?.permissions?.customers;
+    const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
+
+    if (isCustomerStatementRequest) {
+      const allowed = isAdmin ||
+        (permissions?.enabled === true &&
+         permissions?.features?.statement === true);
+
+      if (!allowed) {
+        return res.status(403).json({
+          success: false,
+          message: "কাস্টমারের বিস্তারিত হিসাব দেখার অনুমতি আপনার নেই।",
+        });
+      }
+    } else if (isCustomerReadRequest) {
+      const allowed = isAdmin ||
+        (permissions?.enabled === true &&
+         permissions?.features?.view === true);
+
+      if (!allowed) {
+        return res.status(403).json({
+          success: false,
+          message: "কাস্টমারের তথ্য দেখার অনুমতি আপনার নেই।",
+        });
+      }
+    }
+
+     const result = await processAgentMessage(
+      req.body.message,
+      req.admin.adminId
+    );
+
+    return res.status(200).json({
+      ...result,
+      mode: "local-agent",
+      aiConnected: false,
+    });
+  } catch (error) {
+    console.error("AI Agent Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "AI Agent chat failed.",
+    });
+  }
+};
+
+export const confirmCustomerCreation = async (req, res) => {
+  try {
+    if (req.body.confirmed !== true) {
+      return res.status(400).json({
+        success: false,
+        message: "Customer creation confirmation is required.",
+      });
+    }
+
+    const result = prepareCustomerData(req.body.customer);
+
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+
+    const normalizedMobile = String(
+      result.customer.mobile || ""
+    ).replace(/\D/g, "");
+
+    if (normalizedMobile) {
+      const customers = await Customer.find({
+        mobile: { $exists: true, $ne: "" },
+      }).select("customerName mobile address").limit(500);
+
+      const existingCustomer = customers.find(
+        (customer) =>
+          String(customer.mobile || "").replace(/\D/g, "") ===
+          normalizedMobile
+      );
+
+      if (existingCustomer) {
+        return res.status(409).json({
+          success: false,
+          duplicate: true,
+          message: `এই মোবাইল নম্বরটি আগে থেকেই ${existingCustomer.customerName} নামের কাস্টমারের কাছে আছে।`,
+          existingCustomer,
+        });
+      }
+    }
+
+    const customer = await Customer.create(result.customer);
+
+    let activityLogWarning = false;
+
+    try {
+      await ActivityLog.create({
+        adminId: req.admin.adminId,
+        adminName: req.admin.name,
+        adminUsername: req.admin.username,
+        action: "CREATE",
+        module: "CUSTOMER",
+        description: `Customer created by AI Assistant: ${customer.customerName}`,
+        targetId: customer._id,
+        targetName: customer.customerName,
+        metadata: {
+          source: "AI_ASSISTANT",
+          customerType: customer.customerType,
+        },
+      });
+    } catch (logError) {
+      activityLogWarning = true;
+      console.error("Customer Activity Log Error:", logError);
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: `Customer ${customer.customerName} created successfully.`,
+      customer,
+      activityLogWarning,
+    });
+  } catch (error) {
+    console.error("AI Customer Creation Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Customer creation failed.",
+    });
+  }
+};
+export const confirmCustomerUpdate = async (req, res) => {
+  try {
+    if (req.body.confirmed !== true) {
+      return res.status(400).json({
+        success: false,
+        message: "Customer update confirmation is required.",
+      });
+    }
+
+    const { customerId, updates } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(customerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer ID.",
+      });
+    }
+
+    if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer update data.",
+      });
+    }
+
+    const allowedFields = [
+      "customerName",
+      "companyName",
+      "contactPerson",
+      "mobile",
+      "alternateMobile",
+      "address",
+      "customerType",
+      "notes",
+      "isActive",
+    ];
+
+    const updateData = {};
+
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(updates, field)) {
+        updateData[field] = updates[field];
+      }
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid customer fields provided.",
+      });
+    }
+
+    if (
+      updateData.customerName !== undefined &&
+      !String(updateData.customerName).trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Customer name cannot be empty.",
+      });
+    }
+
+    if (updateData.customerType !== undefined) {
+      const validTypes = ["REGULAR", "WHOLESALE", "RETAIL"];
+
+      if (!validTypes.includes(updateData.customerType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid customer type.",
+        });
+      }
+    }
+
+    if (updateData.isActive !== undefined &&
+        typeof updateData.isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid active status.",
+      });
+    }
+
+    for (const field of [
+      "customerName",
+      "companyName",
+      "contactPerson",
+      "mobile",
+      "alternateMobile",
+      "address",
+      "notes",
+    ]) {
+      if (updateData[field] !== undefined) {
+        updateData[field] = String(updateData[field]).trim();
+      }
+    }
+
+    const existingCustomer = await Customer.findById(customerId);
+
+    if (!existingCustomer) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer not found.",
+      });
+    }
+
+    if (updateData.mobile) {
+      const normalizedMobile = updateData.mobile.replace(/\D/g, "");
+
+      if (normalizedMobile) {
+        const customers = await Customer.find({
+          _id: { $ne: customerId },
+          mobile: { $exists: true, $ne: "" },
+        }).select("customerName mobile").limit(500);
+
+        const duplicateCustomer = customers.find(
+          (customer) =>
+            String(customer.mobile || "").replace(/\D/g, "") ===
+            normalizedMobile
+        );
+
+        if (duplicateCustomer) {
+          return res.status(409).json({
+            success: false,
+            duplicate: true,
+            message: `এই মোবাইল নম্বরটি আগে থেকেই ${duplicateCustomer.customerName} নামের কাস্টমারের কাছে আছে।`,
+          });
+        }
+      }
+    }
+
+    const changes = {};
+
+    for (const [field, newValue] of Object.entries(updateData)) {
+      const oldValue = existingCustomer[field];
+
+      if (String(oldValue ?? "") !== String(newValue ?? "")) {
+        changes[field] = {
+          old: oldValue ?? "",
+          new: newValue,
+        };
+      }
+    }
+
+    if (Object.keys(changes).length === 0) {
+      return res.json({
+        success: true,
+        message: "কাস্টমারের তথ্যে কোনো পরিবর্তন প্রয়োজন নেই।",
+        customer: existingCustomer,
+      });
+    }
+
+    const customer = await Customer.findByIdAndUpdate(
+      customerId,
+      { $set: updateData },
+      { new: true, runValidators: true }
+    );
+
+    let activityLogWarning = false;
+
+    try {
+      await ActivityLog.create({
+        adminId: req.admin.adminId,
+        adminName: req.admin.name,
+        adminUsername: req.admin.username,
+        action: "UPDATE",
+        module: "CUSTOMER",
+        description: `Customer updated by AI Assistant: ${customer.customerName}`,
+        targetId: customer._id,
+        targetName: customer.customerName,
+        metadata: {
+          source: "AI_ASSISTANT",
+          changes,
+        },
+      });
+    } catch (logError) {
+      activityLogWarning = true;
+      console.error("Customer Update Activity Log Error:", logError);
+    }
+
+    return res.json({
+      success: true,
+      message: `Customer ${customer.customerName} updated successfully.`,
+      customer,
+      activityLogWarning,
+    });
+  } catch (error) {
+    console.error("AI Customer Update Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Customer update failed.",
+    });
+  }
+};

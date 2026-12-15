@@ -1,0 +1,35 @@
+
+import express from "express";
+import {
+  getAgentStatus,
+  chatWithAgent,
+  confirmCustomerCreation,
+  confirmCustomerUpdate,
+} from "./aiAgent.controller.js";
+
+import { validateAgentMessage } from "./aiAgent.validator.js";
+import requirePermission from "../../middleware/requirePermission.js";
+
+const router = express.Router();
+console.log("AI AGENT ROUTES LOADED");
+router.get("/status", getAgentStatus);
+
+router.post("/chat", validateAgentMessage, chatWithAgent);
+
+router.post(
+  "/customer/confirm",
+  requirePermission("customers", "create"),
+  confirmCustomerCreation
+);
+
+router.post(
+  "/customer/update/confirm",
+  (req, res, next) => {
+    console.log("CUSTOMER UPDATE ROUTE HIT");
+    next();
+  },
+  requirePermission("customers", "edit"),
+  confirmCustomerUpdate
+);
+
+export default router;

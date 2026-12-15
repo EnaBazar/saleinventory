@@ -134,6 +134,25 @@ router.post("/", requirePermission("customers", "create"), async (req, res) => {
       });
     }
 
+    const normalizedMobile = String(mobile || "").replace(/\D/g, "");
+
+    if (normalizedMobile) {
+      const existingCustomers = await Customer.find({
+        mobile: { $exists: true, $nin: [null, ""] },
+      }).select("_id mobile");
+
+      const duplicateMobile = existingCustomers.find(
+        (item) => String(item.mobile || "").replace(/\D/g, "") === normalizedMobile
+      );
+
+      if (duplicateMobile) {
+        return res.status(409).json({
+          success: false,
+          message: "This mobile number already belongs to another customer",
+        });
+      }
+    }
+
     const customer = await Customer.create({
       customerName: customerName.trim(),
       companyName,
@@ -819,6 +838,28 @@ router.put("/:id", requirePermission("customers", "edit"), async (req, res) => {
       });
     }
 
+    if (mobile !== undefined) {
+      const normalizedMobile = String(mobile || "").replace(/\D/g, "");
+
+      if (normalizedMobile) {
+        const existingCustomers = await Customer.find({
+          _id: { $ne: id },
+          mobile: { $exists: true, $nin: [null, ""] },
+        }).select("_id mobile");
+
+        const duplicateMobile = existingCustomers.find(
+          (item) => String(item.mobile || "").replace(/\D/g, "") === normalizedMobile
+        );
+
+        if (duplicateMobile) {
+          return res.status(409).json({
+            success: false,
+            message: "This mobile number already belongs to another customer",
+          });
+        }
+      }
+    }
+
     const updateData = {};
 
     if (customerName !== undefined)
@@ -1149,6 +1190,28 @@ router.put("/:id/payments/:paymentId", requireAdmin, requirePermission("customer
         success: false,
         message: "Voided payment cannot be edited",
       });
+    }
+
+    if (mobile !== undefined) {
+      const normalizedMobile = String(mobile || "").replace(/\D/g, "");
+
+      if (normalizedMobile) {
+        const existingCustomers = await Customer.find({
+          _id: { $ne: id },
+          mobile: { $exists: true, $nin: [null, ""] },
+        }).select("_id mobile");
+
+        const duplicateMobile = existingCustomers.find(
+          (item) => String(item.mobile || "").replace(/\D/g, "") === normalizedMobile
+        );
+
+        if (duplicateMobile) {
+          return res.status(409).json({
+            success: false,
+            message: "This mobile number already belongs to another customer",
+          });
+        }
+      }
     }
 
     const updateData = {};
