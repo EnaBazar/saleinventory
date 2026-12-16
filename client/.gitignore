@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Electron build files
+client/release/
+client/dist/
+# Electron installer and build files
+client/release/

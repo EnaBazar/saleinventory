@@ -30,7 +30,7 @@ export default function AdminLogin({ apiRequest, onLogin }) {
           password,
         }),
       });
-
+localStorage.setItem("erp_saved_username", username.trim());
       onLogin(result.data.admin);
     } catch (err) {
       setError(err.message || "Login করা যায়নি");
