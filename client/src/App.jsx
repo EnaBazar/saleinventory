@@ -9,6 +9,7 @@ Menu, X, ChevronDown, TrendingUp, ArrowUpRight, Plus,
 MoreHorizontal, CircleAlert, CalendarDays, LogOut, Edit, Trash2,
 Tags, ClipboardList,
 MapPin,
+User,
 Printer,
   RefreshCw,
 Download,
@@ -410,6 +411,8 @@ const fieldStyle = {
   marginBottom: "15px",
 };
 
+
+  
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
 const [selectedMokamPurchase, setSelectedMokamPurchase] = useState(null);
@@ -423,7 +426,41 @@ const activePageRef = useRef(activePage);
 activePageRef.current = activePage;
 
 const dashboardBackCountRef = useRef(0);
+const [internetStatus, setInternetStatus] = useState(
+  navigator.onLine ? "online" : "offline"
+);
 
+const [showRestored, setShowRestored] = useState(false);
+
+useEffect(() => {
+  let restoredTimer;
+
+  const handleOnline = () => {
+    setInternetStatus("online");
+    setShowRestored(true);
+
+    clearTimeout(restoredTimer);
+
+    restoredTimer = setTimeout(() => {
+      setShowRestored(false);
+    }, 3000);
+  };
+
+  const handleOffline = () => {
+    clearTimeout(restoredTimer);
+    setShowRestored(false);
+    setInternetStatus("offline");
+  };
+
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+
+  return () => {
+    clearTimeout(restoredTimer);
+    window.removeEventListener("online", handleOnline);
+    window.removeEventListener("offline", handleOffline);
+  };
+}, []);
 
 useEffect(() => {
   if (authChecking || !adminUser) return;
@@ -38468,61 +38505,88 @@ function renderCustomers() {
 
   return (
     <div className="panel" style={{ padding: 22 }}>
-      <div style={pageHeaderStyle}>
+      {/* HEADER */}
+      <div
+        style={{
+          ...pageHeaderStyle,
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 15,
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0 }}>Customer List</h2>
+          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 750 }}>
+            Customer Management
+          </h2>
           <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
-            Total Customers: {customers.length}
+            Manage customer information, balances and accounts
           </p>
         </div>
 
-    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-  <button
-    className="secondary-button"
-    onClick={() => {
-      loadAllCustomerReport();
-      setActivePage("All Customer Report");
-    }}
-  >
-     <FileText size={18} /> All Customer Report
-  </button>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button
+            className="secondary-button"
+            onClick={() => {
+              loadAllCustomerReport();
+              setActivePage("All Customer Report");
+            }}
+          >
+            <FileText size={18} /> All Customer Report
+          </button>
 
-  <button
-    className="primary-button"
-    onClick={() => openCustomerForm()}
-  >
-    <Plus size={18} /> Add Customer
-  </button>
-</div>
+          <button
+            className="primary-button"
+            onClick={() => openCustomerForm()}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "11px 18px",
+              borderRadius: 9,
+              fontWeight: 700,
+            }}
+          >
+            <Plus size={18} /> Add New Customer
+          </button>
+        </div>
       </div>
+
       {/* CUSTOMER SUMMARY */}
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
           gap: 14,
-          margin: "20px 0",
+          margin: "22px 0",
         }}
       >
-        <div style={{
-          background: "#eff6ff",
-          padding: 18,
-          borderRadius: 10,
-          border: "1px solid #bfdbfe",
-        }}>
-          <p style={{ margin: 0, color: "#1d4ed8" }}>Total Customers</p>
+        <div
+          style={{
+            background: "#eff6ff",
+            padding: 18,
+            borderRadius: 12,
+            border: "1px solid #bfdbfe",
+          }}
+        >
+          <p style={{ margin: 0, color: "#1d4ed8" }}>
+            Total Customers
+          </p>
           <h2 style={{ margin: "8px 0 0", color: "#1e40af" }}>
             {activeCustomerList.length}
           </h2>
         </div>
 
-        <div style={{
-          background: "#fef2f2",
-          padding: 18,
-          borderRadius: 10,
-          border: "1px solid #fecaca",
-        }}>
-          <p style={{ margin: 0, color: "#dc2626" }}>Total Customer Due</p>
+        <div
+          style={{
+            background: "#fef2f2",
+            padding: 18,
+            borderRadius: 12,
+            border: "1px solid #fecaca",
+          }}
+        >
+          <p style={{ margin: 0, color: "#dc2626" }}>
+            Total Customer Due
+          </p>
           <h2 style={{ margin: "8px 0 0", color: "#b91c1c" }}>
             ৳ {totalCustomerDue.toLocaleString("en-BD", {
               minimumFractionDigits: 2,
@@ -38531,25 +38595,38 @@ function renderCustomers() {
           </h2>
         </div>
 
-        <div style={{
-          background: "#f0fdf4",
-          padding: 18,
-          borderRadius: 10,
-          border: "1px solid #bbf7d0",
-        }}>
-          <p style={{ margin: 0, color: "#15803d" }}>Zero Due Customers</p>
+        <div
+          style={{
+            background: "#f0fdf4",
+            padding: 18,
+            borderRadius: 12,
+            border: "1px solid #bbf7d0",
+          }}
+        >
+          <p style={{ margin: 0, color: "#15803d" }}>
+            Zero Due Customers
+          </p>
           <h2 style={{ margin: "8px 0 0", color: "#166534" }}>
             {zeroDueCustomers}
           </h2>
         </div>
       </div>
+
+      {/* SEARCH */}
       <input
-        style={{ ...inputStyle, maxWidth: 350, margin: "15px 0" }}
-        placeholder="Search customer name or mobile..."
+        style={{
+          ...inputStyle,
+          maxWidth: 420,
+          width: "100%",
+          margin: "12px 0 18px",
+          borderRadius: 9,
+        }}
+        placeholder="Search customer name, mobile or address..."
         value={customerSearch}
         onChange={(e) => setCustomerSearch(e.target.value)}
       />
 
+      {/* CUSTOMER TABLE */}
       {customerLoading ? (
         <p>Loading customers...</p>
       ) : (
@@ -38558,8 +38635,8 @@ function renderCustomers() {
             <thead>
               <tr>
                 <th>CUSTOMER NAME</th>
-           
                 <th>MOBILE</th>
+                <th>ADDRESS</th>
                 <th>CONTACT PERSON</th>
                 <th>CUSTOMER TYPE</th>
                 <th>OPENING BALANCE</th>
@@ -38576,10 +38653,28 @@ function renderCustomers() {
                 .filter((c) => c.isActive !== false)
                 .map((c) => (
                   <tr key={c._id}>
-                    <td><strong>{c.customerName}</strong></td>
-                    
+                    <td>
+                      <strong>{c.customerName}</strong>
+                    </td>
+
                     <td>{c.mobile || "-"}</td>
+
+                    <td style={{ minWidth: 160, maxWidth: 240 }}>
+                      <span
+                        title={c.address || ""}
+                        style={{
+                          display: "block",
+                          whiteSpace: "normal",
+                          overflowWrap: "anywhere",
+                          color: c.address ? "#475569" : "#94a3b8",
+                        }}
+                      >
+                        {c.address || "-"}
+                      </span>
+                    </td>
+
                     <td>{c.contactPerson || "-"}</td>
+
                     <td>{c.customerType || "REGULAR"}</td>
 
                     <td>
@@ -38676,6 +38771,7 @@ function renderCustomers() {
     </div>
   );
 }
+
 // ========================================
 // CUSTOMER DUE SUMMARY
 // ========================================
@@ -39722,242 +39818,386 @@ function renderSupplierModal() {
 
 function renderCustomerModal() {
   return (
-    <div style={modalOverlayStyle}>
-      <div style={modalStyle}>
-        <div style={modalHeaderStyle}>
-          <h2 style={{ margin: 0 }}>
-            {editingCustomerId ? "Edit Customer" : "Add New Customer"}
-          </h2>
+    <div
+      style={{
+        ...modalOverlayStyle,
+        padding: 16,
+        overflowY: "auto",
+        alignItems: "center",
+      }}
+    >
+      <div
+        style={{
+          ...modalStyle,
+          width: "100%",
+          maxWidth: 760,
+          maxHeight: "92vh",
+          overflowY: "auto",
+          borderRadius: 16,
+          padding: 0,
+          background: "#ffffff",
+          boxShadow: "0 20px 60px rgba(15,23,42,0.22)",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          style={{
+            padding: "22px 26px",
+            background: "linear-gradient(135deg, #172554, #1e40af)",
+            color: "#ffffff",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            borderRadius: "16px 16px 0 0",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 13 }}>
+            <div
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 12,
+                background: "rgba(255,255,255,0.15)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <User size={25} />
+            </div>
+
+            <div>
+              <h2 style={{ margin: 0, fontSize: 21, fontWeight: 750 }}>
+                {editingCustomerId ? "Edit Customer" : "Add New Customer"}
+              </h2>
+
+              <p
+                style={{
+                  margin: "5px 0 0",
+                  fontSize: 12,
+                  color: "#dbeafe",
+                }}
+              >
+                Customer Information & Account Details
+              </p>
+            </div>
+          </div>
 
           <button
             type="button"
-            style={closeButtonStyle}
             onClick={() => setShowCustomerForm(false)}
+            style={{
+              width: 36,
+              height: 36,
+              border: "1px solid rgba(255,255,255,0.3)",
+              borderRadius: 9,
+              background: "rgba(255,255,255,0.12)",
+              color: "#ffffff",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
-            <X />
+            <X size={20} />
           </button>
         </div>
 
         <form onSubmit={saveCustomer}>
-          <div style={formGridStyle}>
-            {/* CUSTOMER NAME */}
-            <Field label="Customer Name *">
-              <input
-                style={inputStyle}
-                required
-                list="customer-name-suggestions"
-                autoComplete="off"
-                placeholder="কাস্টমারের নাম বাংলায় লিখুন"
-                value={customerForm.customerName || ""}
-                onChange={(e) => {
-                  const value = e.target.value;
-
-                  if (!isBanglaText(value)) {
-                    toast.error("দয়া করে Customer Name বাংলায় লিখুন");
-                    return;
-                  }
-
-                  handleCustomerNameChange(value);
+          <div style={{ padding: "24px 26px" }}>
+            {/* SECTION TITLE */}
+            <div style={{ marginBottom: 18 }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#172554",
+                  fontWeight: 750,
                 }}
-              />
-
-              <datalist id="customer-name-suggestions">
-                {customers.map((customer) => (
-                  <option
-                    key={customer._id}
-                    value={customer.customerName || ""}
-                  />
-                ))}
-              </datalist>
-            </Field>
-
-            {/* CONTACT PERSON */}
-            <Field label="Contact Person">
-              <input
-                style={inputStyle}
-                list="customer-contact-suggestions"
-                autoComplete="off"
-                placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
-                value={customerForm.contactPerson || ""}
-                onChange={(e) => {
-                  const value = e.target.value;
-
-                  if (!isBanglaText(value)) {
-                    toast.error("দয়া করে Contact Person বাংলায় লিখুন");
-                    return;
-                  }
-
-                  setCustomerForm((prev) => ({
-                    ...prev,
-                    contactPerson: value,
-                  }));
-                }}
-              />
-
-              <datalist id="customer-contact-suggestions">
-                {customers.map((customer) => (
-                  customer.contactPerson ? (
-                    <option
-                      key={customer._id}
-                      value={customer.contactPerson}
-                    />
-                  ) : null
-                ))}
-              </datalist>
-            </Field>
-
-            {/* MOBILE */}
-            <Field label="Mobile">
-              <input
-                onChangeCapture={handleEnglishNumericInput}
-                data-numeric-kind="digits"
-                style={inputStyle}
-                type="tel"
-                inputMode="numeric"
-                list="customer-mobile-suggestions"
-                autoComplete="off"
-                placeholder="মোবাইল নম্বর লিখুন"
-                value={customerForm.mobile || ""}
-                onChange={(e) =>
-                  setCustomerForm((prev) => ({
-                    ...prev,
-                    mobile: e.target.value
-                      .replace(/[০-৯]/g, (digit) =>
-                        String("০১২৩৪৫৬৭৮৯".indexOf(digit))
-                      )
-                      .replace(/[^0-9]/g, ""),
-                  }))
-                }
-              />
-
-              <datalist id="customer-mobile-suggestions">
-                {customers.map((customer) => (
-                  customer.mobile ? (
-                    <option
-                      key={customer._id}
-                      value={customer.mobile}
-                    >
-                      {customer.customerName}
-                    </option>
-                  ) : null
-                ))}
-              </datalist>
-
-              {findDuplicateCustomerMobile(customerForm.mobile) && (
-                <div
-                  style={{
-                    color: "#dc2626",
-                    fontSize: 12,
-                    marginTop: 5,
-                    fontWeight: 600,
-                  }}
-                >
-                  ⚠️ এই মোবাইল নম্বরটি আগে থেকেই{" "}
-                  {findDuplicateCustomerMobile(customerForm.mobile).customerName}
-                  {" "}নামের Customer-এর কাছে আছে।
-                </div>
-              )}
-            </Field>
-
-            {/* CUSTOMER TYPE */}
-            <Field label="Customer Type">
-              <select
-                style={inputStyle}
-                value={customerForm.customerType || "REGULAR"}
-                onChange={(e) =>
-                  setCustomerForm((prev) => ({
-                    ...prev,
-                    customerType: e.target.value,
-                  }))
-                }
               >
-                <option value="REGULAR">Regular</option>
-                <option value="WHOLESALE">Wholesale</option>
-                <option value="RETAIL">Retail</option>
-              </select>
-            </Field>
+                Customer Information
+              </h3>
 
-
-          {/* ADDRESS */}
-          <Field label="Address">
-      
-<input
-  style={inputStyle}
-  list="customer-address-suggestions"
-  autoComplete="off"
-  placeholder="ঠিকানা বাংলায় লিখুন"
-  value={customerForm.address || ""}
-  onChange={(e) => {
-    const value = e.target.value;
-
-    if (!isBanglaText(value)) {
-      toast.error("দয়া করে Address বাংলায় লিখুন");
-      return;
-    }
-
-    setCustomerForm((prev) => ({
-      ...prev,
-      address: value,
-    }));
-  }}
-/>
-
-<datalist id="customer-address-suggestions">
-  {[...new Set(
-    customers
-      .map((customer) => (customer.address || "").trim())
-      .filter(Boolean)
-  )].map((address) => (
-    <option key={address} value={address} />
-  ))}
-</datalist>
-
-
-     <datalist id="customer-address-suggestions">
-              {customers.map((customer) => (
-                customer.address ? (
-                  <option
-                    key={customer._id}
-                    value={customer.address}
-                  />
-                ) : null
-              ))}
-            </datalist>
-          </Field>
-
-            {/* OPENING BALANCE */}
-            <Field label="Opening Balance (৳)">
-              <input
-                onChangeCapture={handleEnglishNumericInput}
-                data-numeric-kind="digits"
-                style={inputStyle}
-                type="text"
-                inputMode="decimal"
-                placeholder="0"
-                value={customerForm.openingBalance ?? ""}
-                onChange={(e) => {
-                  const value = e.target.value
-                    .replace(/[০-৯]/g, (digit) =>
-                      String("০১২৩৪৫৬৭৮৯".indexOf(digit))
-                    )
-                    .replace(/[^0-9.]/g, "");
-
-                  setCustomerForm((prev) => ({
-                    ...prev,
-                    openingBalance: value,
-                  }));
+              <p
+                style={{
+                  margin: "5px 0 0",
+                  fontSize: 12,
+                  color: "#64748b",
                 }}
-              />
-            </Field>
+              >
+                Enter the customer's personal and contact details.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+                gap: 18,
+              }}
+            >
+              {/* CUSTOMER NAME */}
+              <Field label="Customer Name *">
+                <input
+                  style={{ ...inputStyle, width: "100%", borderRadius: 9 }}
+                  required
+                  list="customer-name-suggestions"
+                  autoComplete="off"
+                  placeholder="কাস্টমারের নাম বাংলায় লিখুন"
+                  value={customerForm.customerName || ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+
+                    if (!isBanglaText(value)) {
+                      toast.error("দয়া করে Customer Name বাংলায় লিখুন");
+                      return;
+                    }
+
+                    handleCustomerNameChange(value);
+                  }}
+                />
+
+                <datalist id="customer-name-suggestions">
+                  {customers.map((customer) => (
+                    <option
+                      key={customer._id}
+                      value={customer.customerName || ""}
+                    />
+                  ))}
+                </datalist>
+              </Field>
+
+              {/* CONTACT PERSON */}
+              <Field label="Contact Person">
+                <input
+                  style={{ ...inputStyle, width: "100%", borderRadius: 9 }}
+                  list="customer-contact-suggestions"
+                  autoComplete="off"
+                  placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
+                  value={customerForm.contactPerson || ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+
+                    if (!isBanglaText(value)) {
+                      toast.error("দয়া করে Contact Person বাংলায় লিখুন");
+                      return;
+                    }
+
+                    setCustomerForm((prev) => ({
+                      ...prev,
+                      contactPerson: value,
+                    }));
+                  }}
+                />
+
+                <datalist id="customer-contact-suggestions">
+                  {customers.map((customer) =>
+                    customer.contactPerson ? (
+                      <option
+                        key={customer._id}
+                        value={customer.contactPerson}
+                      />
+                    ) : null
+                  )}
+                </datalist>
+              </Field>
+
+              {/* MOBILE */}
+              <Field label="Mobile Number">
+                <input
+                  onChangeCapture={handleEnglishNumericInput}
+                  data-numeric-kind="digits"
+                  style={{ ...inputStyle, width: "100%", borderRadius: 9 }}
+                  type="tel"
+                  inputMode="numeric"
+                  list="customer-mobile-suggestions"
+                  autoComplete="off"
+                  placeholder="মোবাইল নম্বর লিখুন"
+                  value={customerForm.mobile || ""}
+                  onChange={(e) =>
+                    setCustomerForm((prev) => ({
+                      ...prev,
+                      mobile: e.target.value
+                        .replace(/[০-৯]/g, (digit) =>
+                          String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                        )
+                        .replace(/[^0-9]/g, ""),
+                    }))
+                  }
+                />
+
+                <datalist id="customer-mobile-suggestions">
+                  {customers.map((customer) =>
+                    customer.mobile ? (
+                      <option
+                        key={customer._id}
+                        value={customer.mobile}
+                      />
+                    ) : null
+                  )}
+                </datalist>
+
+                {findDuplicateCustomerMobile(customerForm.mobile) && (
+                  <div
+                    style={{
+                      color: "#dc2626",
+                      fontSize: 12,
+                      marginTop: 7,
+                      padding: 9,
+                      background: "#fef2f2",
+                      borderRadius: 7,
+                      border: "1px solid #fecaca",
+                    }}
+                  >
+                    ⚠️ এই মোবাইল নম্বরটি আগে থেকেই{" "}
+                    {findDuplicateCustomerMobile(customerForm.mobile).customerName}
+                    {" "}নামের Customer-এর কাছে আছে।
+                  </div>
+                )}
+              </Field>
+
+              {/* CUSTOMER TYPE */}
+              <Field label="Customer Type">
+                <select
+                  style={{ ...inputStyle, width: "100%", borderRadius: 9 }}
+                  value={customerForm.customerType || "REGULAR"}
+                  onChange={(e) =>
+                    setCustomerForm((prev) => ({
+                      ...prev,
+                      customerType: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="REGULAR">Regular</option>
+                  <option value="WHOLESALE">Wholesale</option>
+                  <option value="RETAIL">Retail</option>
+                </select>
+              </Field>
+            </div>
+
+            {/* ADDRESS SECTION */}
+            <div style={{ marginTop: 25 }}>
+              <h3
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: 15,
+                  color: "#172554",
+                  fontWeight: 750,
+                }}
+              >
+                Address Information
+              </h3>
+
+              <Field label="Customer Address">
+                <input
+                  style={{ ...inputStyle, width: "100%", borderRadius: 9 }}
+                  list="customer-address-suggestions"
+                  autoComplete="off"
+                  placeholder="কাস্টমারের ঠিকানা বাংলায় লিখুন"
+                  value={customerForm.address || ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+
+                    if (!isBanglaText(value)) {
+                      toast.error("দয়া করে Address বাংলায় লিখুন");
+                      return;
+                    }
+
+                    setCustomerForm((prev) => ({
+                      ...prev,
+                      address: value,
+                    }));
+                  }}
+                />
+
+                <datalist id="customer-address-suggestions">
+                  {[...new Set(
+                    customers
+                      .map((customer) => (customer.address || "").trim())
+                      .filter(Boolean)
+                  )].map((address) => (
+                    <option key={address} value={address} />
+                  ))}
+                </datalist>
+              </Field>
+            </div>
+
+            {/* ACCOUNT SECTION */}
+            <div
+              style={{
+                marginTop: 25,
+                padding: 17,
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: 11,
+              }}
+            >
+              <h3
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: 15,
+                  color: "#172554",
+                  fontWeight: 750,
+                }}
+              >
+                Account Information
+              </h3>
+
+              <div style={{ maxWidth: 350 }}>
+                <Field label="Opening Balance (৳)">
+                  <input
+                    onChangeCapture={handleEnglishNumericInput}
+                    data-numeric-kind="digits"
+                    style={{
+                      ...inputStyle,
+                      width: "100%",
+                      borderRadius: 9,
+                      fontWeight: 700,
+                    }}
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={customerForm.openingBalance ?? ""}
+                    onChange={(e) => {
+                      const value = e.target.value
+                        .replace(/[০-৯]/g, (digit) =>
+                          String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                        )
+                        .replace(/[^0-9.]/g, "");
+
+                      setCustomerForm((prev) => ({
+                        ...prev,
+                        openingBalance: value,
+                      }));
+                    }}
+                  />
+                </Field>
+              </div>
+            </div>
           </div>
 
-
-          {/* BUTTONS */}
-          <div style={modalFooterStyle}>
+          {/* FOOTER */}
+          <div
+            style={{
+              padding: "17px 26px",
+              borderTop: "1px solid #e2e8f0",
+              background: "#f8fafc",
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 10,
+              flexWrap: "wrap",
+              borderRadius: "0 0 16px 16px",
+            }}
+          >
             <button
               type="button"
               className="date-button"
               onClick={() => setShowCustomerForm(false)}
+              style={{
+                padding: "10px 20px",
+                borderRadius: 8,
+              }}
             >
               Cancel
             </button>
@@ -39965,6 +40205,16 @@ function renderCustomerModal() {
             <button
               type="submit"
               className="primary-button"
+              style={{
+                padding: "10px 24px",
+                borderRadius: 8,
+                fontWeight: 700,
+                background: "#f47b20",
+                border: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
             >
               {editingCustomerId ? "Update Customer" : "Save Customer"}
             </button>
@@ -39974,6 +40224,7 @@ function renderCustomerModal() {
     </div>
   );
 }
+
 
 
 
@@ -40331,15 +40582,102 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 
 
 
-return (
+
+ return (
+  <>
+
+{(internetStatus === "offline" || showRestored) && (
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 9999999,
+      background: "rgba(15, 23, 42, 0.48)",
+      backdropFilter: "blur(4px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+    }}
+  >
+    <div
+      style={{
+        width: "100%",
+        maxWidth: 400,
+        background: "#fff",
+        borderRadius: 20,
+        padding: "30px 24px",
+        textAlign: "center",
+        boxShadow: "0 25px 70px rgba(0,0,0,0.25)",
+        border: `1px solid ${
+          internetStatus === "offline" ? "#fecaca" : "#bbf7d0"
+        }`,
+      }}
+    >
+      <div
+        style={{
+          width: 76,
+          height: 76,
+          borderRadius: "50%",
+          margin: "0 auto 18px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 36,
+          background:
+            internetStatus === "offline" ? "#fee2e2" : "#dcfce7",
+        }}
+      >
+        {internetStatus === "offline" ? "📡" : "✓"}
+      </div>
+
+      <h2
+        style={{
+          margin: "0 0 12px",
+          fontSize: 21,
+          fontWeight: 800,
+          color: internetStatus === "offline" ? "#b91c1c" : "#15803d",
+        }}
+      >
+        {internetStatus === "offline"
+          ? "Internet Connection Lost"
+          : "Connection Restored"}
+      </h2>
+
+      <p style={{ margin: 0, color: "#475569", fontSize: 14, lineHeight: 1.7 }}>
+        {internetStatus === "offline"
+          ? "ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে। অনুগ্রহ করে আপনার নেটওয়ার্ক পরীক্ষা করুন।"
+          : "ইন্টারনেট সংযোগ পুনরায় চালু হয়েছে। আপনি আবার কাজ করতে পারবেন।"}
+      </p>
+
+      {internetStatus === "offline" && (
+        <div
+          style={{
+            marginTop: 22,
+            padding: 12,
+            borderRadius: 10,
+            background: "#fef2f2",
+            color: "#b91c1c",
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ marginRight: 8 }}>⏳</span>
+          Waiting for connection...
+        </div>
+      )}
+    </div>
+  </div>
+)}
+
+
     <div className="erp-app">
-    <Toaster
-  position="top-center"
-  containerStyle={{
-    top: 100,
-    zIndex: 9999999,
-  }}
-  toastOptions={{
+      <Toaster
+        position="top-center"
+        containerStyle={{
+          top: 100,
+          zIndex: 9999999,
+        }}
+        toastOptions={{
     duration: 6000,
     style: {
       zIndex: 9999999,
@@ -40952,6 +41290,7 @@ return (
 {showPaymentHistory && renderPaymentHistoryModal()}
 
     </div>
+    </>
   );
 }
 
