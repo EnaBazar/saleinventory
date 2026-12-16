@@ -61,6 +61,13 @@ const customerLedgerSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    
+aiRequestId: {
+  type: String,
+  trim: true,
+  unique: true,
+  sparse: true,
+},
 
     reference: {
       type: String,

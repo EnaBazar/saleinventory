@@ -1,13 +1,18 @@
+
 {
-  "name": "client",
+  "name": "makkah-traders-erp",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Makkah Traders ERP Desktop Application",
+  "author": "Makkah Traders",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "electron": "electron .",
+    "dist": "pnpm build && electron-builder --win nsis"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -30,10 +35,35 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
     "vite": "^8.3.6"
+  },
+  "main": "electron/main.js",
+  "build": {
+ "appId": "com.makkaht.traders.erp",
+    "productName": "Makkah Traders ERP",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

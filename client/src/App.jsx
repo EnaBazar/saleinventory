@@ -1,5 +1,7 @@
 import React from "react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useRef } from "react";
+
+
 import {
  LayoutDashboard, Package, ShoppingCart, ShoppingBag, Users,
 Truck, Warehouse, Wallet, BarChart3, Settings, Bell, Search,
@@ -416,73 +418,48 @@ const [globalSearchIndex, setGlobalSearchIndex] = useState(0);
   const [dashboardLiveData, setDashboardLiveData] = useState(null);
  const [adminUser, setAdminUser] = useState(null);
 const [authChecking, setAuthChecking] = useState(true);
- 
+ const [showExitConfirm, setShowExitConfirm] = useState(false);
+const activePageRef = useRef(activePage);
+activePageRef.current = activePage;
+
+const dashboardBackCountRef = useRef(0);
+
+
 useEffect(() => {
   if (authChecking || !adminUser) return;
 
-const IDLE_LIMIT = 5 * 60 * 1000;
-  const ACTIVITY_INTERVAL = 60 * 1000;
+  const appUrl = window.location.href;
 
-  let idleTimer;
-  let lastActivitySent = 0;
-  let loggedOut = false;
-
-  const logoutFromIdle = () => {
-    if (loggedOut) return;
-    loggedOut = true;
-    setAdminUser(null);
+  const addHistoryEntry = () => {
+    window.history.pushState({ erp: true }, "", appUrl);
   };
 
-  const resetIdleTimer = () => {
-    clearTimeout(idleTimer);
+const handlePopState = () => {
+  if (activePageRef.current !== "Dashboard") {
+    
+    setActivePage("Dashboard");
+    setShowExitConfirm(false);
+    dashboardBackCountRef.current = 0;
+  } else {
+    dashboardBackCountRef.current += 1;
+    if (dashboardBackCountRef.current >= 2) {
+      setShowExitConfirm(true);
 
-    idleTimer = setTimeout(() => {
-      logoutFromIdle();
-    }, IDLE_LIMIT);
-  };
+      dashboardBackCountRef.current = 0;
+    }
+  }
 
-  const handleActivity = () => {
-    resetIdleTimer();
+  addHistoryEntry();
+};
 
-    const now = Date.now();
+  addHistoryEntry();
 
-    if (now - lastActivitySent < ACTIVITY_INTERVAL) return;
-
-    lastActivitySent = now;
-
-    apiRequest("/auth/activity", {
-      method: "POST",
-    }).catch(() => {
-      logoutFromIdle();
-    });
-  };
-
-  const events = [
-    "click",
-    "keydown",
-    "input",
-    "change",
-    "scroll",
-    "touchstart",
-    "pointerdown",
-  ];
-
-  events.forEach((event) => {
-    window.addEventListener(event, handleActivity, { passive: true });
-  });
-
-  resetIdleTimer();
+  window.addEventListener("popstate", handlePopState);
 
   return () => {
-    clearTimeout(idleTimer);
-
-    events.forEach((event) => {
-      window.removeEventListener(event, handleActivity);
-    });
+    window.removeEventListener("popstate", handlePopState);
   };
 }, [adminUser, authChecking]);
-
-
 
 const [dashboardLiveLoading, setDashboardLiveLoading] = useState(false);
   const [dashboardLiveError, setDashboardLiveError] = useState("");
@@ -571,29 +548,7 @@ const [mokamTransactionFilter, setMokamTransactionFilter] = useState("ALL");
 // AUTO LOAD MOKAM ACCOUNTS
 // ======================================
 
-useEffect(() => {
-  if (authChecking || !adminUser) return;
 
-if (
-  activePage === "Mokam Categories" ||
-  activePage === "Money Received" ||
-  activePage === "Other Expenses"
-) {
-  loadMokamCategories();
-}
-
-if (
-  activePage === "Mokam Accounts Dashboard" ||
-  activePage === "Challan Expenses"
-) {
-  loadMokamChallans();
-}
-
-if (activePage === "Mokam Accounts Dashboard") {
-  loadMokamTransactions();
-}
-
-}, [activePage, authChecking, adminUser]);
 
   useEffect(() => {
 if (authChecking || !adminUser || activePage !== "Dashboard") return;
@@ -39922,6 +39877,54 @@ function renderCustomerModal() {
               </select>
             </Field>
 
+
+          {/* ADDRESS */}
+          <Field label="Address">
+      
+<input
+  style={inputStyle}
+  list="customer-address-suggestions"
+  autoComplete="off"
+  placeholder="ঠিকানা বাংলায় লিখুন"
+  value={customerForm.address || ""}
+  onChange={(e) => {
+    const value = e.target.value;
+
+    if (!isBanglaText(value)) {
+      toast.error("দয়া করে Address বাংলায় লিখুন");
+      return;
+    }
+
+    setCustomerForm((prev) => ({
+      ...prev,
+      address: value,
+    }));
+  }}
+/>
+
+<datalist id="customer-address-suggestions">
+  {[...new Set(
+    customers
+      .map((customer) => (customer.address || "").trim())
+      .filter(Boolean)
+  )].map((address) => (
+    <option key={address} value={address} />
+  ))}
+</datalist>
+
+
+     <datalist id="customer-address-suggestions">
+              {customers.map((customer) => (
+                customer.address ? (
+                  <option
+                    key={customer._id}
+                    value={customer.address}
+                  />
+                ) : null
+              ))}
+            </datalist>
+          </Field>
+
             {/* OPENING BALANCE */}
             <Field label="Opening Balance (৳)">
               <input
@@ -39948,40 +39951,6 @@ function renderCustomerModal() {
             </Field>
           </div>
 
-          {/* ADDRESS */}
-          <Field label="Address">
-            <textarea
-              style={{ ...inputStyle, minHeight: 70 }}
-              list="customer-address-suggestions"
-              autoComplete="off"
-              placeholder="ঠিকানা বাংলায় লিখুন"
-              value={customerForm.address || ""}
-              onChange={(e) => {
-                const value = e.target.value;
-
-                if (!isBanglaText(value)) {
-                  toast.error("দয়া করে Address বাংলায় লিখুন");
-                  return;
-                }
-
-                setCustomerForm((prev) => ({
-                  ...prev,
-                  address: value,
-                }));
-              }}
-            />
-
-            <datalist id="customer-address-suggestions">
-              {customers.map((customer) => (
-                customer.address ? (
-                  <option
-                    key={customer._id}
-                    value={customer.address}
-                  />
-                ) : null
-              ))}
-            </datalist>
-          </Field>
 
           {/* BUTTONS */}
           <div style={modalFooterStyle}>
@@ -40378,6 +40347,119 @@ return (
     },
   }}
 />
+
+{showExitConfirm && (
+  <div
+    className="modal-overlay"
+    style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 999999,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "20px",
+      background: "rgba(15, 23, 42, 0.65)",
+      backdropFilter: "blur(5px)",
+    }}
+  >
+    <div
+      style={{
+        width: "100%",
+        maxWidth: "410px",
+        background: "#ffffff",
+        borderRadius: "18px",
+        padding: "28px",
+        boxShadow: "0 20px 60px rgba(0,0,0,0.22)",
+        textAlign: "center",
+        animation: "fadeIn 0.2s ease",
+      }}
+    >
+      <div
+        style={{
+          width: "64px",
+          height: "64px",
+          borderRadius: "50%",
+          background: "#fff1e6",
+          color: "#f47b20",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          margin: "0 auto 18px",
+        }}
+      >
+        <LogOut size={29} />
+      </div>
+
+      <h2
+        style={{
+          fontSize: "21px",
+          fontWeight: 700,
+          color: "#172554",
+          margin: "0 0 10px",
+        }}
+      >
+        Exit Makkah Traders?
+      </h2>
+
+      <p
+        style={{
+          fontSize: "14px",
+          color: "#64748b",
+          lineHeight: 1.7,
+          margin: "0 0 25px",
+        }}
+      >
+        আপনি কি ERP থেকে বের হতে চান?
+        বের হলে আপনাকে Login পেজে নিয়ে যাওয়া হবে।
+      </p>
+
+      <div
+        style={{
+          display: "flex",
+          gap: "12px",
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowExitConfirm(false)}
+          style={{
+            flex: 1,
+            padding: "12px",
+            borderRadius: "10px",
+            border: "1px solid #e2e8f0",
+            background: "#ffffff",
+            color: "#334155",
+            fontSize: "14px",
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          onClick={handleAdminLogout}
+          style={{
+            flex: 1,
+            padding: "12px",
+            borderRadius: "10px",
+            border: "none",
+            background: "#f47b20",
+            color: "#ffffff",
+            fontSize: "14px",
+            fontWeight: 600,
+            cursor: "pointer",
+            boxShadow: "0 4px 12px rgba(244,123,32,0.25)",
+          }}
+        >
+          Yes, Logout
+        </button>
+      </div>
+    </div>
+  </div>
+)}
 
       {sidebarOpen && (
         <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />

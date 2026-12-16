@@ -1,4 +1,5 @@
 
 allowBuilds:
   core-js: true
+  electron-winstaller: false
   tesseract.js: true

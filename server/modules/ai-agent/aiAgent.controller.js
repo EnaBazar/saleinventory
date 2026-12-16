@@ -517,6 +517,7 @@ export const confirmCustomerPayment = async (req, res) => {
     payment = await CustomerLedger.create({
       customerId: customer._id,
       type: "PAYMENT",
+        aiRequestId: pending.aiRequestId,
       amount,
       debit: 0,
       credit: amount,
@@ -525,11 +526,11 @@ export const confirmCustomerPayment = async (req, res) => {
       reference: "",
       description: "Customer payment received by AI Assistant",
       transactionDate: new Date(),
-      createdBy: {
-        adminId: req.admin.adminId,
-        adminName: req.admin.name,
-        adminUsername: req.admin.username,
-      },
+createdBy: {
+  adminId: req.admin.adminId,
+  name: req.admin.name,
+  username: req.admin.username,
+},
     });
 
     let accountLedger = null;
@@ -597,8 +598,16 @@ export const confirmCustomerPayment = async (req, res) => {
       closingBalance,
       activityLogWarning,
     });
-  } catch (error) {
+   } catch (error) {
     console.error("AI Customer Payment Error:", error);
+
+    if (error.code === 11000 && error.keyPattern?.aiRequestId) {
+      return res.status(409).json({
+        success: false,
+        duplicate: true,
+        message: "এই পেমেন্টটি ইতিমধ্যে সংরক্ষণ করা হয়েছে। দ্বিতীয়বার টাকা জমা হয়নি।",
+      });
+    }
 
     return res.status(500).json({
       success: false,

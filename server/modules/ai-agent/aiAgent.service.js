@@ -283,9 +283,9 @@ if (selectedAccountId && !account) {
   };
 }
   const token = randomUUID();
-
-  pendingCustomerPayments.set(token, {
-    adminId: String(adminId),
+pendingCustomerPayments.set(token, {
+  aiRequestId: token,
+  adminId: String(adminId),
     customerId: String(customer._id),
     customerName: customer.customerName,
     amount,
@@ -452,22 +452,26 @@ if (pendingSelection) {
     });
   }
 
-  const customerStatementIntent =
-    /(হিসাব|স্টেটমেন্ট|লেনদেন|খতিয়ান|বিবরণ|statement|ledger|transaction)/i.test(text) &&
-    /(কাস্টমার|customer|এর|র|হিসাব|লেনদেন)/i.test(text);
-
+const customerStatementIntent =
+  (
+    /(হিসাব|স্টেটমেন্ট|লেনদেন|খতিয়ান|বিবরণ|statement|ledger|transaction|বাকি|বকেয়া|পাওনা)/i.test(text) &&
+    /(কাস্টমার|customer|এর|র|হিসাব|লেনদেন|কাছে|মিয়ার|মিয়ার কাছে)/i.test(text)
+  ) ||
+  /কত টাকা (বাকি|বকেয়া|পাওনা)/i.test(text);
   if (customerStatementIntent) {
-    let customerSearch = text
-      .replace(/^(কাস্টমার|customer)\s*/i, "")
-     
-      .replace(
-        /(আমাকে|দেখাও|দেখতে চাই|দেখিয়ে দাও|দেখুন|সম্পূর্ণ|সব|বিস্তারিত|হিসাব|স্টেটমেন্ট|লেনদেন|খতিয়ান|বিবরণ|statement|ledger|transaction)/gi,
-        " "
-      )
- .replace(/ের\s*$/, "")
-      .replace(/\s+/g, " ")
-      .trim();
-console.log("AI CUSTOMER SEARCH:", JSON.stringify(customerSearch));
+let customerSearch = text
+  .replace(/^(কাস্টমার|customer)\s*/i, "")
+  .replace(
+    /(আমাকে|দেখাও|দেখতে চাই|দেখিয়ে দাও|দেখুন|সম্পূর্ণ|সব|বিস্তারিত|কত টাকা|টাকা|আছে|হয়েছে|হবে|বাকি|বকেয়া|পাওনা|হিসাব|স্টেটমেন্ট|লেনদেন|খতিয়ান|বিবরণ|statement|ledger|transaction)/gi,
+    " "
+  )
+.replace(/কাছে/g, "")
+.replace(/(মিয়া)র/g, "$1")
+  .replace(/[?।,.]/g, " ")
+  .replace(/\s+/g, " ")
+  .trim();
+
+
     const result = await getCustomerStatement({
       search: customerSearch,
     });

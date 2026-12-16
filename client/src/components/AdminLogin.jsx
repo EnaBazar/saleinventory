@@ -3,7 +3,9 @@ import { useState } from "react";
 import { LockKeyhole, User, Eye, EyeOff } from "lucide-react";
 
 export default function AdminLogin({ apiRequest, onLogin }) {
-  const [username, setUsername] = useState("");
+ const [username, setUsername] = useState(
+  () => localStorage.getItem("erp_saved_username") || ""
+);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -104,7 +106,10 @@ export default function AdminLogin({ apiRequest, onLogin }) {
             <input
               type="text"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+onChange={(e) => {
+  setUsername(e.target.value);
+  localStorage.setItem("erp_saved_username", e.target.value);
+}}
               placeholder="Enter username"
               autoComplete="username"
               style={{
@@ -137,7 +142,7 @@ export default function AdminLogin({ apiRequest, onLogin }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password"
-              autoComplete="current-password"
+             autoComplete="new-password"
               style={{
                 width: "100%",
                 border: "none",
