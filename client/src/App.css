@@ -5777,3 +5777,940 @@ body,
     flex-wrap: wrap;
   }
 }
+
+.makkah-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 35%, #263e68 0%, #142644 42%, #071326 100%);
+}
+
+.makkah-loading-screen::before,
+.makkah-loading-screen::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(244, 185, 66, .12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.makkah-loading-screen::before {
+  width: 650px;
+  height: 650px;
+}
+
+.makkah-loading-screen::after {
+  width: 850px;
+  height: 850px;
+}
+
+.makkah-loading-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 550px;
+  padding: 55px 30px 42px;
+  text-align: center;
+  border: 1px solid rgba(244, 185, 66, .3);
+  border-radius: 25px;
+  background: rgba(10, 25, 48, .72);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, .4);
+  backdrop-filter: blur(15px);
+  animation: makkahFadeIn 1s ease;
+}
+
+.makkah-loading-emblem {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 25px;
+}
+
+.makkah-logo-circle {
+  position: relative;
+  width: 105px;
+  height: 105px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fbd47a;
+  border: 2px solid #dba943;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #263f66, #0b1930);
+  box-shadow: 0 0 35px rgba(244, 185, 66, .2);
+  animation: makkahGlow 2s ease-in-out infinite;
+}
+
+.makkah-logo-star {
+  position: absolute;
+  top: -9px;
+  right: 5px;
+  color: #ffe29a;
+  font-size: 23px;
+}
+
+.makkah-brand-name {
+  color: #fff;
+  font-size: clamp(27px, 5vw, 39px);
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+.makkah-brand-name span {
+  color: #f4bd55;
+}
+
+.makkah-brand-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  margin: 15px 0 30px;
+}
+
+.makkah-brand-line span {
+  width: 55px;
+  height: 1px;
+  background: #c99a43;
+}
+
+.makkah-brand-line i {
+  color: #fbd47a;
+  font-size: 11px;
+  font-style: normal;
+  letter-spacing: 3px;
+}
+
+.makkah-loading-message {
+  color: #e2e8f0;
+  font-size: 15px;
+  margin-bottom: 22px;
+}
+
+.makkah-loading-spinner {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 25px;
+  border: 3px solid rgba(255, 255, 255, .15);
+  border-top-color: #f4bd55;
+  border-radius: 50%;
+  animation: makkahSpin .8s linear infinite;
+}
+
+.makkah-loading-progress {
+  width: 85%;
+  height: 5px;
+  margin: 0 auto 22px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .12);
+}
+
+.makkah-loading-progress-bar {
+  width: 35%;
+  height: 100%;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #d58b28, #ffe29a);
+  animation: makkahProgress 1.5s ease-in-out infinite;
+}
+
+.makkah-loading-footer {
+  color: #9eacc1;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+@keyframes makkahSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes makkahProgress {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(300%); }
+}
+
+@keyframes makkahGlow {
+  50% { box-shadow: 0 0 45px rgba(244, 185, 66, .42); }
+}
+
+@keyframes makkahFadeIn {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 600px) {
+  .makkah-loading-card {
+    padding: 40px 18px 32px;
+  }
+
+  .makkah-logo-circle {
+    width: 85px;
+    height: 85px;
+  }
+
+  .makkah-brand-name {
+    letter-spacing: 2px;
+  }
+}
+
+/* ===== MAKKAH TRADERS LOGIN DESIGN ===== */
+
+.makkah-login-screen {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 25px 16px;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 50% 35%, #263e68 0%, #142644 45%, #071326 100%);
+  font-family: Arial, sans-serif;
+}
+
+.makkah-login-decoration {
+  position: absolute;
+  border: 1px solid rgba(244, 185, 66, .12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.makkah-decoration-one {
+  width: 650px;
+  height: 650px;
+}
+
+.makkah-decoration-two {
+  width: 850px;
+  height: 850px;
+}
+
+.makkah-login-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  padding: 38px 35px 28px;
+  box-sizing: border-box;
+  border: 1px solid rgba(244, 185, 66, .35);
+  border-radius: 24px;
+  background: rgba(10, 25, 48, .82);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, .45);
+  backdrop-filter: blur(15px);
+  animation: makkahLoginFade .7s ease;
+}
+
+.makkah-login-brand {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.makkah-login-logo {
+  width: 85px;
+  height: 85px;
+  margin: 0 auto 17px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fbd47a;
+  border: 2px solid #dba943;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #263f66, #0b1930);
+  box-shadow: 0 0 30px rgba(244, 185, 66, .2);
+}
+
+.makkah-login-logo span {
+  position: absolute;
+  top: -9px;
+  right: 2px;
+  color: #ffe29a;
+  font-size: 22px;
+}
+
+.makkah-login-brand h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(25px, 5vw, 32px);
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.makkah-login-brand h1 span {
+  color: #f4bd55;
+}
+
+.makkah-login-brand-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: #fbd47a;
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+.makkah-login-brand-line span {
+  width: 35px;
+  height: 1px;
+  background: #c99a43;
+}
+
+.makkah-login-heading {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.makkah-login-heading h2 {
+  margin: 0 0 8px;
+  color: #fff;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.makkah-login-heading p {
+  margin: 0;
+  color: #aebbd0;
+  font-size: 13px;
+}
+
+.makkah-login-label {
+  display: block;
+  margin: 0 0 9px;
+  color: #f5d58e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.makkah-login-input {
+  height: 51px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  margin-bottom: 21px;
+  border: 1px solid rgba(255, 255, 255, .17);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .07);
+  color: #e6bd6b;
+  transition: .2s ease;
+  box-sizing: border-box;
+}
+
+.makkah-login-input:focus-within {
+  border-color: #e6b957;
+  box-shadow: 0 0 0 3px rgba(230, 185, 87, .12);
+}
+
+.makkah-login-input input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+}
+
+.makkah-login-input input::placeholder {
+  color: #8292aa;
+}
+
+.makkah-password-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: #c5a45f;
+  cursor: pointer;
+}
+
+.makkah-password-toggle:hover {
+  color: #ffe29a;
+}
+
+.makkah-login-error {
+  padding: 12px;
+  margin-bottom: 17px;
+  border: 1px solid rgba(248, 113, 113, .35);
+  border-radius: 9px;
+  background: rgba(220, 38, 38, .13);
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+.makkah-login-button {
+  width: 100%;
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 7px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #c58a2e, #f5d17c, #c58a2e);
+  color: #172033;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: .7px;
+  cursor: pointer;
+  transition: .2s ease;
+  box-shadow: 0 7px 20px rgba(197, 138, 46, .2);
+}
+
+.makkah-login-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(197, 138, 46, .35);
+}
+
+.makkah-login-button:disabled {
+  opacity: .7;
+  cursor: not-allowed;
+}
+
+.makkah-button-spinner {
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(23, 32, 51, .25);
+  border-top-color: #172033;
+  border-radius: 50%;
+  animation: makkahLoginSpin .7s linear infinite;
+}
+
+.makkah-login-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 25px;
+  color: #c5a45f;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.makkah-login-footer {
+  margin-top: 17px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+  color: #8190a7;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+@keyframes makkahLoginSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes makkahLoginFade {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 500px) {
+  .makkah-login-card {
+    padding: 30px 21px 23px;
+    border-radius: 19px;
+  }
+
+  .makkah-login-logo {
+    width: 72px;
+    height: 72px;
+  }
+
+  .makkah-login-heading h2 {
+    font-size: 22px;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+/* =========================================
+   MAKKAH TRADERS - PREMIUM NAVY SIDEBAR
+========================================= */
+
+.sidebar {
+  background: linear-gradient(180deg, #142744 0%, #09182d 100%) !important;
+  color: #e8edf5 !important;
+  border-right: 1px solid rgba(244, 189, 85, 0.25) !important;
+  box-shadow: 8px 0 30px rgba(0, 0, 0, 0.18);
+}
+
+/* BRAND */
+.sidebar .brand {
+  padding: 22px 18px !important;
+  border-bottom: 1px solid rgba(244, 189, 85, 0.2);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sidebar .brand-logo {
+  background: linear-gradient(145deg, #f8d77e, #dba43e) !important;
+  color: #142744 !important;
+  border: 1px solid #ffe7a6;
+  border-radius: 13px !important;
+  font-weight: 900;
+  box-shadow: 0 5px 18px rgba(219, 164, 62, 0.2);
+}
+
+.sidebar .brand-text h2 {
+  color: #ffffff !important;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.sidebar .brand-text span {
+  color: #e5bd68 !important;
+}
+
+/* MENU GROUP HEADING */
+.sidebar .nav-heading {
+  color: #d9b96f !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 1.5px;
+  padding: 13px 15px 7px !important;
+}
+
+/* MENU ITEM */
+.sidebar .nav-item {
+  color: #cbd5e1 !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  margin: 3px 10px !important;
+  padding: 11px 13px !important;
+  width: calc(100% - 20px);
+  background: transparent !important;
+  transition: all 0.2s ease;
+}
+
+.sidebar .nav-item svg {
+  color: #b6c3d5;
+  flex-shrink: 0;
+}
+
+.sidebar .nav-item:hover {
+  color: #ffffff !important;
+  background: rgba(244, 189, 85, 0.10) !important;
+  border-color: rgba(244, 189, 85, 0.18) !important;
+}
+
+.sidebar .nav-item:hover svg {
+  color: #f4bd55;
+}
+
+/* ACTIVE MENU */
+.sidebar .nav-item.active {
+  color: #ffe4a1 !important;
+  background: linear-gradient(
+    100deg,
+    rgba(219, 164, 62, 0.25),
+    rgba(219, 164, 62, 0.08)
+  ) !important;
+  border: 1px solid rgba(244, 189, 85, 0.4) !important;
+  box-shadow: inset 3px 0 0 #e5b653;
+  font-weight: 700;
+}
+
+.sidebar .nav-item.active svg {
+  color: #f4bd55 !important;
+}
+
+/* PRODUCT COUNT */
+.sidebar .nav-count {
+  color: #142744 !important;
+  background: linear-gradient(135deg, #f8d77e, #dba43e) !important;
+  border-radius: 20px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* SUBMENU */
+.sidebar .submenu-container {
+  border-left: 2px solid rgba(244, 189, 85, 0.35) !important;
+}
+
+.sidebar .submenu-container .nav-item {
+  color: #aebdd1 !important;
+  font-size: 12px !important;
+  padding-top: 9px !important;
+  padding-bottom: 9px !important;
+}
+
+.sidebar .submenu-container .nav-item.active {
+  color: #ffe4a1 !important;
+  background: rgba(219, 164, 62, 0.15) !important;
+}
+
+/* SIDEBAR BOTTOM */
+.sidebar .sidebar-bottom {
+  padding: 14px 10px !important;
+  border-top: 1px solid rgba(244, 189, 85, 0.2);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.sidebar .professional-logout {
+  color: #ffd5d5 !important;
+  background: rgba(185, 28, 28, 0.12) !important;
+  border: 1px solid rgba(248, 113, 113, 0.2) !important;
+}
+
+.sidebar .professional-logout:hover {
+  background: rgba(185, 28, 28, 0.25) !important;
+  border-color: rgba(248, 113, 113, 0.5) !important;
+}
+
+.sidebar .professional-logout svg {
+  color: #ffaaaa !important;
+}
+
+.sidebar .logout-arrow {
+  color: #e5bd68 !important;
+}
+
+/* MOBILE CLOSE BUTTON */
+.sidebar .mobile-close {
+  color: #f4bd55 !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(244, 189, 85, 0.2) !important;
+  border-radius: 8px;
+}
+
+/* SCROLLBAR */
+.sidebar .navigation::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar .navigation::-webkit-scrollbar-thumb {
+  background: rgba(244, 189, 85, 0.35);
+  border-radius: 10px;
+}
+
+.sidebar .navigation::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* MOBILE RESPONSIVE */
+@media (max-width: 768px) {
+  .sidebar {
+    box-shadow: 15px 0 45px rgba(0, 0, 0, 0.4);
+  }
+
+  .sidebar-overlay {
+    background: rgba(3, 10, 22, 0.7) !important;
+    backdrop-filter: blur(3px);
+  }
+}
+
+
+
+
+
+
+
+
+/* =========================================
+   MAKKAH TRADERS - PREMIUM TOPBAR
+========================================= */
+
+.topbar {
+  position: relative;
+  z-index: 100;
+  min-height: 78px;
+  padding: 12px 25px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: linear-gradient(100deg, #142744, #0b1a30) !important;
+  border-bottom: 1px solid rgba(244, 189, 85, 0.3) !important;
+  box-shadow: 0 5px 22px rgba(0, 0, 0, 0.16);
+}
+
+/* PAGE TITLE */
+.topbar-left h1 {
+  margin: 0;
+  color: #ffffff !important;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.topbar-left p {
+  margin: 5px 0 0;
+  color: #c0cad9 !important;
+  font-size: 12px;
+}
+
+/* MENU BUTTON */
+.topbar .menu-toggle {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f4bd55 !important;
+  background: rgba(244, 189, 85, 0.1) !important;
+  border: 1px solid rgba(244, 189, 85, 0.3) !important;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.topbar .menu-toggle:hover {
+  background: rgba(244, 189, 85, 0.2) !important;
+}
+
+/* RIGHT AREA */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 15px;
+}
+
+/* GLOBAL SEARCH */
+.topbar .global-search-box {
+  position: relative;
+  min-width: 230px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: #e5bd68 !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(244, 189, 85, 0.25) !important;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.topbar .global-search-box:focus-within {
+  border-color: #e5bd68 !important;
+  box-shadow: 0 0 0 3px rgba(244, 189, 85, 0.1);
+}
+
+.topbar .global-search-box input {
+  width: 100%;
+  min-width: 0;
+  color: #ffffff !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  font-size: 13px;
+}
+
+.topbar .global-search-box input::placeholder {
+  color: #aab8cc !important;
+}
+
+.topbar .global-search-box kbd {
+  padding: 3px 6px;
+  color: #e5bd68;
+  background: rgba(244, 189, 85, 0.1);
+  border: 1px solid rgba(244, 189, 85, 0.2);
+  border-radius: 5px;
+  font-size: 9px;
+}
+
+/* SEARCH DROPDOWN */
+.topbar .global-search-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  max-height: 350px;
+  overflow-y: auto;
+  padding: 7px;
+  background: #10233e !important;
+  border: 1px solid rgba(244, 189, 85, 0.3) !important;
+  border-radius: 12px;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.35);
+}
+
+.topbar .global-search-result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  color: #e2e8f0 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topbar .global-search-result:hover,
+.topbar .global-search-result.selected {
+  background: rgba(244, 189, 85, 0.12) !important;
+  border-color: rgba(244, 189, 85, 0.2) !important;
+}
+
+.topbar .global-search-result-icon {
+  color: #e5bd68;
+}
+
+.topbar .global-search-result-info strong {
+  display: block;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.topbar .global-search-result-info small {
+  display: block;
+  margin-top: 3px;
+  color: #aab8cc;
+  font-size: 10px;
+}
+
+.topbar .global-search-empty {
+  padding: 15px;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* NOTIFICATION */
+.topbar .icon-button.notification {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f4bd55 !important;
+  background: rgba(244, 189, 85, 0.09) !important;
+  border: 1px solid rgba(244, 189, 85, 0.22) !important;
+  border-radius: 10px;
+}
+
+.topbar .icon-button.notification > span {
+  background: #f4bd55 !important;
+  border: 2px solid #142744;
+}
+
+/* PROFILE */
+.topbar .profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 9px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(244, 189, 85, 0.2);
+  border-radius: 12px;
+}
+
+.topbar .profile-avatar {
+  width: 37px;
+  height: 37px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #142744 !important;
+  background: linear-gradient(135deg, #f8d77e, #dba43e) !important;
+  border-radius: 50%;
+  font-weight: 900;
+}
+
+.topbar .profile-info strong {
+  display: block;
+  color: #ffffff !important;
+  font-size: 12px;
+}
+
+.topbar .profile-info span {
+  display: block;
+  margin-top: 3px;
+  color: #e5bd68 !important;
+  font-size: 10px;
+}
+
+/* LOGOUT BUTTON */
+.topbar .topbar-logout {
+  width: 33px;
+  height: 33px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffb4b4 !important;
+  background: rgba(185, 28, 28, 0.15) !important;
+  border: 1px solid rgba(248, 113, 113, 0.25) !important;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.topbar .topbar-logout:hover {
+  background: rgba(185, 28, 28, 0.3) !important;
+}
+
+/* RESPONSIVE */
+@media (max-width: 900px) {
+  .topbar {
+    padding: 12px 15px !important;
+    flex-wrap: wrap;
+  }
+
+  .topbar-right {
+    gap: 9px;
+  }
+
+  .topbar .global-search-box {
+    min-width: 180px;
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    gap: 10px;
+  }
+
+  .topbar-left h1 {
+    font-size: 17px;
+  }
+
+  .topbar-left p {
+    font-size: 10px;
+  }
+
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .topbar .global-search-box {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar .profile-info {
+    display: none;
+  }
+}

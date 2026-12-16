@@ -1,11 +1,18 @@
 
 import { useState } from "react";
-import { LockKeyhole, User, Eye, EyeOff } from "lucide-react";
+import {
+  LockKeyhole,
+  User,
+  Eye,
+  EyeOff,
+  ShoppingCart,
+  ShieldCheck,
+} from "lucide-react";
 
 export default function AdminLogin({ apiRequest, onLogin }) {
- const [username, setUsername] = useState(
-  () => localStorage.getItem("erp_saved_username") || ""
-);
+  const [username, setUsername] = useState(
+    () => localStorage.getItem("erp_saved_username") || ""
+  );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -30,7 +37,8 @@ export default function AdminLogin({ apiRequest, onLogin }) {
           password,
         }),
       });
-localStorage.setItem("erp_saved_username", username.trim());
+
+      localStorage.setItem("erp_saved_username", username.trim());
       onLogin(result.data.admin);
     } catch (err) {
       setError(err.message || "Login করা যায়নি");
@@ -40,102 +48,47 @@ localStorage.setItem("erp_saved_username", username.trim());
   }
 
   return (
-    <div style={{
-      minHeight: "100vh",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      background: "#f3f5f9",
-      padding: 20,
-      fontFamily: "Arial, sans-serif",
-    }}>
-      <div style={{
-        width: "100%",
-        maxWidth: 420,
-        background: "#fff",
-        borderRadius: 16,
-        padding: 32,
-        boxShadow: "0 10px 40px rgba(0,0,0,0.08)",
-      }}>
-        <div style={{
-          width: 60,
-          height: 60,
-          borderRadius: 16,
-          background: "#eef2ff",
-          color: "#4f46e5",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          margin: "0 auto 20px",
-        }}>
-          <LockKeyhole size={30} />
+    <div className="makkah-login-screen">
+      <div className="makkah-login-decoration makkah-decoration-one" />
+      <div className="makkah-login-decoration makkah-decoration-two" />
+
+      <div className="makkah-login-card">
+        <div className="makkah-login-heading">
+          <h2>Welcome Back!</h2>
+          <p>Sign in to access your business dashboard</p>
         </div>
 
-        <h2 style={{
-          textAlign: "center",
-          margin: "0 0 8px",
-          color: "#172033",
-        }}>
-          Admin Login
-        </h2>
-
-        <p style={{
-          textAlign: "center",
-          color: "#7b8494",
-          marginBottom: 28,
-        }}>
-          Sign in to access your Makkah Traders Dashboard
-        </p>
-
         <form onSubmit={handleLogin}>
-          <label style={{ fontWeight: 600, fontSize: 14 }}>
+
+          <label className="makkah-login-label">
             Username
           </label>
 
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            border: "1px solid #dce1e9",
-            borderRadius: 9,
-            padding: "0 12px",
-            marginTop: 8,
-            marginBottom: 18,
-          }}>
-            <User size={18} color="#8791a2" />
-
+          <div className="makkah-login-input">
+            <User size={19} />
             <input
               type="text"
               value={username}
-onChange={(e) => {
-  setUsername(e.target.value);
-  localStorage.setItem("erp_saved_username", e.target.value);
-}}
-              placeholder="Enter username"
-              autoComplete="username"
-              style={{
-                width: "100%",
-                border: "none",
-                outline: "none",
-                padding: 13,
-                fontSize: 15,
+              onChange={(e) => {
+                setUsername(e.target.value);
+                localStorage.setItem(
+                  "erp_saved_username",
+                  e.target.value
+                );
               }}
+              placeholder="Enter your username"
+              autoComplete="username"
             />
           </div>
 
-          <label style={{ fontWeight: 600, fontSize: 14 }}>
+          <label className="makkah-login-label">
             Password
           </label>
 
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            border: "1px solid #dce1e9",
-            borderRadius: 9,
-            padding: "0 12px",
-            marginTop: 8,
-            marginBottom: 18,
-          }}>
-            <LockKeyhole size={18} color="#8791a2" />
+          <div className="makkah-login-input">
+           
+
+            <LockKeyhole size={19}/>
 
             <input
               type={showPassword ? "text" : "password"}
@@ -152,29 +105,14 @@ onChange={(e) => {
               }}
             />
 
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              style={{
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                color: "#8791a2",
-              }}
-            >
-              {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-            </button>
+
+
+
+          
           </div>
 
           {error && (
-            <div style={{
-              color: "#dc2626",
-              background: "#fef2f2",
-              padding: 11,
-              borderRadius: 8,
-              fontSize: 13,
-              marginBottom: 16,
-            }}>
+            <div className="makkah-login-error">
               {error}
             </div>
           )}
@@ -182,31 +120,31 @@ onChange={(e) => {
           <button
             type="submit"
             disabled={loading}
-            style={{
-              width: "100%",
-              padding: 14,
-              border: "none",
-              borderRadius: 9,
-              background: loading ? "#818cf8" : "#4f46e5",
-              color: "#fff",
-              fontSize: 15,
-              fontWeight: 600,
-              cursor: loading ? "not-allowed" : "pointer",
-            }}
+            className="makkah-login-button"
           >
-            {loading ? "Logging in..." : "Login to Dashboard"}
+            {loading ? (
+              <>
+                <span className="makkah-button-spinner" />
+                Signing In...
+              </>
+            ) : (
+              <>
+                <LockKeyhole size={18} />
+                LOGIN TO DASHBOARD
+              </>
+            )}
           </button>
         </form>
 
-        <p style={{
-          textAlign: "center",
-          color: "#9aa2af",
-          fontSize: 12,
-          marginTop: 25,
-          marginBottom: 0,
-        }}>
-          Secure Makkah Traders Admin Access
-        </p>
+        <div className="makkah-login-security">
+          <ShieldCheck size={17} />
+          <span>SECURE ADMIN ACCESS</span>
+        </div>
+
+        <div className="makkah-login-footer">
+          MAKKAH TRADERS • BUSINESS MANAGEMENT SYSTEM
+        </div>
+
       </div>
     </div>
   );

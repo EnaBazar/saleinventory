@@ -1342,7 +1342,11 @@ useEffect(() => {
       }
     } finally {
       if (isMounted) {
-        setAuthChecking(false);
+     setTimeout(() => {
+  if (isMounted) {
+    setAuthChecking(false);
+  }
+}, 2000);
       }
     }
   }
@@ -41330,9 +41334,49 @@ function renderManagerManagement() {
   );
 }
 
+
 if (authChecking) {
-  return <div>Checking Admin Login...</div>;
+  return (
+    <div className="makkah-loading-screen">
+      <div className="makkah-loading-card">
+
+        <div className="makkah-loading-emblem">
+          <div className="makkah-logo-circle">
+            <ShoppingCart size={48} strokeWidth={1.8} />
+            <span className="makkah-logo-star">✦</span>
+          </div>
+        </div>
+
+        <div className="makkah-brand-name">
+          MAKKAH <span>TRADERS</span>
+        </div>
+
+        <div className="makkah-brand-line">
+          <span></span>
+          <i>UNIVERSAL ERP</i>
+          <span></span>
+        </div>
+
+        <p className="makkah-loading-message">
+          Preparing Your Business
+        </p>
+
+        <div className="makkah-loading-spinner"></div>
+
+        <div className="makkah-loading-progress">
+          <div className="makkah-loading-progress-bar"></div>
+        </div>
+
+        <div className="makkah-loading-footer">
+          SECURE BUSINESS MANAGEMENT SYSTEM
+        </div>
+
+      </div>
+    </div>
+  );
 }
+
+
 
 if (!adminUser) {
   return (
