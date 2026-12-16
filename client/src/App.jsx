@@ -16,6 +16,9 @@ Download,
 FileText,
 ChartNoAxesColumn,
 Pencil,
+  Info,
+    Check,
+      Layers,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -15666,6 +15669,7 @@ function renderProducts() {
 }
 
 
+
 const renderCategories = () => {
   const totalSubcategories = categories.reduce(
     (total, category) =>
@@ -15674,310 +15678,842 @@ const renderCategories = () => {
     0
   );
 
-  return (
-    <div className="category-page">
+  const activeCategories = categories.filter(
+    (category) => category.isActive !== false
+  ).length;
 
-      {/* Header */}
-      <div className="category-hero">
+  const banglaInput = (value, label, setter) => {
+    if (value.trim() && !isBanglaText(value)) {
+      toast.error(`দয়া করে ${label} বাংলায় লিখুন`);
+      return;
+    }
+
+    setter(value);
+  };
+
+  const inputStyleProfessional = {
+    width: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    padding: "11px 13px",
+    border: "1px solid #cbd5e1",
+    borderRadius: 9,
+    background: "#ffffff",
+    color: "#172554",
+    fontSize: 13,
+    outline: "none",
+  };
+
+  const gridStyle = {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+    gap: 15,
+  };
+
+  const panelStyle = {
+    background: "#ffffff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 14,
+    padding: 20,
+    marginBottom: 20,
+    boxShadow: "0 3px 12px rgba(15,23,42,0.035)",
+  };
+
+  const labelStyle = {
+    display: "block",
+    fontSize: 12,
+    fontWeight: 700,
+    color: "#475569",
+    marginBottom: 7,
+  };
+
+  const headingStyle = {
+    margin: 0,
+    fontSize: 15,
+    fontWeight: 800,
+    color: "#172554",
+  };
+
+  const descriptionStyle = {
+    margin: "5px 0 0",
+    fontSize: 12,
+    color: "#64748b",
+  };
+
+  return (
+    <div
+      style={{
+        padding: 18,
+        background: "#f8fafc",
+        minHeight: "100%",
+        color: "#172554",
+      }}
+    >
+      {/* PAGE HEADER */}
+      <div
+        style={{
+          background: "linear-gradient(135deg, #172554, #1e40af)",
+          borderRadius: 15,
+          padding: "22px 24px",
+          marginBottom: 20,
+          color: "#ffffff",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 15,
+          flexWrap: "wrap",
+          boxShadow: "0 8px 22px rgba(23,37,84,0.15)",
+        }}
+      >
         <div>
-          <h2>Category Management</h2>
-          <p>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 11,
+              marginBottom: 7,
+            }}
+          >
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 11,
+                background: "rgba(255,255,255,0.14)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Package size={23} />
+            </div>
+
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>
+              Category Management
+            </h2>
+          </div>
+
+          <p
+            style={{
+              margin: 0,
+              color: "#dbeafe",
+              fontSize: 12,
+            }}
+          >
             Manage product categories and subcategories in one place.
           </p>
         </div>
+
+        <div
+          style={{
+            background: "rgba(255,255,255,0.12)",
+            padding: "9px 13px",
+            borderRadius: 9,
+            fontSize: 12,
+            fontWeight: 700,
+            border: "1px solid rgba(255,255,255,0.18)",
+          }}
+        >
+          Product Organization
+        </div>
       </div>
 
-      {/* Statistics */}
-      <div className="category-stats">
-        <div className="category-stat">
-          <span>Total Categories</span>
-          <strong>{categories.length}</strong>
-        </div>
-
-        <div className="category-stat">
-          <span>Total Subcategories</span>
-          <strong>{totalSubcategories}</strong>
-        </div>
-      </div>
-
-      {/* Add Category */}
-      <div className="category-panel">
-        <div className="category-panel-header">
-          <div>
-            <h3>Add New Category</h3>
-            <p>First select or enter a product name, then add its category.</p>
-          </div>
-        </div>
-
-        <div className="category-form-grid">
-          <div className="category-field">
-            <label>Product Name</label>
-            <input
-              type="text"
-              placeholder="Example: Onion"
-              value={categoryForm.productName}
-              onChange={(e) =>
-                setCategoryForm({
-                  ...categoryForm,
-                  productName: e.target.value,
-                })
-              }
-            />
-          </div>
-
-          <div className="category-field">
-            <label>Category Name</label>
-            <input
-              type="text"
-              placeholder="Example: Deshi Onion"
-              value={categoryForm.categoryName}
-              onChange={(e) =>
-                setCategoryForm({
-                  ...categoryForm,
-                  categoryName: e.target.value,
-                })
-              }
-            />
-          </div>
-
-          <button
-            type="button"
-            className="category-primary-btn"
-            onClick={saveCategory}
+      {/* STATISTICS */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
+          gap: 13,
+          marginBottom: 20,
+        }}
+      >
+        {[
+          {
+            label: "Total Categories",
+            value: categories.length,
+            icon: <Package size={20} />,
+            color: "#2563eb",
+            bg: "#eff6ff",
+          },
+          {
+            label: "Active Categories",
+            value: activeCategories,
+            icon: <Check size={20} />,
+            color: "#15803d",
+            bg: "#f0fdf4",
+          },
+          {
+            label: "Total Subcategories",
+            value: totalSubcategories,
+            icon: <Layers size={20} />,
+            color: "#c2410c",
+            bg: "#fff7ed",
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            style={{
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+              borderRadius: 12,
+              padding: 17,
+              display: "flex",
+              alignItems: "center",
+              gap: 13,
+              boxShadow: "0 3px 10px rgba(15,23,42,0.035)",
+            }}
           >
-            <Plus size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />
-            Add Category
-          </button>
+            <div
+              style={{
+                width: 43,
+                height: 43,
+                flexShrink: 0,
+                borderRadius: 11,
+                background: item.bg,
+                color: item.color,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {item.icon}
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: "#64748b", fontWeight: 600 }}>
+                {item.label}
+              </div>
+
+              <strong style={{ fontSize: 22, color: "#172554" }}>
+                {item.value}
+              </strong>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ADD CATEGORY */}
+      <div style={panelStyle}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 11,
+            marginBottom: 20,
+            paddingBottom: 15,
+            borderBottom: "1px solid #e2e8f0",
+          }}
+        >
+          <div
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 10,
+              background: "#fff7ed",
+              color: "#f47b20",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Plus size={21} />
+          </div>
+
+          <div>
+            <h3 style={headingStyle}>Add New Category</h3>
+            <p style={descriptionStyle}>
+              First enter the product name, then add its category.
+            </p>
+          </div>
+        </div>
+
+        <div style={gridStyle}>
+          <div>
+            <label style={labelStyle}>Product Name</label>
+
+            <input
+              type="text"
+              style={inputStyleProfessional}
+              placeholder="পণ্যের নাম বাংলায় লিখুন"
+              value={categoryForm.productName || ""}
+              onChange={(e) =>
+                banglaInput(
+                  e.target.value,
+                  "Product Name",
+                  (value) =>
+                    setCategoryForm((prev) => ({
+                      ...prev,
+                      productName: value,
+                    }))
+                )
+              }
+            />
+          </div>
+
+          <div>
+            <label style={labelStyle}>Category Name</label>
+
+            <input
+              type="text"
+              style={inputStyleProfessional}
+              placeholder="ক্যাটাগরির নাম বাংলায় লিখুন"
+              value={categoryForm.categoryName || ""}
+              onChange={(e) =>
+                banglaInput(
+                  e.target.value,
+                  "Category Name",
+                  (value) =>
+                    setCategoryForm((prev) => ({
+                      ...prev,
+                      categoryName: value,
+                    }))
+                )
+              }
+            />
+          </div>
+
+          <div style={{ display: "flex", alignItems: "flex-end" }}>
+            <button
+              type="button"
+              className="category-primary-btn"
+              onClick={saveCategory}
+              style={{
+                width: "100%",
+                minHeight: 42,
+                border: "none",
+                borderRadius: 9,
+                background: "#f47b20",
+                color: "#ffffff",
+                fontSize: 13,
+                fontWeight: 750,
+                cursor: "pointer",
+                boxShadow: "0 4px 10px rgba(244,123,32,0.18)",
+              }}
+            >
+              <Plus
+                size={16}
+                style={{ verticalAlign: "middle", marginRight: 6 }}
+              />
+              Add Category
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Category List */}
-      <div className="category-panel">
-        <div className="category-panel-header">
+      {/* CATEGORY LIST */}
+      <div style={panelStyle}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 10,
+            paddingBottom: 15,
+            borderBottom: "1px solid #e2e8f0",
+            marginBottom: 17,
+          }}
+        >
           <div>
-            <h3>Category List</h3>
-            <p>All your products and their categories.</p>
+            <h3 style={headingStyle}>Category List</h3>
+            <p style={descriptionStyle}>
+              View and manage all product categories and subcategories.
+            </p>
           </div>
+
+          <span
+            style={{
+              padding: "7px 12px",
+              borderRadius: 20,
+              background: "#eff6ff",
+              color: "#1d4ed8",
+              fontSize: 11,
+              fontWeight: 750,
+            }}
+          >
+            {categories.length} Categories
+          </span>
         </div>
 
         {categoryLoading ? (
-          <div className="category-empty">
+          <div
+            style={{
+              padding: 35,
+              textAlign: "center",
+              color: "#64748b",
+              fontSize: 13,
+            }}
+          >
             Loading categories...
           </div>
         ) : categories.length === 0 ? (
-          <div className="category-empty">
+          <div
+            style={{
+              padding: 35,
+              textAlign: "center",
+              background: "#f8fafc",
+              borderRadius: 11,
+              color: "#64748b",
+              fontSize: 13,
+            }}
+          >
             No categories found. Add your first category above.
           </div>
         ) : (
-          <div className="category-list">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))",
+              gap: 15,
+            }}
+          >
             {categories.map((category) => (
-              <div className="category-card" key={category._id}>
-
-
-{editingCategoryId === category._id && (
-  <div className="category-edit-form">
-    <h4>Edit Category</h4>
-
-    <div className="category-form-grid">
-      <div className="category-field">
-        <label>Product Name</label>
-        <input
-          value={editingCategoryProduct}
-          onChange={(e) =>
-            setEditingCategoryProduct(e.target.value)
-          }
-        />
-      </div>
-
-      <div className="category-field">
-        <label>Category Name</label>
-        <input
-          value={editingCategoryName}
-          onChange={(e) =>
-            setEditingCategoryName(e.target.value)
-          }
-        />
-      </div>
-
-      <button
-        type="button"
-        className="category-primary-btn"
-        onClick={() => updateCategory(category._id)}
-      >
-        Save Changes
-      </button>
-
-      <button
-        type="button"
-        onClick={() => {
-          setEditingCategoryId(null);
-          setEditingCategoryName("");
-          setEditingCategoryProduct("");
-        }}
-      >
-        Cancel
-      </button>
-    </div>
-  </div>
-)}
-
-
-
-
-                <div className="category-card-top">
-                  <div>
-                    <span className="category-product-name">
-                      {category.productName}
-                    </span>
-
-                    <h4>{category.categoryName}</h4>
-                  </div>
-
-                
-<div className="category-actions">
-  <button
-    type="button"
-    className="category-edit-btn"
-    onClick={() => {
-      setEditingCategoryId(category._id);
-      setEditingCategoryProduct(category.productName);
-      setEditingCategoryName(category.categoryName);
-    }}
-  >
-    Edit
-  </button>
-
-  <button
-    type="button"
-    className="category-danger-btn"
-    onClick={() => deactivateCategory(category._id)}
-  >
-    <Trash2
-      size={13}
-      style={{ verticalAlign: "middle", marginRight: 4 }}
-    />
-    Deactivate
-  </button>
-</div>
-
-
-
-                </div>
-
-                {/* Subcategories */}
-                <div className="subcategory-section">
-                  <span className="subcategory-title">
-                    SUBCATEGORIES
-                  </span>
-
-                  
-
-
-<div className="subcategory-tags">
-  {(category.subcategories || [])
-    .filter((sub) => sub.isActive)
-    .map((sub) => (
-      <div className="subcategory-tag" key={sub._id}>
-        {editingSubcategoryId === sub._id ? (
-          <>
-            <input
-              value={editingSubcategoryName}
-              onChange={(e) =>
-                setEditingSubcategoryName(e.target.value)
-              }
-              autoFocus
-            />
-
-            <button
-              type="button"
-              onClick={() =>
-                updateSubcategory(category._id, sub._id)
-              }
-            >
-              Save
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingSubcategoryId(null);
-                setEditingSubcategoryName("");
-              }}
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <span>{sub.name}</span>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingSubcategoryId(sub._id);
-                setEditingSubcategoryName(sub.name);
-              }}
-            >
-              Edit
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                deactivateSubcategory(category._id, sub._id)
-              }
-            >
-              Delete
-            </button>
-          </>
-        )}
-      </div>
-    ))}
-
-  {(category.subcategories || []).filter(
-    (sub) => sub.isActive
-  ).length === 0 && (
-    <span style={{ fontSize: 11, color: "#a0a8b4" }}>
-      No subcategories added yet
-    </span>
-  )}
-</div>
-
-
-
-                  {/* Add Subcategory */}
-                  <div className="subcategory-form">
-                    <input
-                      type="text"
-                      placeholder="Enter new subcategory name..."
-                      value={newSubcategory}
-                      onChange={(e) =>
-                        setNewSubcategory(e.target.value)
-                      }
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => addSubcategory(category._id)}
+              <div
+                key={category._id}
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  background: "#ffffff",
+                  overflow: "hidden",
+                  boxShadow: "0 3px 10px rgba(15,23,42,0.035)",
+                }}
+              >
+                {/* CATEGORY CARD HEADER */}
+                <div
+                  style={{
+                    padding: 16,
+                    background: "#f8fafc",
+                    borderBottom: "1px solid #e2e8f0",
+                  }}
+                >
+                  {editingCategoryId === category._id ? (
+                    <div
+                      style={{
+                        display: "grid",
+                        gap: 12,
+                      }}
                     >
-                      <Plus
-                        size={14}
-                        style={{ verticalAlign: "middle", marginRight: 4 }}
-                      />
-                      Add Subcategory
-                    </button>
-                  </div>
+                      <strong style={{ fontSize: 13, color: "#172554" }}>
+                        Edit Category
+                      </strong>
+
+                      <div>
+                        <label style={labelStyle}>Product Name</label>
+                        <input
+                          style={inputStyleProfessional}
+                          value={editingCategoryProduct}
+                          onChange={(e) =>
+                            banglaInput(
+                              e.target.value,
+                              "Product Name",
+                              setEditingCategoryProduct
+                            )
+                          }
+                          placeholder="পণ্যের নাম বাংলায় লিখুন"
+                        />
+                      </div>
+
+                      <div>
+                        <label style={labelStyle}>Category Name</label>
+                        <input
+                          style={inputStyleProfessional}
+                          value={editingCategoryName}
+                          onChange={(e) =>
+                            banglaInput(
+                              e.target.value,
+                              "Category Name",
+                              setEditingCategoryName
+                            )
+                          }
+                          placeholder="ক্যাটাগরির নাম বাংলায় লিখুন"
+                        />
+                      </div>
+
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button
+                          type="button"
+                          onClick={() => updateCategory(category._id)}
+                          style={{
+                            flex: 1,
+                            padding: 9,
+                            border: "none",
+                            borderRadius: 8,
+                            background: "#f47b20",
+                            color: "#ffffff",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Save Changes
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCategoryId(null);
+                            setEditingCategoryName("");
+                            setEditingCategoryProduct("");
+                          }}
+                          style={{
+                            padding: "9px 15px",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: 8,
+                            background: "#ffffff",
+                            color: "#475569",
+                            cursor: "pointer",
+                            fontWeight: 600,
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            display: "inline-block",
+                            padding: "4px 9px",
+                            borderRadius: 6,
+                            background: "#eff6ff",
+                            color: "#1d4ed8",
+                            fontSize: 11,
+                            fontWeight: 700,
+                            marginBottom: 8,
+                          }}
+                        >
+                          {category.productName}
+                        </div>
+
+                        <h4
+                          style={{
+                            margin: 0,
+                            fontSize: 16,
+                            fontWeight: 800,
+                            color: "#172554",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {category.categoryName}
+                        </h4>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          flexShrink: 0,
+                          gap: 6,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCategoryId(category._id);
+                            setEditingCategoryProduct(category.productName);
+                            setEditingCategoryName(category.categoryName);
+                          }}
+                          style={{
+                            padding: "7px 10px",
+                            border: "1px solid #bfdbfe",
+                            borderRadius: 7,
+                            background: "#eff6ff",
+                            color: "#1d4ed8",
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => deactivateCategory(category._id)}
+                          style={{
+                            padding: "7px 9px",
+                            border: "1px solid #fecaca",
+                            borderRadius: 7,
+                            background: "#fef2f2",
+                            color: "#dc2626",
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Trash2
+                            size={13}
+                            style={{ verticalAlign: "middle", marginRight: 3 }}
+                          />
+                          Deactivate
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
+                {/* SUBCATEGORY SECTION */}
+                <div style={{ padding: 16 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginBottom: 12,
+                    }}
+                  >
+                    <strong
+                      style={{
+                        fontSize: 11,
+                        color: "#475569",
+                        letterSpacing: 0.5,
+                      }}
+                    >
+                      SUBCATEGORIES
+                    </strong>
+
+                    <span
+                      style={{
+                        fontSize: 10,
+                        color: "#64748b",
+                        background: "#f1f5f9",
+                        padding: "4px 8px",
+                        borderRadius: 15,
+                      }}
+                    >
+                      {(category.subcategories || []).filter(
+                        (sub) => sub.isActive
+                      ).length}{" "}
+                      Items
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 8,
+                      marginBottom: 15,
+                    }}
+                  >
+                    {(category.subcategories || [])
+                      .filter((sub) => sub.isActive)
+                      .map((sub) => (
+                        <div
+                          key={sub._id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            gap: 6,
+                            padding: "6px 8px",
+                            border: "1px solid #e2e8f0",
+                            background: "#f8fafc",
+                            borderRadius: 8,
+                            maxWidth: "100%",
+                          }}
+                        >
+                          {editingSubcategoryId === sub._id ? (
+                            <>
+                              <input
+                                autoFocus
+                                value={editingSubcategoryName}
+                                onChange={(e) =>
+                                  banglaInput(
+                                    e.target.value,
+                                    "Subcategory Name",
+                                    setEditingSubcategoryName
+                                  )
+                                }
+                                style={{
+                                  ...inputStyleProfessional,
+                                  width: 145,
+                                  padding: "6px 8px",
+                                }}
+                              />
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSubcategory(category._id, sub._id)
+                                }
+                                style={{
+                                  border: "none",
+                                  borderRadius: 6,
+                                  padding: "6px 8px",
+                                  background: "#dcfce7",
+                                  color: "#15803d",
+                                  cursor: "pointer",
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Save
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSubcategoryId(null);
+                                  setEditingSubcategoryName("");
+                                }}
+                                style={{
+                                  border: "none",
+                                  background: "#f1f5f9",
+                                  color: "#475569",
+                                  borderRadius: 6,
+                                  padding: "6px 8px",
+                                  cursor: "pointer",
+                                  fontSize: 11,
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <span
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  color: "#334155",
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {sub.name}
+                              </span>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSubcategoryId(sub._id);
+                                  setEditingSubcategoryName(sub.name);
+                                }}
+                                style={{
+                                  border: "none",
+                                  background: "#eff6ff",
+                                  color: "#2563eb",
+                                  borderRadius: 5,
+                                  padding: "4px 6px",
+                                  cursor: "pointer",
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Edit
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  deactivateSubcategory(category._id, sub._id)
+                                }
+                                style={{
+                                  border: "none",
+                                  background: "#fef2f2",
+                                  color: "#dc2626",
+                                  borderRadius: 5,
+                                  padding: "4px 6px",
+                                  cursor: "pointer",
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      ))}
+
+                    {(category.subcategories || []).filter(
+                      (sub) => sub.isActive
+                    ).length === 0 && (
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: "#94a3b8",
+                          padding: "5px 0",
+                        }}
+                      >
+                        No subcategories added yet.
+                      </span>
+                    )}
+                  </div>
+
+                  {/* ADD SUBCATEGORY */}
+                  <div
+                    style={{
+                      paddingTop: 13,
+                      borderTop: "1px dashed #cbd5e1",
+                    }}
+                  >
+                    <label style={labelStyle}>Add New Subcategory</label>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <input
+                        type="text"
+                        value={newSubcategory}
+                        onChange={(e) =>
+                          banglaInput(
+                            e.target.value,
+                            "Subcategory Name",
+                            setNewSubcategory
+                          )
+                        }
+                        placeholder="সাবক্যাটাগরির নাম বাংলায় লিখুন"
+                        style={{
+                          ...inputStyleProfessional,
+                          flex: "1 1 180px",
+                        }}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => addSubcategory(category._id)}
+                        style={{
+                          padding: "10px 14px",
+                          border: "none",
+                          borderRadius: 8,
+                          background: "#172554",
+                          color: "#ffffff",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Plus
+                          size={14}
+                          style={{ verticalAlign: "middle", marginRight: 4 }}
+                        />
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
-
     </div>
   );
 };
+
 
 
 function getFilteredLots() {
@@ -39097,250 +39633,511 @@ function renderCustomerDueSummary() {
     </div>
   );
 }
+
+
 function renderProductModal() {
+  const handleBanglaField = (field, value, label) => {
+    if (value.trim() && !isBanglaText(value)) {
+      toast.error(`দয়া করে ${label} বাংলায় লিখুন`);
+      return;
+    }
+
+    setProductForm((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(field === "productName"
+        ? { category: "", subcategory: "" }
+        : {}),
+    }));
+  };
+
+  // Database থেকে Product Name Suggestion
+  const productNameSuggestions = [
+    ...new Set(
+      (products || [])
+        .map((p) => p.productName?.trim())
+        .filter(Boolean)
+    ),
+  ];
+
+  // Database থেকে Brand Suggestion
+  const brandSuggestions = [
+    ...new Set(
+      (products || [])
+        .map((p) => p.brand?.trim())
+        .filter(Boolean)
+    ),
+  ];
+
+  const sectionTitle = {
+    fontSize: 14,
+    fontWeight: 800,
+    color: "#172554",
+    margin: "0 0 5px",
+  };
+
+  const sectionDescription = {
+    fontSize: 12,
+    color: "#64748b",
+    margin: 0,
+  };
+
+  const sectionStyle = {
+    padding: 20,
+    border: "1px solid #e2e8f0",
+    borderRadius: 13,
+    background: "#ffffff",
+    marginBottom: 17,
+  };
+
+  const fieldStyle = {
+    ...inputStyle,
+    width: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    borderRadius: 9,
+    minHeight: 42,
+    border: "1px solid #cbd5e1",
+    background: "#ffffff",
+    fontSize: 13,
+    outline: "none",
+  };
+
+  const gridStyle = {
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
+    gap: 16,
+  };
+
   return (
-    <div style={modalOverlayStyle}>
-      <div style={modalStyle}>
-        <div style={modalHeaderStyle}>
-          <h2 style={{ margin: 0 }}>
-            {editingId ? "Edit Product" : "Add New Product"}
-          </h2>
+    <div
+      style={{
+        ...modalOverlayStyle,
+        padding: 14,
+        overflowY: "auto",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <div
+        style={{
+          ...modalStyle,
+          width: "100%",
+          maxWidth: 850,
+          maxHeight: "94vh",
+          overflowY: "auto",
+          padding: 0,
+          borderRadius: 16,
+          background: "#f8fafc",
+          boxShadow: "0 25px 70px rgba(15,23,42,0.25)",
+          border: "1px solid #e2e8f0",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          style={{
+            padding: "20px 24px",
+            background: "linear-gradient(135deg, #172554, #1e40af)",
+            color: "#ffffff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            position: "sticky",
+            top: 0,
+            zIndex: 5,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 13 }}>
+            <div
+              style={{
+                width: 46,
+                height: 46,
+                flexShrink: 0,
+                borderRadius: 12,
+                background: "rgba(255,255,255,0.14)",
+                border: "1px solid rgba(255,255,255,0.2)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Package size={24} />
+            </div>
+
+            <div>
+              <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>
+                {editingId ? "Edit Product" : "Add New Product"}
+              </h2>
+              <p style={{ margin: "5px 0 0", color: "#dbeafe", fontSize: 12 }}>
+                Manage your product information and inventory settings
+              </p>
+            </div>
+          </div>
 
           <button
-            style={closeButtonStyle}
+            type="button"
             onClick={() => setShowForm(false)}
+            style={{
+              width: 36,
+              height: 36,
+              flexShrink: 0,
+              borderRadius: 9,
+              border: "1px solid rgba(255,255,255,0.3)",
+              background: "rgba(255,255,255,0.12)",
+              color: "#ffffff",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
-            <X />
+            <X size={19} />
           </button>
         </div>
 
         <form onSubmit={saveProduct}>
-          <div style={formGridStyle}>
+          <div style={{ padding: 22 }}>
+            {/* PRODUCT INFORMATION */}
+            <div style={sectionStyle}>
+              <div style={{ marginBottom: 18 }}>
+                <h3 style={sectionTitle}>Product Information</h3>
+                <p style={sectionDescription}>
+                  Enter the product name, category and brand details.
+                </p>
+              </div>
 
-            {/* Product Name */}
-            <Field label="Product Name *">
-              <input
-                style={inputStyle}
-                required
-                value={productForm.productName}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    productName: e.target.value,
-                    category: "",
-                    subcategory: "",
-                  })
-                }
-                placeholder="Example: Onion"
-              />
-            </Field>
+              <div style={gridStyle}>
+                <Field label="Product Name *">
+                  <input
+                    list="product-name-suggestions"
+                    style={fieldStyle}
+                    required
+                    value={productForm.productName || ""}
+                    onChange={(e) =>
+                      handleBanglaField(
+                        "productName",
+                        e.target.value,
+                        "Product Name"
+                      )
+                    }
+                    placeholder="পণ্যের নাম বাংলায় লিখুন"
+                  />
 
-            {/* Category Dropdown */}
-            <Field label="Category *">
-              <select
-                style={inputStyle}
-                required
-                value={productForm.category}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    category: e.target.value,
-                    subcategory: "",
-                  })
-                }
-              >
-                <option value="">Select Category</option>
+                  <datalist id="product-name-suggestions">
+                    {productNameSuggestions.map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                </Field>
 
-                {categories
-                  .filter(
-                    (cat) =>
-                      cat.isActive !== false &&
-                      cat.productName.trim().toLowerCase() ===
-                        productForm.productName.trim().toLowerCase()
-                  )
-                  .map((cat) => (
-                    <option key={cat._id} value={cat.categoryName}>
-                      {cat.categoryName}
-                    </option>
-                  ))}
-              </select>
-            </Field>
+                <Field label="Brand">
+                  <input
+                    list="brand-suggestions"
+                    style={fieldStyle}
+                    value={productForm.brand || ""}
+                    onChange={(e) =>
+                      handleBanglaField("brand", e.target.value, "Brand")
+                    }
+                    placeholder="ব্র্যান্ডের নাম বাংলায় লিখুন"
+                  />
 
-            {/* Subcategory Dropdown */}
-            <Field label="Subcategory">
-              <select
-                style={inputStyle}
-                value={productForm.subcategory}
-                disabled={!productForm.category}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    subcategory: e.target.value,
-                  })
-                }
-              >
-                <option value="">Select Subcategory</option>
+                  <datalist id="brand-suggestions">
+                    {brandSuggestions.map((brand) => (
+                      <option key={brand} value={brand} />
+                    ))}
+                  </datalist>
+                </Field>
 
-                {categories
-                  .filter(
-                    (cat) =>
-                      cat.isActive !== false &&
-                      cat.productName.trim().toLowerCase() ===
-                        productForm.productName.trim().toLowerCase() &&
-                      cat.categoryName === productForm.category
-                  )
-                  .flatMap((cat) =>
-                    (cat.subcategories || [])
-                      .filter((sub) => sub.isActive)
-                      .map((sub) => (
-                        <option key={sub._id} value={sub.name}>
-                          {sub.name}
+                <Field label="Category *">
+                  <select
+                    style={fieldStyle}
+                    required
+                    value={productForm.category}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        category: e.target.value,
+                        subcategory: "",
+                      })
+                    }
+                  >
+                    <option value="">Select Category</option>
+
+                    {categories
+                      .filter(
+                        (cat) =>
+                          cat.isActive !== false &&
+                          cat.productName?.trim().toLowerCase() ===
+                            productForm.productName.trim().toLowerCase()
+                      )
+                      .map((cat) => (
+                        <option key={cat._id} value={cat.categoryName}>
+                          {cat.categoryName}
                         </option>
-                      ))
-                  )}
-              </select>
-            </Field>
+                      ))}
+                  </select>
+                </Field>
 
-            {/* Brand */}
-            <Field label="Brand">
-              <input
-                style={inputStyle}
-                value={productForm.brand}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    brand: e.target.value,
-                  })
-                }
-              />
-            </Field>
+                <Field label="Subcategory">
+                  <select
+                    style={fieldStyle}
+                    value={productForm.subcategory}
+                    disabled={!productForm.category}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        subcategory: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Select Subcategory</option>
 
-            {/* Stock Type */}
-            <Field label="Stock Type">
-              <select
-                style={inputStyle}
-                value={productForm.stockType}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    stockType: e.target.value,
-                  })
-                }
-              >
-                <option value="OWN">Own Stock</option>
-                <option value="COMMISSION">Commission Stock</option>
-              </select>
-            </Field>
+                    {categories
+                      .filter(
+                        (cat) =>
+                          cat.isActive !== false &&
+                          cat.productName?.trim().toLowerCase() ===
+                            productForm.productName.trim().toLowerCase() &&
+                          cat.categoryName === productForm.category
+                      )
+                      .flatMap((cat) =>
+                        (cat.subcategories || [])
+                          .filter((sub) => sub.isActive)
+                          .map((sub) => (
+                            <option key={sub._id} value={sub.name}>
+                              {sub.name}
+                            </option>
+                          ))
+                      )}
+                  </select>
+                </Field>
+              </div>
+            </div>
 
-            {/* Supplier */}
-            <Field label="Supplier">
-              <select
-                style={inputStyle}
-                value={productForm.supplier}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    supplier: e.target.value,
-                  })
-                }
-              >
-                <option value="">No Supplier Selected</option>
+            {/* INVENTORY SETTINGS */}
+            <div style={sectionStyle}>
+              <div style={{ marginBottom: 18 }}>
+                <h3 style={sectionTitle}>Inventory Settings</h3>
+                <p style={sectionDescription}>
+                  Configure stock ownership, supplier and product units.
+                </p>
+              </div>
 
-                {suppliers
-                  .filter((s) => s.isActive !== false)
-                  .map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.supplierName}
-                    </option>
-                  ))}
-              </select>
-            </Field>
+              <div style={gridStyle}>
+                <Field label="Stock Type">
+                  <select
+                    style={fieldStyle}
+                    value={productForm.stockType}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        stockType: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="OWN">Own Stock</option>
+                    <option value="COMMISSION">Commission Stock</option>
+                  </select>
+                </Field>
 
-            {/* Packing Type */}
-            <Field label="Packing Type">
-              <select
-                style={inputStyle}
-                value={productForm.packingType}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    packingType: e.target.value,
-                  })
-                }
-              >
-                <option value="BAG">Bag</option>
-                <option value="LOOSE">Loose</option>
-                <option value="BOX">Box</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </Field>
+                <Field label="Supplier">
+                  <select
+                    style={fieldStyle}
+                    value={productForm.supplier}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        supplier: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">No Supplier Selected</option>
 
-            {/* Unit */}
-            <Field label="Unit">
-              <select
-                style={inputStyle}
-                value={productForm.unit}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    unit: e.target.value,
-                  })
-                }
-              >
-                <option value="KG">KG</option>
-                <option value="GRAM">Gram</option>
-                <option value="TON">Ton</option>
-                <option value="PCS">Pieces</option>
-              </select>
-            </Field>
+                    {suppliers
+                      .filter((s) => s.isActive !== false)
+                      .map((s) => (
+                        <option key={s._id} value={s._id}>
+                          {s.supplierName}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
 
-            {/* Minimum Stock */}
-            <Field label="Minimum Stock (KG)">
-              <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                style={inputStyle}
-                type="number"
-                min="0"
-                step="0.01"
-                value={productForm.minimumStockKg}
-                onChange={(e) =>
-                  setProductForm({
-                    ...productForm,
-                    minimumStockKg: e.target.value,
-                  })
-                }
-              />
-            </Field>
+                <Field label="Packing Type">
+                  <select
+                    style={fieldStyle}
+                    value={productForm.packingType}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        packingType: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="BAG">Bag</option>
+                    <option value="LOOSE">Loose</option>
+                    <option value="BOX">Box</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </Field>
 
+                <Field label="Unit">
+                  <select
+                    style={fieldStyle}
+                    value={productForm.unit}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        unit: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="KG">KG</option>
+                    <option value="GRAM">Gram</option>
+                    <option value="TON">Ton</option>
+                    <option value="PCS">Pieces</option>
+                  </select>
+                </Field>
+              </div>
+            </div>
+
+            {/* STOCK LIMIT */}
+            <div style={sectionStyle}>
+              <div style={{ marginBottom: 16 }}>
+                <h3 style={sectionTitle}>Stock Alert Settings</h3>
+                <p style={sectionDescription}>
+                  Set the minimum stock level for inventory alerts.
+                </p>
+              </div>
+
+              <div style={{ maxWidth: 350 }}>
+                <Field label="Minimum Stock (KG)">
+                  <input
+                    onChangeCapture={handleEnglishNumericInput}
+                    data-numeric-kind="decimal"
+                    inputMode="decimal"
+                    style={fieldStyle}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={productForm.minimumStockKg}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        minimumStockKg: e.target.value,
+                      })
+                    }
+                    placeholder="0.00"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {/* DESCRIPTION */}
+            <div style={sectionStyle}>
+              <div style={{ marginBottom: 14 }}>
+                <h3 style={sectionTitle}>Product Description</h3>
+                <p style={sectionDescription}>
+                  Add additional product details in Bangla.
+                </p>
+              </div>
+
+              <Field label="Description">
+                <textarea
+                  style={{
+                    ...fieldStyle,
+                    minHeight: 95,
+                    resize: "vertical",
+                    padding: 12,
+                  }}
+                  value={productForm.description || ""}
+                  onChange={(e) =>
+                    handleBanglaField(
+                      "description",
+                      e.target.value,
+                      "Description"
+                    )
+                  }
+                  placeholder="পণ্যের বিস্তারিত বিবরণ বাংলায় লিখুন..."
+                />
+              </Field>
+            </div>
+
+            {/* INFORMATION NOTE */}
+            <div
+              style={{
+                display: "flex",
+                gap: 11,
+                alignItems: "flex-start",
+                padding: 14,
+                borderRadius: 11,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                color: "#1e40af",
+                fontSize: 12,
+                lineHeight: 1.7,
+              }}
+            >
+              <Info size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div>
+                <strong>Important Information</strong>
+                <div>
+                  SKU স্বয়ংক্রিয়ভাবে তৈরি হবে। ক্রয়মূল্য Lot Entry-তে এবং
+                  বিক্রয়মূল্য Sales Entry-তে নির্ধারণ করা হবে।
+                  বস্তার নির্দিষ্ট ওজন দিতে হবে না।
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Description */}
-          <Field label="Description">
-            <textarea
-              style={{ ...inputStyle, minHeight: 75 }}
-              value={productForm.description}
-              onChange={(e) =>
-                setProductForm({
-                  ...productForm,
-                  description: e.target.value,
-                })
-              }
-            />
-          </Field>
-
-          <p style={{ fontSize: 12, color: "#7b8494" }}>
-            SKU স্বয়ংক্রিয়ভাবে তৈরি হবে। ক্রয়মূল্য Lot Entry-তে এবং বিক্রয়মূল্য Sales Entry-তে নির্ধারণ করা হবে। বস্তার নির্দিষ্ট ওজন দিতে হবে না।
-          </p>
-
-          <div style={modalFooterStyle}>
+          {/* FOOTER */}
+          <div
+            style={{
+              position: "sticky",
+              bottom: 0,
+              padding: "15px 22px",
+              borderTop: "1px solid #e2e8f0",
+              background: "#ffffff",
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 10,
+              flexWrap: "wrap",
+              zIndex: 5,
+            }}
+          >
             <button
               type="button"
               className="date-button"
               onClick={() => setShowForm(false)}
+              style={{
+                padding: "11px 21px",
+                borderRadius: 9,
+                fontWeight: 600,
+              }}
             >
               Cancel
             </button>
 
-            <button type="submit" className="primary-button">
+            <button
+              type="submit"
+              className="primary-button"
+              style={{
+                padding: "11px 25px",
+                borderRadius: 9,
+                fontWeight: 750,
+                background: "#f47b20",
+                color: "#ffffff",
+                border: "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                cursor: "pointer",
+              }}
+            >
+              <Check size={17} />
               {editingId ? "Update Product" : "Save Product"}
             </button>
           </div>
@@ -39349,6 +40146,8 @@ function renderProductModal() {
     </div>
   );
 }
+
+
 
 function normalizeSupplierName(value) {
   return String(value || "").trim().toLowerCase();

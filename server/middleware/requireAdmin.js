@@ -54,6 +54,11 @@ export default async function requireAdmin(req, res, next) {
       });
     }
 
+await LoginSession.updateOne(
+  { _id: session._id },
+  { $set: { lastActivityAt: new Date() } }
+);
+
     const admin = await Admin.findById(decoded.adminId);
 
     if (!admin || !admin.isActive) {
