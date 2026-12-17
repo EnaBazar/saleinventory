@@ -262,6 +262,12 @@ accountId: {
       default: "",
     },
 
+sourcePendingSaleId: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "PendingSale",
+  default: null,
+},
+
     status: {
       type: String,
       enum: ["DRAFT", "COMPLETED", "CANCELLED"],
@@ -365,6 +371,15 @@ saleSchema.index({ invoiceDate: -1 });
 saleSchema.index({ status: 1 });
 saleSchema.index({ "items.productId": 1 });
 saleSchema.index({ "items.lotId": 1 });
+saleSchema.index(
+  { sourcePendingSaleId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      sourcePendingSaleId: { $type: "objectId" },
+    },
+  }
+);
 
 const Sale = mongoose.model("Sale", saleSchema);
 

@@ -1167,6 +1167,7 @@ useEffect(() => {
     activePage === "Sales Invoice History"
   ) {
     loadSalesInvoices();
+    loadPendingSales();
   }
 }, [activePage]);
 
@@ -1830,7 +1831,9 @@ const [salesDashboardEndDate, setSalesDashboardEndDate] = useState(() =>
 // Sales Invoice Form
 const [showSalesForm, setShowSalesForm] = useState(false);
 const [salesSaving, setSalesSaving] = useState(false);
-
+const [pendingSales, setPendingSales] = useState([]);
+const [pendingSalesLoading, setPendingSalesLoading] = useState(false);
+const [editingPendingSaleId, setEditingPendingSaleId] = useState(null);
 // Customer Autocomplete
 const [salesCustomerSearch, setSalesCustomerSearch] = useState("");
 const [salesCustomerOptions, setSalesCustomerOptions] = useState([]);
@@ -4274,6 +4277,21 @@ async function voidAccountTransaction(transaction) {
 
 // Load Sales Invoice List
 
+
+// Load Pending Sales Invoices
+async function loadPendingSales() {
+  try {
+    setPendingSalesLoading(true);
+
+    const result = await apiRequest("/sales/pending");
+
+    setPendingSales(result.data || []);
+  } catch (error) {
+    toast.error(error.message || "Pending invoices load failed");
+  } finally {
+    setPendingSalesLoading(false);
+  }
+}
 // Load Sales Invoice List
 async function loadSalesInvoices(overrides = {}) {
   try {
@@ -5074,6 +5092,7 @@ paymentReference: "",
 
   setEditingSalesInvoiceId(null);
   setEditingOriginalCustomerId(null);
+  setEditingPendingSaleId(null);
   setEditingSalesPreviousDue(null);
   setEditingOriginalItems([]);
 }
@@ -5218,15 +5237,26 @@ function addSalesItem() {
     },
   ]);
 
+
   setSalesLineForm({
     bags: "",
     weightKg: "",
-    saleRatePerKg,
-    commissionRatePerKg,
-    labourRatePerBag,
+    saleRatePerKg: "",
+    commissionRatePerKg: "",
+    labourRatePerBag: "",
   });
 
+  // Prepare for the next product
+  setSelectedSalesProduct(null);
+  setSalesProductSearch("");
+  setSalesProductOptions([]);
+  setShowSalesProductOptions(false);
+
+  setSelectedSalesLot(null);
+  setSalesAvailableLots([]);
+
   toast.success("Product Invoice-এ যোগ হয়েছে");
+
 }
 
 
@@ -5318,6 +5348,109 @@ const salesTotalPayable = salesPreviousDue + salesGrandTotal;
 const salesPaidAmount = Number(salesForm.paidAmount || 0);
 const salesDueAmount = salesTotalPayable - salesPaidAmount;
 
+
+// ======================================
+// SAVE PENDING SALES INVOICE
+// ======================================
+
+async function savePendingSalesInvoice() {
+  if (!selectedSalesCustomer) {
+    toast.error("আগে Customer নির্বাচন করুন");
+    return;
+  }
+
+  if (salesItems.length === 0) {
+    toast.error("কমপক্ষে একটি Product যোগ করুন");
+    return;
+  }
+
+  if (!salesForm.invoiceDate) {
+    toast.error("Invoice Date দিন");
+    return;
+  }
+
+  const payload = {
+    customerId: selectedSalesCustomer._id,
+     pendingSaleId: editingPendingSaleId || null,
+    customerName: selectedSalesCustomer.customerName || "",
+    companyName: selectedSalesCustomer.companyName || "",
+    customerMobile: selectedSalesCustomer.mobile || "",
+    customerAddress: selectedSalesCustomer.address || "",
+ 
+    invoiceDate: salesForm.invoiceDate,
+
+    items: salesItems.map((item) => ({
+      ...item,
+      bags: Number(item.bags || 0),
+      weightKg: Number(item.weightKg || 0),
+      purchasePricePerKg: Number(item.purchasePricePerKg || 0),
+      saleRatePerKg: Number(item.saleRatePerKg || 0),
+      commissionRatePerKg: Number(item.commissionRatePerKg || 0),
+      labourRatePerBag: Number(item.labourRatePerBag || 0),
+      productTotal: Number(item.productTotal || 0),
+      commissionTotal: Number(item.commissionTotal || 0),
+      labourTotal: Number(item.labourTotal || 0),
+      lineTotal: Number(item.lineTotal || 0),
+    })),
+
+    totalBags: salesItems.reduce(
+      (sum, item) => sum + Number(item.bags || 0), 0
+    ),
+    totalWeightKg: salesItems.reduce(
+      (sum, item) => sum + Number(item.weightKg || 0), 0
+    ),
+    productTotal: salesItems.reduce(
+      (sum, item) => sum + Number(item.productTotal || 0), 0
+    ),
+    commissionTotal: salesItems.reduce(
+      (sum, item) => sum + Number(item.commissionTotal || 0), 0
+    ),
+    labourTotal: salesItems.reduce(
+      (sum, item) => sum + Number(item.labourTotal || 0), 0
+    ),
+
+    otherCost: Number(salesForm.otherCost || 0),
+    discount: Number(salesForm.discount || 0),
+    grandTotal: Number(salesGrandTotal || 0),
+    totalPayable: Number(salesTotalPayable || 0),
+    paidAmount: Number(salesPaidAmount || 0),
+    dueAmount: Number(salesDueAmount || 0),
+
+    paymentMethod: salesForm.paymentMethod || "CASH",
+    accountId: salesForm.accountId || "",
+    paymentReference: salesForm.paymentReference || "",
+    notes: salesForm.notes || "",
+  };
+
+  try {
+    setSalesSaving(true);
+
+    const result = await apiRequest(
+      editingPendingSaleId
+        ? `/sales/pending/${editingPendingSaleId}`
+        : "/sales/pending",
+      {
+        method: editingPendingSaleId ? "PUT" : "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+
+    toast.success(
+      result.message || "Pending Invoice সংরক্ষণ হয়েছে"
+    );
+
+    await loadPendingSales();
+
+    setShowSalesForm(false);
+    resetSalesForm();
+    setEditingPendingSaleId(null);
+  } catch (error) {
+    toast.error(error.message || "Pending Invoice সংরক্ষণ হয়নি");
+  } finally {
+    setSalesSaving(false);
+  }
+}
+
 // ======================================
 // SAVE SALES INVOICE
 // ======================================
@@ -5389,6 +5522,7 @@ async function saveSalesInvoice() {
   // CREATE PAYLOAD
   const payload = {
     customerId: selectedSalesCustomer._id,
+      pendingSaleId: editingPendingSaleId || null,
     invoiceDate: salesForm.invoiceDate,
 
     items: salesItems.map((item) => ({
@@ -5830,8 +5964,9 @@ async function saveSalesInvoice() {
     // RESET AND RELOAD
     setShowSalesForm(false);
     resetSalesForm();
-
+    await loadPendingSales();
     await loadSalesInvoices();
+    
     await loadProducts();
     await loadLots();
     await loadCustomers();
@@ -6113,6 +6248,120 @@ const salesReturnCalculation = (() => {
     remainingDue: Math.max(0, previousDue - amountAdjusted),
   };
 })();
+
+
+async function reopenPendingSalesInvoice(pendingId) {
+  try {
+    toast.loading("Pending Invoice loading...", {
+      id: "pending-sales",
+    });
+
+    const result = await apiRequest(
+      `/sales/pending/${pendingId}`
+    );
+
+    const invoice = result.data;
+
+    if (!invoice || invoice.finalizedSaleId) {
+      throw new Error("এই Pending Invoice আর খোলা যাবে না");
+    }
+
+    const customerId =
+      invoice.customerId?._id || invoice.customerId;
+
+    if (!customerId) {
+      throw new Error("Customer information পাওয়া যায়নি");
+    }
+
+    const customerResult = await apiRequest(
+      `/sales/customers/search?q=${encodeURIComponent(
+        invoice.customerName || invoice.customerMobile || ""
+      )}`
+    );
+
+    const matchedCustomer = (customerResult.data || []).find(
+      (item) => String(item._id) === String(customerId)
+    );
+
+    const selectedCustomer = matchedCustomer || {
+      _id: customerId,
+      customerName: invoice.customerName || "",
+      companyName: invoice.companyName || "",
+      mobile: invoice.customerMobile || "",
+      address: invoice.customerAddress || "",
+    };
+
+    setEditingPendingSaleId(invoice._id);
+    setEditingSalesInvoiceId(null);
+    setEditingOriginalCustomerId(null);
+    setEditingSalesPreviousDue(null);
+    setEditingOriginalItems([]);
+
+    setSelectedSalesCustomer(selectedCustomer);
+
+    setSalesCustomerSearch(
+      `${invoice.customerName || ""}${
+        invoice.customerMobile
+          ? ` - ${invoice.customerMobile}`
+          : ""
+      }`
+    );
+
+    setSalesCustomerOptions([]);
+    setShowSalesCustomerOptions(false);
+
+    const loadedItems = (invoice.items || []).map((item) => ({
+      productId: item.productId?._id || item.productId,
+      productName: item.productName || "",
+      lotId: item.lotId?._id || item.lotId,
+      lotCode: item.lotCode || "",
+      supplierId: item.supplierId?._id || item.supplierId || "",
+      supplierName: item.supplierName || "",
+      stockType: item.stockType || "OWN",
+      bags: Number(item.bags || 0),
+      weightKg: Number(item.weightKg || 0),
+      purchasePricePerKg: Number(item.purchasePricePerKg || 0),
+      saleRatePerKg: Number(item.saleRatePerKg || 0),
+      commissionRatePerKg: Number(item.commissionRatePerKg || 0),
+      labourRatePerBag: Number(item.labourRatePerBag || 0),
+      productTotal: Number(item.productTotal || 0),
+      commissionTotal: Number(item.commissionTotal || 0),
+      labourTotal: Number(item.labourTotal || 0),
+      lineTotal: Number(item.lineTotal || 0),
+    }));
+
+    setSalesItems(loadedItems);
+
+    const dateValue = invoice.invoiceDate
+      ? new Date(invoice.invoiceDate)
+      : new Date();
+
+    setSalesForm({
+      invoiceDate: dateValue.toISOString().split("T")[0],
+      otherCost: String(invoice.otherCost || 0),
+      discount: String(invoice.discount || 0),
+      paidAmount: String(invoice.paidAmount || 0),
+      paymentMethod: invoice.paymentMethod || "CASH",
+      accountId: invoice.accountId || "",
+      paymentReference: invoice.paymentReference || "",
+      notes: invoice.notes || "",
+    });
+
+    setShowSalesDetails(false);
+    setShowSalesForm(true);
+
+    toast.success("Pending Invoice খোলা হয়েছে", {
+      id: "pending-sales",
+    });
+  } catch (error) {
+    console.error("Reopen Pending Invoice Error:", error);
+    toast.error(error.message || "Pending Invoice খোলা যায়নি", {
+      id: "pending-sales",
+    });
+  }
+}
+
+
 
 async function editSalesInvoice(invoiceId) {
   try {
@@ -7015,6 +7264,7 @@ const loadCategories = async () => {
 
 
 useEffect(() => {
+  loadCommissionLots();
   if (activePage === "Products") loadProducts();
   if (activePage === "Suppliers") loadSuppliers();
 if (activePage === "Customer List") {
@@ -22378,18 +22628,17 @@ async function createCommissionInvoice() {
   }
 }
 
-
 function renderSales() {
 const compactInput = {
   ...inputStyle,
   width: "100%",
   minWidth: 0,
-  height: 34,
-  padding: "4px 8px",
-  fontSize: 12,
+  height: 42,
+  padding: "9px 12px",
+  fontSize: 13,
   fontWeight: 500,
   border: "1px solid #cbd5e1",
-  borderRadius: 5,
+  borderRadius: 8,
   boxSizing: "border-box",
   background: "#fff",
   color: "#1e293b",
@@ -22397,34 +22646,64 @@ const compactInput = {
 
 const fieldLabel = {
   display: "block",
-  marginBottom: 4,
-  fontSize: 10,
-  fontWeight: 700,
-  color: "#475569",
-  lineHeight: 1.3,
+  marginBottom: 7,
+  fontSize: 11,
+  fontWeight: 750,
+  color: "#334155",
+  lineHeight: 1.4,
   textTransform: "uppercase",
-  letterSpacing: ".25px",
+  letterSpacing: ".35px",
 };
 
 const sectionStyle = {
-  padding: 12,
+  padding: 17,
   background: "#fff",
-  border: "1px solid #dbe3ed",
-  borderRadius: 7,
-  marginBottom: 10,
-  boxShadow: "0 1px 2px rgba(15,23,42,.03)",
+  border: "1px solid #e2e8f0",
+  borderRadius: 11,
+  marginBottom: 14,
+  boxShadow: "0 3px 12px rgba(15,23,42,.045)",
 };
 
 const sectionHeading = {
-  margin: "0 0 10px",
-  fontSize: 13,
+  margin: "0 0 14px",
+  fontSize: 14,
   fontWeight: 800,
-  color: "#1e293b",
+  color: "#172554",
   display: "flex",
   alignItems: "center",
   gap: 7,
   paddingBottom: 8,
   borderBottom: "1px solid #edf1f5",
+};
+
+// Compact styles used only inside the New/Edit Sales Invoice modal.
+const invoiceCompactInput = {
+  ...compactInput,
+  height: 29,
+  padding: "4px 7px",
+  fontSize: 11,
+  borderRadius: 6,
+};
+const invoiceFieldLabel = {
+  ...fieldLabel,
+  marginBottom: 3,
+  fontSize: 10,
+  lineHeight: 1.15,
+};
+const invoiceSectionStyle = {
+  ...sectionStyle,
+  padding: "6px 8px",
+  borderRadius: 7,
+  marginBottom: 4,
+  minWidth: 0,
+  boxShadow: "0 1px 4px rgba(15,23,42,.035)",
+};
+const invoiceSectionHeading = {
+  ...sectionHeading,
+  margin: "0 0 4px",
+  fontSize: 11,
+  gap: 5,
+  paddingBottom: 4,
 };
 
   const updateSalesFormField = (field, value) => {
@@ -22481,6 +22760,146 @@ return (
       </div>
 
     
+{/* ======================================== */}
+{/* PENDING SALES INVOICES */}
+{/* ======================================== */}
+
+{activePage === "Sales Invoice History" && (
+  <div
+    style={{
+      marginTop: 16,
+      marginBottom: 18,
+      padding: 16,
+      background: "#fff7ed",
+      border: "1px solid #fed7aa",
+      borderRadius: 10,
+    }}
+  >
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: 14,
+        flexWrap: "wrap",
+        gap: 10,
+      }}
+    >
+      <h3 style={{ margin: 0, color: "#9a3412" }}>
+        Pending Sales Invoices ({pendingSales.length})
+      </h3>
+
+      <button
+        type="button"
+        onClick={loadPendingSales}
+        disabled={pendingSalesLoading}
+        className="secondary-button"
+      >
+        {pendingSalesLoading ? "Loading..." : "Refresh"}
+      </button>
+    </div>
+
+    {pendingSalesLoading ? (
+      <p>Loading Pending Invoices...</p>
+    ) : pendingSales.length === 0 ? (
+      <p style={{ color: "#64748b", margin: 0 }}>
+        No Pending Invoices Found.
+      </p>
+    ) : (
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ background: "#ffedd5" }}>
+              <th style={{ padding: 10, textAlign: "left" }}>Customer</th>
+              <th style={{ padding: 10 }}>Date</th>
+              <th style={{ padding: 10 }}>Products</th>
+              <th style={{ padding: 10, textAlign: "right" }}>Total</th>
+              <th style={{ padding: 10 }}>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {pendingSales.map((invoice) => (
+              <tr
+                key={invoice._id}
+                style={{ borderTop: "1px solid #fed7aa" }}
+              >
+                <td style={{ padding: 10 }}>
+                  <strong>{invoice.customerName || "Unknown"}</strong>
+                  <div style={{ fontSize: 11, color: "#64748b" }}>
+                    {invoice.customerMobile || ""}
+                  </div>
+                </td>
+
+                <td style={{ padding: 10, textAlign: "center" }}>
+                  {invoice.invoiceDate
+                    ? new Date(invoice.invoiceDate).toLocaleDateString("en-GB")
+                    : "-"}
+                </td>
+
+                <td style={{ padding: 10, textAlign: "center" }}>
+                  {(invoice.items || []).length}
+                </td>
+
+                <td style={{ padding: 10, textAlign: "right" }}>
+                  ৳{Number(invoice.totalPayable || invoice.grandTotal || 0).toLocaleString("en-BD")}
+                </td>
+
+                <td style={{ padding: 10, textAlign: "center" }}>
+                  <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
+                    <button
+                      type="button"
+                      onClick={() => reopenPendingSalesInvoice(invoice._id)}
+                      style={{
+                        background: "#166534",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: 5,
+                        padding: "7px 10px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Continue
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm("এই Pending Invoice Delete করতে চান?")) return;
+
+                        try {
+                          await apiRequest(`/sales/pending/${invoice._id}`, {
+                            method: "DELETE",
+                          });
+
+                          toast.success("Pending Invoice Deleted");
+                          await loadPendingSales();
+                        } catch (error) {
+                          toast.error(error.message || "Delete failed");
+                        }
+                      }}
+                      style={{
+                        background: "#dc2626",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: 5,
+                        padding: "7px 10px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+)}
+
      
 {/* ======================================== */}
 {/* SALES COLLECTION PAGE */}
@@ -24714,24 +25133,25 @@ const invoiceProfit = (invoice.items || []).reduce(
       }}>
         <div style={{
           ...modalStyle,
-          width: "98vw",
-          maxWidth: 1550,
-          height: "96vh",
-          maxHeight: "96vh",
+          width: "min(96vw, 1180px)",
+          maxWidth: 1180,
+          height: "98vh",
+          maxHeight: "98vh",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
           padding: 0,
-          borderRadius: 10,
+          borderRadius: 14,
           background: "#f8fafc",
+          boxShadow: "0 24px 70px rgba(15,23,42,.28)",
         }}>
 
           {/* MODAL HEADER */}
           <div style={{
             ...modalHeaderStyle,
             flexShrink: 0,
-            padding: "12px 18px",
-            background: "#172554",
+            padding: "7px 14px",
+            background: "linear-gradient(120deg, #172554 0%, #1e3a8a 100%)",
             color: "#fff",
             borderBottom: "3px solid #f97316",
           }}>
@@ -24755,25 +25175,33 @@ const invoiceProfit = (invoice.items || []).reduce(
 
           {/* MODAL BODY */}
           <div style={{
-            padding: "12px 15px",
+            padding: "6px 8px",
             flex: 1,
             minHeight: 0,
             overflowY: "auto",
             overflowX: "hidden",
+            overscrollBehavior: "contain",
             background: "#f1f5f9",
           }}>
 
+            {/* CUSTOMER + PRODUCT: COMPACT TWO-COLUMN ROW */}
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: 6,
+              alignItems: "stretch",
+            }}>
             {/* 01 CUSTOMER INFORMATION */}
-            <div style={sectionStyle}>
-              <h3 style={sectionHeading}>
+            <div style={invoiceSectionStyle}>
+              <h3 style={invoiceSectionHeading}>
                 <span style={{ color: "#f97316" }}>01.</span>
                 Customer Information
               </h3>
 
               <div style={{
                 display: "grid",
-                gridTemplateColumns: "minmax(0, 2.5fr) minmax(180px, 1fr)",
-                gap: 10,
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 6,
                 alignItems: "end",
               }}>
                 
@@ -24782,10 +25210,10 @@ const invoiceProfit = (invoice.items || []).reduce(
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
+    gap: 5,
     marginBottom: 5,
   }}>
-    <label style={fieldLabel}>
+    <label style={invoiceFieldLabel}>
       Customer Name / Mobile *
     </label>
 
@@ -24804,7 +25232,7 @@ const invoiceProfit = (invoice.items || []).reduce(
   </div>
 
   <input
-    style={compactInput}
+    style={invoiceCompactInput}
     placeholder="Search customer name or mobile..."
     value={salesCustomerSearch}
     onChange={(e) => searchSalesCustomers(e.target.value)}
@@ -24868,10 +25296,10 @@ const invoiceProfit = (invoice.items || []).reduce(
 </div>
 
                 <div>
-                  <label style={fieldLabel}>Invoice Date *</label>
+                  <label style={invoiceFieldLabel}>Invoice Date *</label>
                   <input
                     type="date"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.invoiceDate}
                     onChange={(e) => updateSalesFormField("invoiceDate", e.target.value)}
                   />
@@ -24880,7 +25308,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
               {selectedSalesCustomer && (
                 <div style={{
-                  marginTop: 9,
+                  marginTop: 5,
                   padding: "8px 11px",
                   background: "#f0fdf4",
                   border: "1px solid #bbf7d0",
@@ -24904,21 +25332,21 @@ const invoiceProfit = (invoice.items || []).reduce(
             </div>
 
             {/* 02 PRODUCT AND LOT */}
-            <div style={sectionStyle}>
-              <h3 style={sectionHeading}>
+            <div style={invoiceSectionStyle}>
+              <h3 style={invoiceSectionHeading}>
                 <span style={{ color: "#f97316" }}>02.</span>
                 Product & Lot Selection
               </h3>
 
               <div style={{
                 display: "grid",
-                gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)",
-                gap: 10,
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 6,
               }}>
                 <div style={{ position: "relative" }}>
-                  <label style={fieldLabel}>Search Product *</label>
+                  <label style={invoiceFieldLabel}>Search Product *</label>
                   <input
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     placeholder="Search product name..."
                     value={salesProductSearch}
                     onChange={(e) => searchSalesProducts(e.target.value)}
@@ -24972,9 +25400,9 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Select Available Lot *</label>
+                  <label style={invoiceFieldLabel}>Select Available Lot *</label>
                   <select
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={selectedSalesLot?._id || ""}
                     onChange={(e) => selectSalesLot(e.target.value)}
                     disabled={!selectedSalesProduct || salesLotLoading}
@@ -24993,7 +25421,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
               {selectedSalesLot && (
                 <div style={{
-                  marginTop: 9,
+                  marginTop: 5,
                   padding: "8px 11px",
                   border: "1px solid #bfdbfe",
                   background: "#eff6ff",
@@ -25014,25 +25442,27 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
               )}
             </div>
+            </div>
 
             {/* 03 SALES ENTRY */}
-            <div style={sectionStyle}>
-              <h3 style={sectionHeading}>
+            <div style={invoiceSectionStyle}>
+              <h3 style={invoiceSectionHeading}>
                 <span style={{ color: "#f97316" }}>03.</span>
                 Sales Entry
               </h3>
 
               <div style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(5, minmax(100px, 1fr))",
-                gap: 8,
+                gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))",
+                gap: 6,
+                alignItems: "end",
               }}>
                 <div>
-                  <label style={fieldLabel}>Bags *</label>
+                  <label style={invoiceFieldLabel}>Bags *</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="1"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesLineForm.bags}
                     onChange={(e) => updateSalesLineField("bags", e.target.value)}
                     placeholder="Bags"
@@ -25040,12 +25470,12 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Weight KG *</label>
+                  <label style={invoiceFieldLabel}>Weight KG *</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0.01"
                     step="0.01"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesLineForm.weightKg}
                     onChange={(e) => updateSalesLineField("weightKg", e.target.value)}
                     placeholder="Weight"
@@ -25053,12 +25483,12 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Sale Rate / KG *</label>
+                  <label style={invoiceFieldLabel}>Sale Rate / KG *</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0"
                     step="0.01"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesLineForm.saleRatePerKg}
                     onChange={(e) => updateSalesLineField("saleRatePerKg", e.target.value)}
                     placeholder="Sale rate"
@@ -25066,12 +25496,12 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Commission / KG</label>
+                  <label style={invoiceFieldLabel}>Commission / KG</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0"
                     step="0.01"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesLineForm.commissionRatePerKg}
                     onChange={(e) => updateSalesLineField("commissionRatePerKg", e.target.value)}
                     placeholder="Commission"
@@ -25079,12 +25509,12 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Labour / Bag</label>
+                  <label style={invoiceFieldLabel}>Labour / Bag</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0"
                     step="0.01"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesLineForm.labourRatePerBag}
                     onChange={(e) => updateSalesLineField("labourRatePerBag", e.target.value)}
                     placeholder="Labour"
@@ -25095,7 +25525,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               <div style={{
                 display: "flex",
                 justifyContent: "flex-end",
-                marginTop: 10,
+                marginTop: 5,
               }}>
                 <button
                   type="button"
@@ -25109,8 +25539,8 @@ const invoiceProfit = (invoice.items || []).reduce(
             </div>
 
             {/* 04 INVOICE ITEMS */}
-            <div style={sectionStyle}>
-              <h3 style={sectionHeading}>
+            <div style={invoiceSectionStyle}>
+              <h3 style={invoiceSectionHeading}>
                 <span style={{ color: "#f97316" }}>04.</span>
                 Invoice Items
                 <span style={{ fontSize: 10, color: "#64748b", fontWeight: 600 }}>
@@ -25142,7 +25572,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                       <tr>
                         <td colSpan={9} style={{
                           textAlign: "center",
-                          padding: 22,
+                          padding: 6,
                           color: "#94a3b8",
                           fontSize: 12,
                         }}>
@@ -25162,7 +25592,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                         <td>
                           <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                            type="number"
+                            type="text"
                             min="1"
                             style={{ ...compactInput, width: 65, height: 30, padding: "3px 5px" }}
                             value={item.bags}
@@ -25172,7 +25602,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                         <td>
                           <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                            type="number"
+                            type="text"
                             min="0.01"
                             step="0.01"
                             style={{ ...compactInput, width: 75, height: 30, padding: "3px 5px" }}
@@ -25183,7 +25613,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                         <td>
                           <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                            type="number"
+                            type="text"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
                             value={item.saleRatePerKg}
@@ -25193,7 +25623,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                         <td>
                           <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                            type="number"
+                            type="text"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
                             value={item.commissionRatePerKg}
@@ -25203,7 +25633,7 @@ const invoiceProfit = (invoice.items || []).reduce(
 
                         <td>
                           <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                            type="number"
+                            type="text"
                             min="0"
                             style={{ ...compactInput, width: 80, height: 30, padding: "3px 5px" }}
                             value={item.labourRatePerBag}
@@ -25232,24 +25662,31 @@ const invoiceProfit = (invoice.items || []).reduce(
               </div>
             </div>
 
+            {/* PAYMENT AND SUMMARY: SIDE-BY-SIDE TO REDUCE FORM HEIGHT */}
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: 6,
+              alignItems: "stretch",
+            }}>
             {/* 05 PAYMENT AND CHARGES */}
-            <div style={sectionStyle}>
-              <h3 style={sectionHeading}>
+            <div style={invoiceSectionStyle}>
+              <h3 style={invoiceSectionHeading}>
                 <span style={{ color: "#f97316" }}>05.</span>
                 Payment & Additional Charges
               </h3>
 
               <div style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(6, minmax(110px, 1fr))",
-                gap: 8,
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 5,
               }}>
                 <div>
-                  <label style={fieldLabel}>Other Cost</label>
+                  <label style={invoiceFieldLabel}>Other Cost</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.otherCost}
                     onChange={(e) => updateSalesFormField("otherCost", e.target.value)}
                     placeholder="0"
@@ -25257,11 +25694,11 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Discount</label>
+                  <label style={invoiceFieldLabel}>Discount</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.discount}
                     onChange={(e) => updateSalesFormField("discount", e.target.value)}
                     placeholder="0"
@@ -25269,11 +25706,11 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Paid Amount</label>
+                  <label style={invoiceFieldLabel}>Paid Amount</label>
                   <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-                    type="number"
+                    type="text"
                     min="0"
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.paidAmount}
                     onChange={(e) => updateSalesFormField("paidAmount", e.target.value)}
                     placeholder="0"
@@ -25281,9 +25718,9 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Payment Method</label>
+                  <label style={invoiceFieldLabel}>Payment Method</label>
                   <select
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.paymentMethod}
                     onChange={(e) => updateSalesFormField("paymentMethod", e.target.value)}
                   >
@@ -25298,9 +25735,9 @@ const invoiceProfit = (invoice.items || []).reduce(
 {Number(salesForm.paidAmount) > 0 &&
   ["CASH", "BANK", "BKASH"].includes(salesForm.paymentMethod) && (
     <div>
-      <label style={fieldLabel}>Payment Account</label>
+      <label style={invoiceFieldLabel}>Payment Account</label>
       <select
-        style={compactInput}
+        style={invoiceCompactInput}
         value={salesForm.accountId || ""}
         onChange={(e) =>
           updateSalesFormField("accountId", e.target.value)
@@ -25330,9 +25767,9 @@ const invoiceProfit = (invoice.items || []).reduce(
 
 
                 <div>
-                  <label style={fieldLabel}>Payment Reference</label>
+                  <label style={invoiceFieldLabel}>Payment Reference</label>
                   <input
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.paymentReference}
                     onChange={(e) => updateSalesFormField("paymentReference", e.target.value)}
                     placeholder="Transaction ID"
@@ -25340,9 +25777,9 @@ const invoiceProfit = (invoice.items || []).reduce(
                 </div>
 
                 <div>
-                  <label style={fieldLabel}>Notes</label>
+                  <label style={invoiceFieldLabel}>Notes</label>
                   <input
-                    style={compactInput}
+                    style={invoiceCompactInput}
                     value={salesForm.notes}
                     onChange={(e) => updateSalesFormField("notes", e.target.value)}
                     placeholder="Invoice notes"
@@ -25353,12 +25790,12 @@ const invoiceProfit = (invoice.items || []).reduce(
 
             {/* 06 INVOICE SUMMARY */}
             <div style={{
-              ...sectionStyle,
+              ...invoiceSectionStyle,
               background: "#fff",
               border: "1px solid #cbd5e1",
-              marginBottom: 4,
+              marginBottom: 3,
             }}>
-              <h3 style={sectionHeading}>
+              <h3 style={invoiceSectionHeading}>
                 <span style={{ color: "#f97316" }}>06.</span>
                 Invoice Summary
               </h3>
@@ -25366,7 +25803,7 @@ const invoiceProfit = (invoice.items || []).reduce(
               <div style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))",
-                gap: 8,
+                gap: 5,
               }}>
                 {[
                   {
@@ -25399,7 +25836,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                     background: "#f8fafc",
                     border: "1px solid #e2e8f0",
                     borderRadius: 7,
-                    padding: "9px 10px",
+                    padding: "5px 7px",
                     minWidth: 0,
                   }}>
                     <div style={{
@@ -25424,19 +25861,19 @@ const invoiceProfit = (invoice.items || []).reduce(
 
               {/* INVOICE TOTAL */}
               <div style={{
-                marginTop: 9,
-                padding: "12px 15px",
+                marginTop: 5,
+                padding: "6px 9px",
                 background: "#172554",
                 borderRadius: 7,
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                gap: 10,
+                gap: 6,
               }}>
                 <strong style={{ color: "#fff", fontSize: 14 }}>
                   Invoice Total
                 </strong>
-                <strong style={{ fontSize: 21, color: "#fed7aa" }}>
+                <strong style={{ fontSize: 16, color: "#fed7aa" }}>
                   ৳ {salesGrandTotal.toLocaleString("en-BD")}
                 </strong>
               </div>
@@ -25446,7 +25883,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                 display: "grid",
                 gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
                 gap: 8,
-                marginTop: 9,
+                marginTop: 5,
               }}>
                 {[
                   {
@@ -25469,7 +25906,7 @@ const invoiceProfit = (invoice.items || []).reduce(
                     background: "#f8fafc",
                     border: "1px solid #e2e8f0",
                     borderRadius: 7,
-                    padding: "9px 10px",
+                    padding: "5px 7px",
                     minWidth: 0,
                   }}>
                     <div style={{
@@ -25493,23 +25930,24 @@ const invoiceProfit = (invoice.items || []).reduce(
 
               {/* OUTSTANDING DUE */}
               <div style={{
-                marginTop: 9,
-                padding: "12px 15px",
+                marginTop: 5,
+                padding: "6px 9px",
                 borderRadius: 7,
                 background: "#fef2f2",
                 border: "1px solid #fecaca",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                gap: 10,
+                gap: 5,
               }}>
                 <strong style={{ color: "#991b1b", fontSize: 14 }}>
                   Outstanding Due
                 </strong>
-                <strong style={{ color: "#dc2626", fontSize: 21 }}>
+                <strong style={{ color: "#dc2626", fontSize: 16 }}>
                   ৳ {salesDueAmount.toLocaleString("en-BD")}
                 </strong>
               </div>
+            </div>
             </div>
           </div>
 
@@ -25517,7 +25955,7 @@ const invoiceProfit = (invoice.items || []).reduce(
           <div style={{
             ...modalFooterStyle,
             flexShrink: 0,
-            padding: "10px 18px",
+            padding: "5px 12px",
             background: "#fff",
             borderTop: "1px solid #e2e8f0",
             position: "relative",
@@ -25531,6 +25969,23 @@ const invoiceProfit = (invoice.items || []).reduce(
             >
               Close
             </button>
+
+
+<button
+  type="button"
+  className="secondary-button"
+  onClick={savePendingSalesInvoice}
+  disabled={salesSaving}
+  style={{
+    background: "#fff7ed",
+    color: "#c2410c",
+    border: "1px solid #fdba74",
+  }}
+>
+  {salesSaving ? "Saving..." : "Save Pending"}
+</button>
+ 
+
 
             <button
               type="button"
@@ -26533,6 +26988,8 @@ const invoiceProfit = (invoice.items || []).reduce(
   </>
 );
 }
+
+
 
 
 // ========================================
@@ -41879,10 +42336,28 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 </div>
 
 
-  <button type="button" className="icon-button notification">
-    <Bell size={20} />
-    <span />
-  </button>
+<button
+  type="button"
+  className="icon-button notification"
+  onClick={() => {
+    setActivePage("Commission Management");
+    setExpandedMenus({});
+    setSearchText("");
+    setGlobalSearch("");
+    setSidebarOpen(false);
+  }}
+  title="Pending Commission Invoices"
+>
+  <Bell size={20} />
+
+  {commissionLots.length > 0 && (
+    <span className="notification-count">
+      {commissionLots.length > 99
+        ? "99+"
+        : commissionLots.length}
+    </span>
+  )}
+</button>
 
   <div className="profile">
     <div className="profile-avatar">

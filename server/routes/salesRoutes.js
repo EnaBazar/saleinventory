@@ -1,4 +1,4 @@
-
+﻿
 import express from "express";
 import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
@@ -10,7 +10,7 @@ import CustomerLedger from "../models/CustomerLedger.js";
 import SalesReturn from "../models/SalesReturn.js";
 import Account from "../models/Account.js";
 import AccountLedger from "../models/AccountLedger.js";
-
+import PendingSale from "../models/PendingSale.js";
 
 const router = express.Router();
 
@@ -244,6 +244,7 @@ router.post("/", requirePermission("sales", "create"), async (req, res) => {
 
   try {
     const {
+      pendingSaleId = null,
       customerId,
       invoiceDate,
       items,
@@ -255,6 +256,40 @@ router.post("/", requirePermission("sales", "create"), async (req, res) => {
       paymentReference = "",
       notes = "",
     } = req.body;
+
+    // ========================================
+    // VALIDATE PENDING INVOICE
+    // ========================================
+
+    let sourcePendingSale = null;
+
+    if (pendingSaleId) {
+      if (!mongoose.isValidObjectId(pendingSaleId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid pending invoice ID",
+        });
+      }
+
+      sourcePendingSale = await PendingSale.findById(
+        pendingSaleId
+      );
+
+      if (!sourcePendingSale) {
+        return res.status(404).json({
+          success: false,
+          message: "Pending invoice not found",
+        });
+      }
+
+      if (sourcePendingSale.finalizedSaleId) {
+        return res.status(409).json({
+          success: false,
+          message: "This pending invoice is already finalized",
+          saleId: sourcePendingSale.finalizedSaleId,
+        });
+      }
+    }
 
     // ========================================
     // VALIDATE CUSTOMER
@@ -649,6 +684,7 @@ router.post("/", requirePermission("sales", "create"), async (req, res) => {
 
  
 const sale = new Sale({
+    sourcePendingSaleId: pendingSaleId || null,
   customerId: customer._id,
   customerName: customer.customerName,
   companyName: customer.companyName || "",
@@ -696,6 +732,31 @@ const sale = new Sale({
 
     await sale.save({ session });
 
+
+        // ========================================
+    // MARK PENDING INVOICE AS FINALIZED
+    // ========================================
+
+    if (pendingSaleId) {
+      const finalizedPending = await PendingSale.updateOne(
+        {
+          _id: pendingSaleId,
+          finalizedSaleId: null,
+        },
+        {
+          $set: {
+            finalizedSaleId: sale._id,
+          },
+        },
+        { session }
+      );
+
+      if (finalizedPending.modifiedCount !== 1) {
+        throw new Error(
+          "Pending invoice was already finalized or not found"
+        );
+      }
+    }
     // ========================================
     // SALES PAYMENT - ACCOUNT LEDGER
     // ========================================
@@ -1158,7 +1219,7 @@ for (const sale of sales) {
     0
   );
 
-  // নিচের হিসাবগুলো OWN-এর জন্যই থাকবে
+  // à¦¨à¦¿à¦šà§‡à¦° à¦¹à¦¿à¦¸à¦¾à¦¬à¦—à§à¦²à§‹ OWN-à¦à¦° à¦œà¦¨à§à¦¯à¦‡ à¦¥à¦¾à¦•à¦¬à§‡
   if (!own) continue;
 
   totalBags += own.bags;
@@ -1949,6 +2010,7 @@ router.post("/collections", requirePermission("sales", "collections"), async (re
 
   try {
     const {
+      pendingSaleId = null,
       customerId,
       amount,
       paymentMethod,
@@ -2076,6 +2138,275 @@ router.post("/collections", requirePermission("sales", "collections"), async (re
   }
 });
 
+// ========================================
+// SAVE PENDING SALES INVOICE
+// POST /api/sales/pending
+// ========================================
+
+router.post(
+  "/pending",
+  requirePermission("sales", "create"),
+  async (req, res) => {
+    try {
+      const body = req.body || {};
+
+      const validId = (value) =>
+        mongoose.isValidObjectId(value) ? value : null;
+
+      const pending = await PendingSale.create({
+        customerId: validId(body.customerId),
+        customerName: body.customerName || "",
+        companyName: body.companyName || "",
+        customerMobile: body.customerMobile || "",
+        customerAddress: body.customerAddress || "",
+
+        invoiceDate: body.invoiceDate || new Date(),
+
+        items: Array.isArray(body.items)
+          ? body.items.map((item) => ({
+              ...item,
+              productId: validId(item.productId),
+              lotId: validId(item.lotId),
+              supplierId: validId(item.supplierId),
+            }))
+          : [],
+
+        totalBags: Number(body.totalBags || 0),
+        totalWeightKg: Number(body.totalWeightKg || 0),
+        productTotal: Number(body.productTotal || 0),
+        commissionTotal: Number(body.commissionTotal || 0),
+        labourTotal: Number(body.labourTotal || 0),
+        otherCost: Number(body.otherCost || 0),
+        discount: Number(body.discount || 0),
+        grandTotal: Number(body.grandTotal || 0),
+        totalPayable: Number(body.totalPayable || 0),
+        paidAmount: Number(body.paidAmount || 0),
+        dueAmount: Number(body.dueAmount || 0),
+
+        paymentMethod: body.paymentMethod || "CASH",
+        accountId: validId(body.accountId),
+        paymentReference: body.paymentReference || "",
+        notes: body.notes || "",
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: "Pending invoice saved successfully",
+        data: pending,
+      });
+    } catch (error) {
+      console.error("Save Pending Invoice Error:", error);
+
+      return res.status(400).json({
+        success: false,
+        message: error.message || "Failed to save pending invoice",
+      });
+    }
+  }
+);
+
+// ========================================
+// GET PENDING SALES INVOICES
+// GET /api/sales/pending
+// ========================================
+
+router.get(
+  "/pending",
+  requirePermission("sales", "view"),
+  async (req, res) => {
+    try {
+      const pendingInvoices = await PendingSale.find({ finalizedSaleId: null })
+        .sort({ updatedAt: -1 })
+        .lean();
+
+      return res.json({
+        success: true,
+        count: pendingInvoices.length,
+        data: pendingInvoices,
+      });
+    } catch (error) {
+      console.error("Get Pending Invoices Error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load pending invoices",
+      });
+    }
+  }
+);
+
+// ========================================
+// GET SINGLE PENDING SALES INVOICE
+// GET /api/sales/pending/:id
+// ========================================
+
+router.get(
+  "/pending/:id",
+  requirePermission("sales", "view"),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid pending invoice ID",
+        });
+      }
+
+      const pending = await PendingSale.findOne({ _id: id, finalizedSaleId: null });
+
+      if (!pending) {
+        return res.status(404).json({
+          success: false,
+          message: "Pending invoice not found",
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: pending,
+      });
+    } catch (error) {
+      console.error("Get Single Pending Invoice Error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load pending invoice",
+      });
+    }
+  }
+);
+
+// ========================================
+// UPDATE PENDING SALES INVOICE
+// PUT /api/sales/pending/:id
+// ========================================
+
+router.put(
+  "/pending/:id",
+  requirePermission("sales", "update"),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const body = req.body || {};
+
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid pending invoice ID",
+        });
+      }
+
+      const validId = (value) =>
+        mongoose.isValidObjectId(value) ? value : null;
+
+      const pending = await PendingSale.findOneAndUpdate(
+        { _id: id, finalizedSaleId: null },
+        {
+          $set: {
+            customerId: validId(body.customerId),
+            customerName: body.customerName || "",
+            companyName: body.companyName || "",
+            customerMobile: body.customerMobile || "",
+            customerAddress: body.customerAddress || "",
+            invoiceDate: body.invoiceDate || new Date(),
+
+            items: Array.isArray(body.items)
+              ? body.items.map((item) => ({
+                  ...item,
+                  productId: validId(item.productId),
+                  lotId: validId(item.lotId),
+                  supplierId: validId(item.supplierId),
+                }))
+              : [],
+
+            totalBags: Number(body.totalBags || 0),
+            totalWeightKg: Number(body.totalWeightKg || 0),
+            productTotal: Number(body.productTotal || 0),
+            commissionTotal: Number(body.commissionTotal || 0),
+            labourTotal: Number(body.labourTotal || 0),
+            otherCost: Number(body.otherCost || 0),
+            discount: Number(body.discount || 0),
+            grandTotal: Number(body.grandTotal || 0),
+            totalPayable: Number(body.totalPayable || 0),
+            paidAmount: Number(body.paidAmount || 0),
+            dueAmount: Number(body.dueAmount || 0),
+
+            paymentMethod: body.paymentMethod || "CASH",
+            accountId: validId(body.accountId),
+            paymentReference: body.paymentReference || "",
+            notes: body.notes || "",
+          },
+        },
+        { new: true, runValidators: true }
+      );
+
+      if (!pending) {
+        return res.status(404).json({
+          success: false,
+          message: "Pending invoice not found",
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Pending invoice updated successfully",
+        data: pending,
+      });
+    } catch (error) {
+      console.error("Update Pending Invoice Error:", error);
+
+      return res.status(400).json({
+        success: false,
+        message: error.message || "Failed to update pending invoice",
+      });
+    }
+  }
+);
+
+// ========================================
+// DELETE PENDING SALES INVOICE
+// DELETE /api/sales/pending/:id
+// ========================================
+
+router.delete(
+  "/pending/:id",
+  requirePermission("sales", "delete"),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid pending invoice ID",
+        });
+      }
+
+      const deleted = await PendingSale.findOneAndDelete({ _id: id, finalizedSaleId: null });
+
+      if (!deleted) {
+        return res.status(404).json({
+          success: false,
+          message: "Pending invoice not found",
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Pending invoice deleted successfully",
+      });
+    } catch (error) {
+      console.error("Delete Pending Invoice Error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Failed to delete pending invoice",
+      });
+    }
+  }
+);
 
 // ========================================
 // SALES COLLECTION HISTORY
@@ -2275,6 +2606,7 @@ router.put("/:id", requirePermission("sales", "edit"), async (req, res) => {
 
  
 const {
+  pendingSaleId = null,
   customerId,
   invoiceDate,
   items,
@@ -3241,3 +3573,12 @@ const customer = await Customer.findById(
 });
 
 export default router;
+
+
+
+
+
+
+
+
+
