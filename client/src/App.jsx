@@ -39656,13 +39656,12 @@ function renderProductModal() {
   };
 
   // Database থেকে Product Name Suggestion
-  const productNameSuggestions = [
-    ...new Set(
-      (products || [])
-        .map((p) => p.productName?.trim())
-        .filter(Boolean)
-    ),
-  ];
+const productNameSuggestions = [
+  ...new Set([
+    ...(products || []).map((p) => p.productName?.trim()),
+    ...(categories || []).map((cat) => cat.productName?.trim()),
+  ].filter(Boolean)),
+];
 
   // Database থেকে Brand Suggestion
   const brandSuggestions = [
