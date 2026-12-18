@@ -134,24 +134,39 @@ router.post("/", requirePermission("customers", "create"), async (req, res) => {
       });
     }
 
-    const normalizedMobile = String(mobile || "").replace(/\D/g, "");
+   const normalizeText = (value) =>
+  String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
 
-    if (normalizedMobile) {
-      const existingCustomers = await Customer.find({
-        mobile: { $exists: true, $nin: [null, ""] },
-      }).select("_id mobile");
+const normalizedMobile = String(mobile || "").replace(/\D/g, "");
+const normalizedName = normalizeText(customerName);
+const normalizedAddress = normalizeText(address);
 
-      const duplicateMobile = existingCustomers.find(
-        (item) => String(item.mobile || "").replace(/\D/g, "") === normalizedMobile
-      );
+const existingCustomers = await Customer.find({})
+  .select("_id customerName address mobile")
+  .lean();
 
-      if (duplicateMobile) {
-        return res.status(409).json({
-          success: false,
-          message: "This mobile number already belongs to another customer",
-        });
-      }
-    }
+const duplicateCustomer = existingCustomers.find((item) => {
+  const nameMatch =
+    normalizedName &&
+    normalizeText(item.customerName) === normalizedName;
+
+  const addressMatch =
+    normalizedAddress &&
+    normalizeText(item.address) === normalizedAddress;
+
+  const mobileMatch =
+    normalizedMobile &&
+    String(item.mobile || "").replace(/\D/g, "") === normalizedMobile;
+
+  return nameMatch || addressMatch || mobileMatch;
+});
+
+if (duplicateCustomer) {
+  return res.status(409).json({
+    success: false,
+    message: "Duplicate Customer: Name, Address or Mobile Number already exists",
+  });
+}
 
     const customer = await Customer.create({
       customerName: customerName.trim(),
@@ -838,27 +853,63 @@ router.put("/:id", requirePermission("customers", "edit"), async (req, res) => {
       });
     }
 
-    if (mobile !== undefined) {
-      const normalizedMobile = String(mobile || "").replace(/\D/g, "");
+   const currentCustomer = await Customer.findById(id)
+  .select("customerName address mobile");
 
-      if (normalizedMobile) {
-        const existingCustomers = await Customer.find({
-          _id: { $ne: id },
-          mobile: { $exists: true, $nin: [null, ""] },
-        }).select("_id mobile");
+if (!currentCustomer) {
+  return res.status(404).json({
+    success: false,
+    message: "Customer not found",
+  });
+}
 
-        const duplicateMobile = existingCustomers.find(
-          (item) => String(item.mobile || "").replace(/\D/g, "") === normalizedMobile
-        );
+const normalizeText = (value) =>
+  String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
 
-        if (duplicateMobile) {
-          return res.status(409).json({
-            success: false,
-            message: "This mobile number already belongs to another customer",
-          });
-        }
-      }
-    }
+const normalizedName = normalizeText(
+  customerName !== undefined
+    ? customerName
+    : currentCustomer.customerName
+);
+
+const normalizedAddress = normalizeText(
+  address !== undefined
+    ? address
+    : currentCustomer.address
+);
+
+const normalizedMobile = String(
+  mobile !== undefined ? mobile : currentCustomer.mobile || ""
+).replace(/\D/g, "");
+
+const existingCustomers = await Customer.find({
+  _id: { $ne: id },
+})
+  .select("_id customerName address mobile")
+  .lean();
+
+const duplicateCustomer = existingCustomers.find((item) => {
+  const nameMatch =
+    normalizedName &&
+    normalizeText(item.customerName) === normalizedName;
+
+  const addressMatch =
+    normalizedAddress &&
+    normalizeText(item.address) === normalizedAddress;
+
+  const mobileMatch =
+    normalizedMobile &&
+    String(item.mobile || "").replace(/\D/g, "") === normalizedMobile;
+
+  return nameMatch || addressMatch || mobileMatch;
+});
+
+if (duplicateCustomer) {
+  return res.status(409).json({
+    success: false,
+    message: "Duplicate Customer: Name, Address or Mobile Number already exists",
+  });
+}
 
     const updateData = {};
 

@@ -7401,6 +7401,30 @@ function findDuplicateCustomerMobile(value) {
       String(customer.mobile || "").replace(/\D/g, "") === mobile
   );
 }
+function findDuplicateCustomer(value) {
+  const normalizeText = (text) =>
+    String(text || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const name = normalizeText(value.customerName);
+  const address = normalizeText(value.address);
+  const mobile = String(value.mobile || "").replace(/\D/g, "");
+
+  return customers.filter((customer) => {
+    if (customer._id === editingCustomerId) return false;
+
+    const nameMatch =
+      name && normalizeText(customer.customerName) === name;
+
+    const addressMatch =
+      address && normalizeText(customer.address) === address;
+
+    const mobileMatch =
+      mobile &&
+      String(customer.mobile || "").replace(/\D/g, "") === mobile;
+
+    return nameMatch || addressMatch || mobileMatch;
+  });
+}
 
   function openCustomerForm(customer = null) {
   if (customer) {
@@ -7589,13 +7613,38 @@ const deactivateCategory = async (id) => {
   e.preventDefault();
 
   
-  const duplicateMobile = findDuplicateCustomerMobile(customerForm.mobile);
+const duplicates = findDuplicateCustomer(customerForm);
 
-  if (duplicateMobile) {
-    toast.error("This mobile number already belongs to another customer");
-    return;
+if (duplicates.length > 0) {
+  const messages = [];
+
+  if (duplicates.some(
+    (c) =>
+      String(c.customerName || "").trim().toLowerCase() ===
+      String(customerForm.customerName || "").trim().toLowerCase()
+  )) {
+    messages.push("Customer Name");
   }
 
+  if (duplicates.some(
+    (c) =>
+      String(c.address || "").trim().toLowerCase() ===
+      String(customerForm.address || "").trim().toLowerCase()
+  )) {
+    messages.push("Address");
+  }
+
+  if (duplicates.some(
+    (c) =>
+      String(c.mobile || "").replace(/\D/g, "") ===
+      String(customerForm.mobile || "").replace(/\D/g, "")
+  )) {
+    messages.push("Mobile Number");
+  }
+
+  toast.error(`Duplicate Customer: ${messages.join(", ")}`);
+  return;
+}
   try {
     const payload = {
       ...customerForm,
@@ -14584,264 +14633,391 @@ const filteredCustomers = customers.filter((item) =>
     );
   }
 
-  function renderDashboard() {
- const live = dashboardLiveData || {};
-const overall = live.salesSummary?.overall || {};
-const today = live.salesSummary?.today || {};
-const profitLoss = live.financialSummary?.profitLoss || {};
-const position = live.financialSummary?.position || {};
+ 
+function renderDashboard() {
+  const live = dashboardLiveData || {};
+  const overall = live.salesSummary?.overall || {};
+  const today = live.salesSummary?.today || {};
+  const profitLoss = live.financialSummary?.profitLoss || {};
+  const position = live.financialSummary?.position || {};
 
-const totalSales = Number(today.totalSale || 0);
+  const totalSales = Number(today.totalSale || 0);
 
-const money = (value) =>
-  "৳ " + Number(value || 0).toLocaleString("en-BD", {
-    maximumFractionDigits: 2,
-  });
+  const money = (value) =>
+    "৳ " + Number(value || 0).toLocaleString("en-BD", {
+      maximumFractionDigits: 2,
+    });
 
+  const stats = [
+    {
+      title: "Total Sales",
+      value: money(totalSales),
+      icon: ShoppingCart,
+      color: "orange",
+      change: "Today's Net Sales"
+    },
+    {
+      title: "Own Sales Profit",
+      value: money(overall.ownProfit),
+      icon: TrendingUp,
+      color: "green",
+      change: "Live data"
+    },
+    {
+      title: "Total Products",
+      value: Number(live.products?.length || 0).toLocaleString("en-BD"),
+      icon: Package,
+      color: "blue",
+      change: "Active records"
+    },
+    {
+      title: "Total Customers",
+      value: Number(live.customers?.length || 0).toLocaleString("en-BD"),
+      icon: Users,
+      color: "purple",
+      change: "Customer records"
+    }
+  ];
 
-const stats = [
-  {
-    title: "Total Sales",
-    value: money(totalSales),
-    icon: ShoppingCart,
-    color: "orange",
-    change: "Today's Net Sales"
-  },
-  {
-    title: "Own Sales Profit",
-    value: money(overall.ownProfit),
-    icon: TrendingUp,
-    color: "green",
-    change: "Live data"
-  },
-  {
-    title: "Total Products",
-    value: Number(live.products?.length || 0).toLocaleString("en-BD"),
-    icon: Package,
-    color: "blue",
-    change: "Active records"
-  },
-  {
-    title: "Total Customers",
-    value: Number(live.customers?.length || 0).toLocaleString("en-BD"),
-    icon: Users,
-    color: "purple",
-    change: "Customer records"
-  }
-];
+  const lowStockProducts = (live.products || []).filter((product) =>
+    product.isActive !== false &&
+    Number(product.minimumStockKg || 0) > 0 &&
+    Number(product.currentStockKg || 0) <= Number(product.minimumStockKg || 0)
+  ).slice(0, 5);
 
-    const lowStockProducts = (live.products || []).filter((product) =>
-      product.isActive !== false &&
-      Number(product.minimumStockKg || 0) > 0 &&
-      Number(product.currentStockKg || 0) <= Number(product.minimumStockKg || 0)
-    ).slice(0, 5);
+  const recentInvoices = live.invoices || [];
 
-    const recentInvoices = live.invoices || [];
+  return (
+    <div className="dashboard-hover-area">
 
-    return (
-      <>
-        <div className="page-heading">
-          <div>
-            <h2>Dashboard</h2>
-            <p>Monitor your real business performance at a glance.</p>
+      <div className="page-heading">
+        <div>
+          <h2>Dashboard</h2>
+          <p>Monitor your real business performance at a glance.</p>
+        </div>
+        <div className="heading-actions">
+          <span className="date-button">
+            <CalendarDays size={17} /> Last 12 Months
+          </span>
+          <button
+            className="primary-button"
+            onClick={() => setActivePage("Products")}
+          >
+            <Plus size={18} /> Create New
+          </button>
+        </div>
+      </div>
+
+      {dashboardLiveLoading && (
+        <div className="panel" style={{ padding: 14, marginBottom: 16 }}>
+          Loading live dashboard data...
+        </div>
+      )}
+
+      {dashboardLiveError && (
+        <div
+          className="panel"
+          style={{ padding: 14, marginBottom: 16, color: "#b45309" }}
+        >
+          কিছু Dashboard data load হয়নি: {dashboardLiveError}
+        </div>
+      )}
+
+      <section className="stats-grid">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+
+          return (
+            <div className="stat-card dashboard-hover-card" key={stat.title}>
+              <div className="stat-top">
+                <div className={"stat-icon " + stat.color}>
+                  <Icon size={21} />
+                </div>
+                <button
+                  className="more-button"
+                  onClick={() => setActivePage(
+                    stat.title === "Total Products" ? "Products" :
+                    stat.title === "Total Customers" ? "Customers" :
+                    "Sales Invoice History"
+                  )}
+                >
+                  <MoreHorizontal size={20} />
+                </button>
+              </div>
+
+              <p className="stat-title">{stat.title}</p>
+              <h3>{stat.value}</h3>
+
+              <div className="stat-footer">
+                <span className="positive-change">
+                  <TrendingUp size={14} /> {stat.change}
+                </span>
+                <span>Live API</span>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="analytics-grid">
+
+        <div className="panel chart-panel dashboard-summary-panel dashboard-hover-card">
+          <div className="panel-header">
+            <div>
+              <h3>Today's Business Summary</h3>
+              <p>Combined OWN & COMMISSION overview</p>
+            </div>
+            <span className="date-button">Today</span>
           </div>
-          <div className="heading-actions">
-            <span className="date-button"><CalendarDays size={17} /> Last 12 Months</span>
-            <button className="primary-button" onClick={() => setActivePage("Products")}>
-              <Plus size={18} /> Create New
-            </button>
+
+          <div className="dashboard-summary-cards">
+            <div className="summary-mini-card dashboard-hover-card">
+              <span>Total Sale</span>
+              <strong>{money(today.totalSale || 0)}</strong>
+            </div>
+
+            <div className="summary-mini-card dashboard-hover-card">
+              <span>Cash Sale</span>
+              <strong>{money(today.cashSale || 0)}</strong>
+            </div>
+
+            <div className="summary-mini-card dashboard-hover-card">
+              <span>Due Sale</span>
+              <strong>{money(today.dueSale || 0)}</strong>
+            </div>
+
+            <div className="summary-mini-card dashboard-hover-card">
+              <span>Labour Payable</span>
+              <strong>{money(today.labourPayable || 0)}</strong>
+            </div>
+          </div>
+
+          <div className="dashboard-summary-columns">
+            <div className="summary-list-section">
+              <h4>Product-wise Sold</h4>
+
+              {today.productSales?.length > 0 ? (
+                today.productSales.map((item) => (
+                  <div className="summary-product-row" key={item.productId}>
+                    <strong>{item.productName}</strong>
+                    <span>
+                      {Number(item.bags || 0).toLocaleString("en-BD")} BAG
+                    </span>
+                    <span>
+                      {Number(item.weightKg || 0).toLocaleString("en-BD")} KG
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="summary-empty">No product sold today</p>
+              )}
+            </div>
+
+            <div className="summary-list-section">
+              <h4>Current Stock</h4>
+
+              {today.currentProductStock?.length > 0 ? (
+                today.currentProductStock.map((item) => (
+                  <div className="summary-product-row" key={item.productId}>
+                    <strong>{item.productName}</strong>
+                    <span>
+                      {Number(item.bags || 0).toLocaleString("en-BD")} BAG
+                    </span>
+                    <span>
+                      {Number(item.weightKg || 0).toLocaleString("en-BD")} KG
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="summary-empty">No current stock</p>
+              )}
+            </div>
           </div>
         </div>
 
-        {dashboardLiveLoading && (
-          <div className="panel" style={{ padding: 14, marginBottom: 16 }}>Loading live dashboard data...</div>
-        )}
-        {dashboardLiveError && (
-          <div className="panel" style={{ padding: 14, marginBottom: 16, color: "#b45309" }}>
-            কিছু Dashboard data load হয়নি: {dashboardLiveError}
+        <div className="panel summary-panel dashboard-hover-card">
+          <div className="panel-header">
+            <div>
+              <h3>Business Summary</h3>
+              <p>Financial position and profit</p>
+            </div>
+            <button
+              className="more-button"
+              onClick={() => setActivePage("Financial Summary")}
+            >
+              <MoreHorizontal size={20} />
+            </button>
           </div>
-        )}
 
-        <section className="stats-grid">
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <div className="stat-card" key={stat.title}>
-                <div className="stat-top">
-                  <div className={"stat-icon " + stat.color}><Icon size={21} /></div>
-                  <button className="more-button" onClick={() => setActivePage(
-                    stat.title === "Total Products" ? "Products" :
-                    stat.title === "Total Customers" ? "Customers" : "Sales Invoice History"
-                  )}><MoreHorizontal size={20} /></button>
-                </div>
-                <p className="stat-title">{stat.title}</p>
-                <h3>{stat.value}</h3>
-                <div className="stat-footer">
-                  <span className="positive-change"><TrendingUp size={14} /> {stat.change}</span>
-                  <span>Live API</span>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        <section className="analytics-grid">
-        
-<div className="panel chart-panel dashboard-summary-panel">
-  <div className="panel-header">
-    <div>
-      <h3>Today's Business Summary</h3>
-      <p>Combined OWN & COMMISSION overview</p>
-    </div>
-    <span className="date-button">Today</span>
-  </div>
-
-  {/* FOUR SUMMARY CARDS */}
-  <div className="dashboard-summary-cards">
-    <div className="summary-mini-card">
-      <span>Total Sale</span>
-      <strong>{money(today.totalSale || 0)}</strong>
-    </div>
-
-    <div className="summary-mini-card">
-      <span>Cash Sale</span>
-      <strong>{money(today.cashSale || 0)}</strong>
-    </div>
-
-    <div className="summary-mini-card">
-      <span>Due Sale</span>
-      <strong>{money(today.dueSale || 0)}</strong>
-    </div>
-
-    <div className="summary-mini-card">
-      <span>Labour Payable</span>
-      <strong>{money(today.labourPayable || 0)}</strong>
-    </div>
-  </div>
-
-  {/* PRODUCT-WISE SOLD & CURRENT STOCK — KEEP AS BEFORE */}
-  <div className="dashboard-summary-columns">
-    <div className="summary-list-section">
-      <h4>Product-wise Sold</h4>
-
-      {today.productSales?.length > 0 ? (
-        today.productSales.map((item) => (
-          <div className="summary-product-row" key={item.productId}>
-            <strong>{item.productName}</strong>
-            <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
-            <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
-          </div>
-        ))
-      ) : (
-        <p className="summary-empty">No product sold today</p>
-      )}
-    </div>
-
-    <div className="summary-list-section">
-      <h4>Current Stock</h4>
-
-      {today.currentProductStock?.length > 0 ? (
-        today.currentProductStock.map((item) => (
-          <div className="summary-product-row" key={item.productId}>
-            <strong>{item.productName}</strong>
-            <span>{Number(item.bags || 0).toLocaleString("en-BD")} BAG</span>
-            <span>{Number(item.weightKg || 0).toLocaleString("en-BD")} KG</span>
-          </div>
-        ))
-      ) : (
-        <p className="summary-empty">No current stock</p>
-      )}
-    </div>
-  </div>
-</div>
-
-          <div className="panel summary-panel">
-            <div className="panel-header">
-              <div><h3>Business Summary</h3><p>Financial position and profit</p></div>
-              <button className="more-button" onClick={() => setActivePage("Financial Summary")}><MoreHorizontal size={20} /></button>
+          <div className="summary-item">
+            <div className="summary-icon green">
+              <Wallet size={19} />
             </div>
-            <div className="summary-item">
-              <div className="summary-icon green"><Wallet size={19} /></div>
-              <div className="summary-details"><span>Cash & Bank</span><strong>{money(position.cashAndBank)}</strong></div>
-            </div>
-            <div className="summary-item">
-              <div className="summary-icon blue"><Users size={19} /></div>
-              <div className="summary-details"><span>Customer Receivable</span><strong>{money(position.customerReceivable)}</strong></div>
-            </div>
-            <div className="summary-item">
-              <div className="summary-icon orange"><ShoppingBag size={19} /></div>
-              <div className="summary-details"><span>Supplier Payable</span><strong>{money(position.supplierPayable)}</strong></div>
-            </div>
-            <div className="profit-box">
-              <div><span>Net Profit</span><strong>{money(profitLoss.netProfit)}</strong></div>
-              <TrendingUp size={23} />
+            <div className="summary-details">
+              <span>Cash & Bank</span>
+              <strong>{money(position.cashAndBank)}</strong>
             </div>
           </div>
-        </section>
 
-        <section className="bottom-grid">
-          <div className="panel transactions-panel">
-            <div className="panel-header">
-              <div><h3>Recent Transactions</h3><p>Latest real sales invoices</p></div>
-              <button className="text-button" onClick={() => setActivePage("Sales Invoice History")}>
-                View All <ArrowUpRight size={15} />
-              </button>
+          <div className="summary-item">
+            <div className="summary-icon blue">
+              <Users size={19} />
             </div>
-            <div className="table-wrapper">
-              <table>
-                <thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead>
-                <tbody>
-                  {recentInvoices.length ? recentInvoices.map((item, index) => {
-                    const status = String(item.paymentStatus || item.payment_status || item.status || "Recorded");
-                    const date = item.invoiceDate ? new Date(item.invoiceDate).toLocaleDateString("en-GB") : "-";
+            <div className="summary-details">
+              <span>Customer Receivable</span>
+              <strong>{money(position.customerReceivable)}</strong>
+            </div>
+          </div>
+
+          <div className="summary-item">
+            <div className="summary-icon orange">
+              <ShoppingBag size={19} />
+            </div>
+            <div className="summary-details">
+              <span>Supplier Payable</span>
+              <strong>{money(position.supplierPayable)}</strong>
+            </div>
+          </div>
+
+          <div className="profit-box">
+            <div>
+              <span>Net Profit</span>
+              <strong>{money(profitLoss.netProfit)}</strong>
+            </div>
+            <TrendingUp size={23} />
+          </div>
+        </div>
+      </section>
+
+      <section className="bottom-grid">
+
+        <div className="panel transactions-panel dashboard-hover-card">
+          <div className="panel-header">
+            <div>
+              <h3>Recent Transactions</h3>
+              <p>Latest real sales invoices</p>
+            </div>
+            <button
+              className="text-button"
+              onClick={() => setActivePage("Sales Invoice History")}
+            >
+              View All <ArrowUpRight size={15} />
+            </button>
+          </div>
+
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>INVOICE</th>
+                  <th>CUSTOMER</th>
+                  <th>DATE</th>
+                  <th>AMOUNT</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentInvoices.length ? (
+                  recentInvoices.map((item, index) => {
+                    const status = String(
+                      item.paymentStatus ||
+                      item.payment_status ||
+                      item.status ||
+                      "Recorded"
+                    );
+
+                    const date = item.invoiceDate
+                      ? new Date(item.invoiceDate).toLocaleDateString("en-GB")
+                      : "-";
+
                     return (
                       <tr key={item._id || item.invoiceNumber || index}>
-                        <td className="invoice-id">{item.invoiceNumber || item._id || "-"}</td>
-                        <td>{item.customerName || item.customerId?.customerName || "Walk-in Customer"}</td>
+                        <td className="invoice-id">
+                          {item.invoiceNumber || item._id || "-"}
+                        </td>
+                        <td>
+                          {item.customerName ||
+                            item.customerId?.customerName ||
+                            "Walk-in Customer"}
+                        </td>
                         <td>{date}</td>
-                        <td className="amount">{money(item.netSalesAmount ?? item.grandTotal ?? item.totalAmount)}</td>
-                        <td><span className={"status " + status.toLowerCase().replace(/\s+/g, "-")}>{status}</span></td>
+                        <td className="amount">
+                          {money(
+                            item.netSalesAmount ??
+                            item.grandTotal ??
+                            item.totalAmount
+                          )}
+                        </td>
+                        <td>
+                          <span className={
+                            "status " + status.toLowerCase().replace(/\s+/g, "-")
+                          }>
+                            {status}
+                          </span>
+                        </td>
                       </tr>
                     );
-                  }) : (
-                    <tr><td colSpan="5" style={{ textAlign: "center", padding: 24 }}>
-                      {dashboardLiveLoading ? "Loading invoices..." : "No sales invoices found"}
-                    </td></tr>
-                  )}
-                </tbody>
-              </table>
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: "center", padding: 24 }}>
+                      {dashboardLiveLoading
+                        ? "Loading invoices..."
+                        : "No sales invoices found"}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="panel stock-panel dashboard-hover-card">
+          <div className="panel-header">
+            <div>
+              <h3>Stock Alerts</h3>
+              <p>Products running low</p>
             </div>
+            <CircleAlert size={20} color="#f47b20" />
           </div>
 
-          <div className="panel stock-panel">
-            <div className="panel-header">
-              <div><h3>Stock Alerts</h3><p>Products running low</p></div>
-              <CircleAlert size={20} color="#f47b20" />
-            </div>
-            {lowStockProducts.length ? lowStockProducts.map((product, index) => (
+          {lowStockProducts.length ? (
+            lowStockProducts.map((product, index) => (
               <div className="stock-alert" key={product._id || index}>
                 <div className={"product-mini " + (index % 2 ? "blue-mini" : "")}>
                   {String(product.productName || "?").charAt(0).toUpperCase()}
                 </div>
                 <div className="stock-info">
                   <strong>{product.productName || "Unnamed Product"}</strong>
-                  <span>Current: {Number(product.currentStockKg || 0).toLocaleString("en-BD")} KG | Minimum: {Number(product.minimumStockKg || 0).toLocaleString("en-BD")} KG</span>
+                  <span>
+                    Current: {Number(product.currentStockKg || 0).toLocaleString("en-BD")} KG |
+                    Minimum: {Number(product.minimumStockKg || 0).toLocaleString("en-BD")} KG
+                  </span>
                 </div>
                 <span className="stock-qty">Low</span>
               </div>
-            )) : (
-              <div style={{ padding: 18, textAlign: "center", color: "#64748b" }}>
-                {dashboardLiveLoading ? "Checking stock..." : "No low stock products"}
-              </div>
-            )}
-            <button className="view-stock-button" onClick={() => setActivePage("Products")}>
-              Manage Inventory <ArrowUpRight size={16} />
-            </button>
-          </div>
-        </section>
-      </>
-    );
-  }
+            ))
+          ) : (
+            <div style={{ padding: 18, textAlign: "center", color: "#64748b" }}>
+              {dashboardLiveLoading
+                ? "Checking stock..."
+                : "No low stock products"}
+            </div>
+          )}
+
+          <button
+            className="view-stock-button"
+            onClick={() => setActivePage("Products")}
+          >
+            Manage Inventory <ArrowUpRight size={16} />
+          </button>
+        </div>
+
+      </section>
+    </div>
+  );
+}
+
 
 
 
@@ -39500,50 +39676,174 @@ function renderCustomers() {
     (c) => Number(c.currentBalance || 0) === 0
   ).length;
 
+  const formatMoney = (value) =>
+    Number(value || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const summaryCardStyle = {
+    background: "#ffffff",
+    border: "1px solid #e5eaf1",
+    borderRadius: 14,
+    padding: "18px 20px",
+    minWidth: 0,
+    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.035)",
+    display: "flex",
+    alignItems: "center",
+    gap: 14,
+  };
+
+  const summaryIconStyle = {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  };
+
+  const tableActionStyle = {
+    ...actionButtonStyle,
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid #e2e8f0",
+    background: "#ffffff",
+    marginRight: 5,
+  };
+
+  const visibleCustomers = filteredCustomers.filter(
+    (c) => c.isActive !== false
+  );
+
   return (
-    <div className="panel" style={{ padding: 22 }}>
+    <div
+      className="panel"
+      style={{
+        padding: 22,
+        background: "#f8fafc",
+        border: "1px solid #e8edf4",
+        borderRadius: 16,
+        boxShadow: "0 4px 18px rgba(15, 23, 42, 0.045)",
+      }}
+    >
       {/* HEADER */}
       <div
         style={{
-          ...pageHeaderStyle,
+          display: "flex",
+          justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
-          gap: 15,
+          gap: 16,
+          paddingBottom: 20,
+          borderBottom: "1px solid #e8edf4",
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 750 }}>
-            Customer Management
-          </h2>
-          <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              marginBottom: 6,
+            }}
+          >
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 11,
+                background: "#fff1e6",
+                color: "#f47b20",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <FileText size={21} />
+            </div>
+
+            <h2
+              style={{
+                margin: 0,
+                fontSize: 23,
+                fontWeight: 800,
+                color: "#172554",
+                letterSpacing: "-0.4px",
+              }}
+            >
+              Customer Management
+            </h2>
+          </div>
+
+          <p
+            style={{
+              color: "#64748b",
+              margin: "0 0 0 50px",
+              fontSize: 13,
+            }}
+          >
             Manage customer information, balances and accounts
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            alignItems: "center",
+          }}
+        >
           <button
             className="secondary-button"
             onClick={() => {
               loadAllCustomerReport();
               setActivePage("All Customer Report");
             }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              minHeight: 42,
+              padding: "10px 15px",
+              borderRadius: 9,
+              fontWeight: 650,
+              border: "1px solid #dbe3ee",
+              background: "#ffffff",
+              color: "#334155",
+            }}
           >
-            <FileText size={18} /> All Customer Report
+            <FileText size={17} />
+            All Customer Report
           </button>
 
           <button
             className="primary-button"
             onClick={() => openCustomerForm()}
             style={{
-              display: "flex",
+              display: "inline-flex",
               alignItems: "center",
+              justifyContent: "center",
               gap: 8,
-              padding: "11px 18px",
+              minHeight: 42,
+              padding: "10px 17px",
               borderRadius: 9,
               fontWeight: 700,
+              background: "#f47b20",
+              border: "1px solid #f47b20",
+              color: "#ffffff",
+              boxShadow: "0 3px 8px rgba(244, 123, 32, 0.18)",
             }}
           >
-            <Plus size={18} /> Add New Customer
+            <Plus size={18} />
+            Add New Customer
           </button>
         </div>
       </div>
@@ -39552,210 +39852,457 @@ function renderCustomers() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
           gap: 14,
-          margin: "22px 0",
+          margin: "20px 0",
         }}
       >
-        <div
-          style={{
-            background: "#eff6ff",
-            padding: 18,
-            borderRadius: 12,
-            border: "1px solid #bfdbfe",
-          }}
-        >
-          <p style={{ margin: 0, color: "#1d4ed8" }}>
-            Total Customers
-          </p>
-          <h2 style={{ margin: "8px 0 0", color: "#1e40af" }}>
-            {activeCustomerList.length}
-          </h2>
+        <div style={summaryCardStyle}>
+          <div
+            style={{
+              ...summaryIconStyle,
+              background: "#eff6ff",
+              color: "#2563eb",
+            }}
+          >
+            <FileText size={22} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <p
+              style={{
+                margin: 0,
+                color: "#64748b",
+                fontSize: 12,
+                fontWeight: 650,
+              }}
+            >
+              TOTAL CUSTOMERS
+            </p>
+            <h2
+              style={{
+                margin: "5px 0 0",
+                color: "#172554",
+                fontSize: 25,
+                fontWeight: 800,
+                lineHeight: 1.2,
+              }}
+            >
+              {activeCustomerList.length.toLocaleString("en-BD")}
+            </h2>
+          </div>
         </div>
 
-        <div
-          style={{
-            background: "#fef2f2",
-            padding: 18,
-            borderRadius: 12,
-            border: "1px solid #fecaca",
-          }}
-        >
-          <p style={{ margin: 0, color: "#dc2626" }}>
-            Total Customer Due
-          </p>
-          <h2 style={{ margin: "8px 0 0", color: "#b91c1c" }}>
-            ৳ {totalCustomerDue.toLocaleString("en-BD", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </h2>
+        <div style={summaryCardStyle}>
+          <div
+            style={{
+              ...summaryIconStyle,
+              background: "#fff1f2",
+              color: "#dc2626",
+            }}
+          >
+            <FileText size={22} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <p
+              style={{
+                margin: 0,
+                color: "#64748b",
+                fontSize: 12,
+                fontWeight: 650,
+              }}
+            >
+              TOTAL CUSTOMER DUE
+            </p>
+            <h2
+              style={{
+                margin: "5px 0 0",
+                color: "#dc2626",
+                fontSize: 23,
+                fontWeight: 800,
+                lineHeight: 1.2,
+                overflowWrap: "anywhere",
+              }}
+            >
+              ৳ {formatMoney(totalCustomerDue)}
+            </h2>
+          </div>
         </div>
 
-        <div
-          style={{
-            background: "#f0fdf4",
-            padding: 18,
-            borderRadius: 12,
-            border: "1px solid #bbf7d0",
-          }}
-        >
-          <p style={{ margin: 0, color: "#15803d" }}>
-            Zero Due Customers
-          </p>
-          <h2 style={{ margin: "8px 0 0", color: "#166534" }}>
-            {zeroDueCustomers}
-          </h2>
+        <div style={summaryCardStyle}>
+          <div
+            style={{
+              ...summaryIconStyle,
+              background: "#ecfdf5",
+              color: "#16a34a",
+            }}
+          >
+            <Plus size={22} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <p
+              style={{
+                margin: 0,
+                color: "#64748b",
+                fontSize: 12,
+                fontWeight: 650,
+              }}
+            >
+              ZERO DUE CUSTOMERS
+            </p>
+            <h2
+              style={{
+                margin: "5px 0 0",
+                color: "#15803d",
+                fontSize: 25,
+                fontWeight: 800,
+                lineHeight: 1.2,
+              }}
+            >
+              {zeroDueCustomers.toLocaleString("en-BD")}
+            </h2>
+          </div>
         </div>
       </div>
 
-      {/* SEARCH */}
-      <input
+      {/* SEARCH AND TABLE INFO */}
+      <div
         style={{
-          ...inputStyle,
-          maxWidth: 420,
-          width: "100%",
-          margin: "12px 0 18px",
-          borderRadius: 9,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
+          marginBottom: 14,
         }}
-        placeholder="Search customer name, mobile or address..."
-        value={customerSearch}
-        onChange={(e) => setCustomerSearch(e.target.value)}
-      />
+      >
+        <div style={{ position: "relative", width: "100%", maxWidth: 430 }}>
+          <input
+            style={{
+              ...inputStyle,
+              width: "100%",
+              height: 43,
+              boxSizing: "border-box",
+              paddingLeft: 13,
+              paddingRight: 13,
+              margin: 0,
+              borderRadius: 9,
+              border: "1px solid #dbe3ee",
+              background: "#ffffff",
+              outlineColor: "#f47b20",
+              fontSize: 13,
+            }}
+            placeholder="Search customer name, mobile or address..."
+            value={customerSearch}
+            onChange={(e) => setCustomerSearch(e.target.value)}
+          />
+        </div>
+
+        <div
+          style={{
+            color: "#64748b",
+            fontSize: 12,
+            fontWeight: 600,
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 8,
+            padding: "9px 12px",
+          }}
+        >
+          Showing {visibleCustomers.length.toLocaleString("en-BD")} customers
+        </div>
+      </div>
 
       {/* CUSTOMER TABLE */}
       {customerLoading ? (
-        <p>Loading customers...</p>
+        <div
+          style={{
+            padding: 35,
+            textAlign: "center",
+            color: "#64748b",
+            background: "#ffffff",
+            border: "1px solid #e8edf4",
+            borderRadius: 12,
+          }}
+        >
+          Loading customers...
+        </div>
       ) : (
-        <div className="table-wrapper">
-          <table>
+        <div
+          className="table-wrapper"
+          style={{
+            overflowX: "auto",
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 12,
+          }}
+        >
+          <table
+            style={{
+              width: "100%",
+              minWidth: 1180,
+              borderCollapse: "separate",
+              borderSpacing: 0,
+            }}
+          >
             <thead>
               <tr>
-                <th>CUSTOMER NAME</th>
-                <th>MOBILE</th>
-                <th>ADDRESS</th>
-                <th>CONTACT PERSON</th>
-                <th>CUSTOMER TYPE</th>
-                <th>OPENING BALANCE</th>
-                <th>CURRENT BALANCE</th>
-                <th>PAYMENT</th>
-                <th>LEDGER</th>
-                <th>STATEMENT</th>
-                <th>ACTION</th>
+                {[
+                  "CUSTOMER NAME",
+                  "MOBILE",
+                  "ADDRESS",
+                  "CONTACT PERSON",
+                  "CUSTOMER TYPE",
+                  "OPENING BALANCE",
+                  "CURRENT BALANCE",
+                  "PAYMENT",
+                  "LEDGER",
+                  "STATEMENT",
+                  "ACTION",
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    style={{
+                      padding: "14px 12px",
+                      background: "#f1f5f9",
+                      color: "#475569",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      letterSpacing: "0.45px",
+                      textAlign: "left",
+                      whiteSpace: "nowrap",
+                      borderBottom: "1px solid #e2e8f0",
+                    }}
+                  >
+                    {heading}
+                  </th>
+                ))}
               </tr>
             </thead>
 
             <tbody>
-              {filteredCustomers
-                .filter((c) => c.isActive !== false)
-                .map((c) => (
-                  <tr key={c._id}>
-                    <td>
-                      <strong>{c.customerName}</strong>
-                    </td>
+              {visibleCustomers.map((c) => (
+                <tr key={c._id}>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
+                      color: "#172554",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <strong>{c.customerName}</strong>
+                  </td>
 
-                    <td>{c.mobile || "-"}</td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
+                      color: "#475569",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {c.mobile || "-"}
+                  </td>
 
-                    <td style={{ minWidth: 160, maxWidth: 240 }}>
-                      <span
-                        title={c.address || ""}
-                        style={{
-                          display: "block",
-                          whiteSpace: "normal",
-                          overflowWrap: "anywhere",
-                          color: c.address ? "#475569" : "#94a3b8",
-                        }}
-                      >
-                        {c.address || "-"}
-                      </span>
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      minWidth: 160,
+                      maxWidth: 240,
+                      borderBottom: "1px solid #edf1f5",
+                      fontSize: 12,
+                    }}
+                  >
+                    <span
+                      title={c.address || ""}
+                      style={{
+                        display: "block",
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        color: c.address ? "#475569" : "#94a3b8",
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {c.address || "-"}
+                    </span>
+                  </td>
 
-                    <td>{c.contactPerson || "-"}</td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
+                      color: "#475569",
+                      fontSize: 12,
+                    }}
+                  >
+                    {c.contactPerson || "-"}
+                  </td>
 
-                    <td>{c.customerType || "REGULAR"}</td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-block",
+                        padding: "5px 9px",
+                        borderRadius: 20,
+                        background: "#eff6ff",
+                        color: "#1d4ed8",
+                        fontSize: 10,
+                        fontWeight: 750,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {c.customerType || "REGULAR"}
+                    </span>
+                  </td>
 
-                    <td>
-                      ৳ {Number(c.openingBalance || 0).toLocaleString("en-BD")}
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
+                      color: "#475569",
+                      fontSize: 12,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    ৳ {Number(c.openingBalance || 0).toLocaleString("en-BD")}
+                  </td>
 
-                    <td>
-                      <strong
-                        style={{
-                          color:
-                            Number(c.currentBalance || 0) > 0
-                              ? "#dc2626"
-                              : Number(c.currentBalance || 0) < 0
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
-                      >
-                        ৳ {Number(c.currentBalance || 0).toLocaleString(
-                          "en-BD",
-                          {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }
-                        )}
-                      </strong>
-                    </td>
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <strong
+                      style={{
+                        color:
+                          Number(c.currentBalance || 0) > 0
+                            ? "#dc2626"
+                            : Number(c.currentBalance || 0) < 0
+                            ? "#16a34a"
+                            : "#64748b",
+                        fontSize: 13,
+                      }}
+                    >
+                      ৳ {formatMoney(c.currentBalance)}
+                    </strong>
+                  </td>
 
-                    <td>
-                      <button
-                        className="primary-button"
-                        onClick={() => openCustomerPayment(c)}
-                        style={{ padding: "7px 12px", fontSize: 12 }}
-                      >
-                        Payment
-                      </button>
-                    </td>
+                  <td
+                    style={{
+                      padding: "11px 8px",
+                      borderBottom: "1px solid #edf1f5",
+                    }}
+                  >
+                    <button
+                      className="primary-button"
+                      onClick={() => openCustomerPayment(c)}
+                      style={{
+                        padding: "7px 11px",
+                        fontSize: 11,
+                        borderRadius: 7,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Payment
+                    </button>
+                  </td>
 
-                    <td>
-                      <button
-                        className="secondary-button"
-                        onClick={() => loadCustomerLedger(c)}
-                        style={{ padding: "7px 12px", fontSize: 12 }}
-                      >
-                        Ledger
-                      </button>
-                    </td>
+                  <td
+                    style={{
+                      padding: "11px 8px",
+                      borderBottom: "1px solid #edf1f5",
+                    }}
+                  >
+                    <button
+                      className="secondary-button"
+                      onClick={() => loadCustomerLedger(c)}
+                      style={{
+                        padding: "7px 11px",
+                        fontSize: 11,
+                        borderRadius: 7,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Ledger
+                    </button>
+                  </td>
 
-                    <td>
-                      <button
-                        className="secondary-button"
-                        onClick={() => loadCustomerStatement(c, "", "")}
-                        style={{ padding: "7px 12px", fontSize: 12 }}
-                      >
-                        Statement
-                      </button>
-                    </td>
+                  <td
+                    style={{
+                      padding: "11px 8px",
+                      borderBottom: "1px solid #edf1f5",
+                    }}
+                  >
+                    <button
+                      className="secondary-button"
+                      onClick={() => loadCustomerStatement(c, "", "")}
+                      style={{
+                        padding: "7px 11px",
+                        fontSize: 11,
+                        borderRadius: 7,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Statement
+                    </button>
+                  </td>
 
-                    <td>
-                      <button
-                        style={actionButtonStyle}
-                        onClick={() => openCustomerForm(c)}
-                        title="Edit"
-                      >
-                        <Edit size={16} />
-                      </button>
+                  <td
+                    style={{
+                      padding: "10px 8px",
+                      borderBottom: "1px solid #edf1f5",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <button
+                      style={{
+                        ...tableActionStyle,
+                        color: "#2563eb",
+                        background: "#eff6ff",
+                        borderColor: "#dbeafe",
+                      }}
+                      onClick={() => openCustomerForm(c)}
+                      title="Edit Customer"
+                    >
+                      <Edit size={15} />
+                    </button>
 
-                      <button
-                        style={actionButtonStyle}
-                        onClick={() => deactivateCustomer(c)}
-                        title="Deactivate"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                    <button
+                      style={{
+                        ...tableActionStyle,
+                        color: "#dc2626",
+                        background: "#fff1f2",
+                        borderColor: "#ffe4e6",
+                        marginRight: 0,
+                      }}
+                      onClick={() => deactivateCustomer(c)}
+                      title="Deactivate Customer"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
 
-              {filteredCustomers.filter(
-                (c) => c.isActive !== false
-              ).length === 0 && (
+              {visibleCustomers.length === 0 && (
                 <tr>
                   <td
                     colSpan="11"
-                    style={{ textAlign: "center", padding: 25 }}
+                    style={{
+                      textAlign: "center",
+                      padding: 38,
+                      color: "#94a3b8",
+                      fontSize: 13,
+                    }}
                   >
                     No customers found
                   </td>
@@ -41076,6 +41623,35 @@ function renderSupplierModal() {
 
 
 function renderCustomerModal() {
+  const normalizeCustomerText = (value) =>
+    String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const duplicateCustomers = findDuplicateCustomer(customerForm);
+
+  const currentCustomerName = normalizeCustomerText(customerForm.customerName);
+  const currentCustomerAddress = normalizeCustomerText(customerForm.address);
+  const currentCustomerMobile = String(customerForm.mobile || "").replace(/\D/g, "");
+
+  const duplicateName = duplicateCustomers.find(
+    (customer) =>
+      currentCustomerName &&
+      normalizeCustomerText(customer.customerName) === currentCustomerName
+  );
+
+  const duplicateAddress = duplicateCustomers.find(
+    (customer) =>
+      currentCustomerAddress &&
+      normalizeCustomerText(customer.address) === currentCustomerAddress
+  );
+
+  const duplicateMobile = duplicateCustomers.find(
+    (customer) =>
+      currentCustomerMobile &&
+      String(customer.mobile || "").replace(/\D/g, "") === currentCustomerMobile
+  );
+
+  const hasCustomerDuplicate = duplicateCustomers.length > 0;
+
   return (
     <div
       style={{
@@ -41225,6 +41801,25 @@ function renderCustomerModal() {
                     />
                   ))}
                 </datalist>
+
+                {duplicateName && (
+                  <div
+                    style={{
+                      color: "#dc2626",
+                      fontSize: 12,
+                      marginTop: 7,
+                      padding: 9,
+                      background: "#fef2f2",
+                      borderRadius: 7,
+                      border: "1px solid #fecaca",
+                    }}
+                  >
+                    ⚠️ এই Customer Name আগে থেকেই আছে
+                    {duplicateName.customerName
+                      ? ` (${duplicateName.customerName})`
+                      : ""}। অন্য নাম ব্যবহার করুন।
+                  </div>
+                )}
               </Field>
 
               {/* CONTACT PERSON */}
@@ -41297,7 +41892,7 @@ function renderCustomerModal() {
                   )}
                 </datalist>
 
-                {findDuplicateCustomerMobile(customerForm.mobile) && (
+                {duplicateMobile && (
                   <div
                     style={{
                       color: "#dc2626",
@@ -41310,7 +41905,7 @@ function renderCustomerModal() {
                     }}
                   >
                     ⚠️ এই মোবাইল নম্বরটি আগে থেকেই{" "}
-                    {findDuplicateCustomerMobile(customerForm.mobile).customerName}
+                    <strong>{duplicateMobile.customerName || "অন্য Customer"}</strong>
                     {" "}নামের Customer-এর কাছে আছে।
                   </div>
                 )}
@@ -41379,6 +41974,24 @@ function renderCustomerModal() {
                     <option key={address} value={address} />
                   ))}
                 </datalist>
+
+                {duplicateAddress && (
+                  <div
+                    style={{
+                      color: "#dc2626",
+                      fontSize: 12,
+                      marginTop: 7,
+                      padding: 9,
+                      background: "#fef2f2",
+                      borderRadius: 7,
+                      border: "1px solid #fecaca",
+                    }}
+                  >
+                    ⚠️ এই ঠিকানাটি আগে থেকেই{" "}
+                    <strong>{duplicateAddress.customerName || "অন্য Customer"}</strong>
+                    {" "}নামের Customer-এর জন্য ব্যবহার করা হয়েছে।
+                  </div>
+                )}
               </Field>
             </div>
 
@@ -41464,15 +42077,23 @@ function renderCustomerModal() {
             <button
               type="submit"
               className="primary-button"
+              disabled={hasCustomerDuplicate}
+              title={
+                hasCustomerDuplicate
+                  ? "Duplicate customer information found"
+                  : ""
+              }
               style={{
                 padding: "10px 24px",
                 borderRadius: 8,
                 fontWeight: 700,
-                background: "#f47b20",
+                background: hasCustomerDuplicate ? "#94a3b8" : "#f47b20",
                 border: "none",
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
+                cursor: hasCustomerDuplicate ? "not-allowed" : "pointer",
+                opacity: hasCustomerDuplicate ? 0.75 : 1,
               }}
             >
               {editingCustomerId ? "Update Customer" : "Save Customer"}

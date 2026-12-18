@@ -5993,20 +5993,109 @@ body,
   height: 850px;
 }
 
+
 .makkah-login-card {
   position: relative;
   z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+
   width: 100%;
   max-width: 440px;
   padding: 38px 35px 28px;
   box-sizing: border-box;
-  border: 1px solid rgba(244, 185, 66, .35);
-  border-radius: 24px;
-  background: rgba(10, 25, 48, .82);
-  box-shadow: 0 25px 80px rgba(0, 0, 0, .45);
-  backdrop-filter: blur(15px);
-  animation: makkahLoginFade .7s ease;
+
+  /* Premium Transparent Glass */
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0.045) 55%,
+      rgba(244, 123, 32, 0.07)
+    ),
+    rgba(10, 25, 48, 0.48);
+
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+
+  /* Glossy Border */
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 26px;
+
+  /* Premium Shadow */
+  box-shadow:
+    0 25px 70px rgba(0, 0, 0, 0.32),
+    0 8px 25px rgba(0, 0, 0, 0.15),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+
+  animation: makkahLoginFade 0.7s ease;
 }
+
+/* Glossy Light Reflection */
+.makkah-login-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      circle at 10% 0%,
+      rgba(255, 255, 255, 0.20),
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      rgba(244, 123, 32, 0.13),
+      transparent 40%
+    );
+}
+
+/* Premium Orange Top Highlight */
+.makkah-login-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  width: 76%;
+  height: 1px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.85),
+    rgba(244, 123, 32, 0.8),
+    transparent
+  );
+
+  pointer-events: none;
+}
+
+.makkah-login-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.38);
+
+  box-shadow:
+    0 30px 85px rgba(0, 0, 0, 0.38),
+    0 0 25px rgba(244, 123, 32, 0.10),
+    inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+
+@media (max-width: 480px) {
+  .makkah-login-card {
+    padding: 30px 22px 24px;
+    border-radius: 22px;
+  }
+}
+
 
 .makkah-login-brand {
   text-align: center;
@@ -6713,4 +6802,37 @@ body,
   .topbar .profile-info {
     display: none;
   }
+}
+
+
+
+/* Dashboard Card Hover Effect */
+.makkah-glass-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease !important;
+  cursor: pointer;
+}
+
+.makkah-glass-card:hover {
+  transform: translateY(-7px) scale(1.015);
+  box-shadow:
+    0 18px 35px rgba(0, 0, 0, 0.16),
+    0 0 18px rgba(244, 123, 32, 0.12);
+}
+
+
+/* Dashboard Card Hover Effect */
+.dashboard-hover-area .dashboard-hover-card,
+.dashboard-hover-area .stat-card,
+.dashboard-hover-area .summary-mini-card {
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease !important;
+  will-change: transform;
+}
+
+.dashboard-hover-area .dashboard-hover-card:hover,
+.dashboard-hover-area .stat-card:hover,
+.dashboard-hover-area .summary-mini-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.14);
 }
