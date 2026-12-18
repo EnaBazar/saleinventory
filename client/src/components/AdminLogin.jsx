@@ -55,8 +55,13 @@ export default function AdminLogin({ apiRequest, onLogin }) {
       <div className="makkah-login-card">
         <div className="makkah-login-heading">
           <h2>Welcome Back!</h2>
-          <p>Sign in to access your business dashboard</p>
+         
+   <div className="makkah-login-footer">
+        আপনাকে নিরাপদ ও নির্ভরযোগ্য ব্যবসা পরিচালনা সিস্টেমে স্বাগতম
         </div>
+        </div>
+
+
 
         <form onSubmit={handleLogin}>
 
@@ -129,8 +134,8 @@ export default function AdminLogin({ apiRequest, onLogin }) {
               </>
             ) : (
               <>
-                <LockKeyhole size={18} />
-                LOGIN TO DASHBOARD
+                <LockKeyhole size={16} />
+                LOGIN
               </>
             )}
           </button>
@@ -142,7 +147,7 @@ export default function AdminLogin({ apiRequest, onLogin }) {
         </div>
 
         <div className="makkah-login-footer">
-          MAKKAH TRADERS • BUSINESS MANAGEMENT SYSTEM
+        আপনার ব্যবসার জন্য নিরাপদ ও নির্ভরযোগ্য ব্যবসা পরিচালনা সিস্টেম
         </div>
 
       </div>

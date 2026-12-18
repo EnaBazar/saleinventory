@@ -42425,19 +42425,16 @@ if (authChecking) {
         </div>
 
         <div className="makkah-brand-name">
-          MAKKAH <span>TRADERS</span>
+         মেসার্স মক্কা <span>ট্রের্ডাস</span>
         </div>
 
         <div className="makkah-brand-line">
           <span></span>
-          <i>UNIVERSAL ERP</i>
+          <i>ইসলামপুর রোড-ফেনী</i>
           <span></span>
         </div>
 
-        <p className="makkah-loading-message">
-          Preparing Your Business
-        </p>
-
+      
         <div className="makkah-loading-spinner"></div>
 
         <div className="makkah-loading-progress">
@@ -42445,7 +42442,7 @@ if (authChecking) {
         </div>
 
         <div className="makkah-loading-footer">
-          SECURE BUSINESS MANAGEMENT SYSTEM
+     আপনার ব্যবসার জন্য নিরাপদ ও নির্ভরযোগ্য ব্যবসা পরিচালনা সিস্টেম
         </div>
 
       </div>

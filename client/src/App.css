@@ -5857,7 +5857,7 @@ body,
 
 .makkah-brand-name {
   color: #fff;
-  font-size: clamp(27px, 5vw, 39px);
+  font-size: clamp(20px, 5vw, 29px);
   font-weight: 900;
   letter-spacing: 3px;
 }
@@ -6835,4 +6835,10 @@ body,
 .dashboard-hover-area .summary-mini-card:hover {
   transform: translateY(-6px);
   box-shadow: 0 14px 28px rgba(15, 23, 42, 0.14);
+}
+.makkah-loading-logo {
+  width: 180px;
+  height: 110px;
+  object-fit: contain;
+  display: block;
 }
