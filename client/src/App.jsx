@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Fragment, useEffect, useState, useRef } from "react";
 
 
@@ -14950,7 +14950,7 @@ function renderDashboard() {
 
       <div className="page-heading">
         <div>
-          <h2>Dashboard</h2>
+          <h2>Dashboass</h2>
           <p>Monitor your real business performance at a glance.</p>
         </div>
         <div className="heading-actions">
