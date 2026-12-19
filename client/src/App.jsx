@@ -5966,8 +5966,27 @@ th {
       `;
 
       // OPEN ELECTRON PDF PREVIEW
-await window.electronPrint.previewHtml(invoiceHtml);
+// OPEN PDF PREVIEW
+if (window.electronPrint?.previewHtml) {
+  // Electron EXE: Existing PDF Preview
+  await window.electronPrint.previewHtml(invoiceHtml);
+} else {
+  // Browser: Open invoice and show print preview
+  const previewWindow = window.open("", "_blank");
 
+  if (!previewWindow) {
+    throw new Error("Preview blocked. Please allow pop-ups.");
+  }
+
+  previewWindow.document.open();
+  previewWindow.document.write(invoiceHtml);
+  previewWindow.document.close();
+
+  previewWindow.onload = () => {
+    previewWindow.focus();
+    previewWindow.print();
+  };
+}
       setActivePage("Sales Invoice History");
     }
 
