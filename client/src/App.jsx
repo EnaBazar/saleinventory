@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Fragment, useEffect, useState, useRef } from "react";
 
 
@@ -417,6 +417,19 @@ const fieldStyle = {
 
   
 function App() {
+
+const handlePrintPreview = () => {
+  if (window.electronPrint?.preview) {
+    window.electronPrint.preview().catch((error) => {
+      console.error("Print Preview Error:", error);
+      toast.error("Print Preview চালু করা যায়নি");
+    });
+    return;
+  }
+
+  window.print();
+};
+
   const [activePage, setActivePage] = useState("Dashboard");
 const [selectedMokamPurchase, setSelectedMokamPurchase] = useState(null);
   const [globalSearch, setGlobalSearch] = useState("");
@@ -2719,7 +2732,7 @@ function renderMokamTransactionHistory() {
               <button
                 type="button"
                 className="mokam-tx-print"
-                onClick={() => window.print()}
+                onClick={handlePrintPreview}
               >
                 Print
               </button>
@@ -5455,6 +5468,7 @@ async function savePendingSalesInvoice() {
 // SAVE SALES INVOICE
 // ======================================
 
+
 async function saveSalesInvoice() {
   if (!selectedSalesCustomer) {
     toast.error("Customer নির্বাচন করুন");
@@ -5512,17 +5526,10 @@ async function saveSalesInvoice() {
     }
   }
 
-  // OPEN PRINT WINDOW
-  const printWindow = window.open(
-    "",
-    "_blank",
-    "width=420,height=700"
-  );
-
   // CREATE PAYLOAD
   const payload = {
     customerId: selectedSalesCustomer._id,
-      pendingSaleId: editingPendingSaleId || null,
+    pendingSaleId: editingPendingSaleId || null,
     invoiceDate: salesForm.invoiceDate,
 
     items: salesItems.map((item) => ({
@@ -5570,15 +5577,23 @@ async function saveSalesInvoice() {
       }
     );
 
-    const sale = result.data;
+    let sale = result.data;
 
+    // UPDATE হলে সম্পূর্ণ Invoice Data আবার Load
+    if (editingSalesInvoiceId) {
+      const detailResult = await apiRequest(
+        `/sales/${editingSalesInvoiceId}`
+      );
+
+      sale = detailResult.data;
+    }
     toast.success(
       result.message ||
       "Sales Invoice সফলভাবে তৈরি হয়েছে"
     );
 
-    // AUTO PRINT SALES INVOICE
-    if (printWindow && sale) {
+    // CREATE SALES INVOICE HTML
+    if (sale) {
       const money = (value) =>
         Number(value || 0).toLocaleString("en-BD", {
           minimumFractionDigits: 2,
@@ -5632,9 +5647,7 @@ async function saveSalesInvoice() {
         )
         .join("");
 
-      printWindow.document.open();
-
-      printWindow.document.write(`
+      const invoiceHtml = `
         <!DOCTYPE html>
         <html>
         <head>
@@ -5642,7 +5655,7 @@ async function saveSalesInvoice() {
           <title>${escapeHTML(sale.invoiceNumber)}</title>
 
           <style>
-            @page {
+      @page {
               size: 3.5in 9in;
               margin: 0;
             }
@@ -5662,69 +5675,82 @@ async function saveSalesInvoice() {
               color: #111;
               font-size: 10px;
             }
-
-            .invoice {
+.invoice {
               width: 3.5in;
               min-height: 9in;
               padding: 0.12in;
+              padding-top: 1.05in;
             }
-
-            .header {
+.header {
               text-align: center;
-              border-bottom: 1px dashed #555;
-              padding-bottom: 9px;
-              margin-bottom: 9px;
+              border-bottom: 1px solid #fdfdfd;
+              padding-bottom: 7px;
+              margin-bottom: 8px;
             }
-
+ 
             .header h2 {
               margin: 0 0 5px;
               font-size: 16px;
             }
-
+ 
             .header p {
               margin: 3px 0;
               font-size: 10px;
             }
 
-            .invoice-info {
-              display: flex;
-              justify-content: space-between;
-              margin-bottom: 9px;
-              font-size: 9px;
-            }
+        .invoice-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
-            .customer {
-              border-bottom: 1px dashed #555;
-              padding-bottom: 8px;
-              margin-bottom: 9px;
-              line-height: 1.6;
-              overflow-wrap: anywhere;
-            }
+      .customer {
+  border: 1px solid #777;
+  padding: 7px;
+  margin-bottom: 10px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  border-radius: 3px;
+  background: #fff;
+  font-size: 12px;
+}
 
-            .customer strong {
-              font-size: 11px;
-            }
+.customer strong {
+  font-size: 15px;
+  font-weight: 800;
+}
 
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              table-layout: fixed;
-              font-size: 8px;
-            }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+}
 
-            th {
-              border-top: 1px solid #333;
-              border-bottom: 1px solid #333;
-              padding: 5px 2px;
-              text-align: left;
-            }
+th {
+  border-top: 1.5px solid #e7dede;
+  border-bottom: 1.5px solid #000;
+  padding: 7px 3px;
+  text-align: left;
+  font-weight: 700;
+  background: #eee;
+  color: #000;
+  font-size: 11px;
+}
 
-            td {
-              padding: 5px 2px;
-              border-bottom: 1px dotted #bbb;
-              overflow-wrap: anywhere;
-              vertical-align: top;
-            }
+   td {
+  padding: 7px 3px;
+  border-bottom: 1px solid #ddd;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  line-height: 1.5;
+  font-size: 11px;
+}
 
             th:first-child,
             td:first-child {
@@ -5751,11 +5777,11 @@ async function saveSalesInvoice() {
               width: 26%;
             }
 
-            small {
-              display: block;
-              font-size: 7px;
-              color: #555;
-            }
+         small {
+  display: block;
+  font-size: 8px;
+  color: #555;
+}
 
             .center {
               text-align: center;
@@ -5765,10 +5791,10 @@ async function saveSalesInvoice() {
               text-align: right;
             }
 
-            .summary {
-              margin-top: 10px;
-              border-top: 1px dashed #555;
-              padding-top: 7px;
+    .summary {
+              margin-top: 12px;
+              border-top: 1.5px solid #000;
+              padding-top: 9px;
             }
 
             .summary-row {
@@ -5827,12 +5853,12 @@ async function saveSalesInvoice() {
 
             <div class="header">
               <h2>বিক্রয় চালান</h2>
-              <p>${escapeHTML(sale.invoiceNumber || "")}</p>
+         
             </div>
 
             <div class="invoice-info">
               <span>তারিখ: ${escapeHTML(invoiceDate)}</span>
-              <span>চালান: ${escapeHTML(sale.status || "COMPLETED")}</span>
+              <span>${escapeHTML(sale.invoiceNumber || "")}</span>
             </div>
 
             <div class="customer">
@@ -5846,13 +5872,13 @@ async function saveSalesInvoice() {
 
               ${
                 sale.customerMobile
-                  ? `<div>মোবাইল: ${escapeHTML(sale.customerMobile)}</div>`
+                  ? `<div> ${escapeHTML(sale.customerMobile)}</div>`
                   : ""
               }
 
               ${
                 sale.customerAddress
-                  ? `<div>ঠিকানা: ${escapeHTML(sale.customerAddress)}</div>`
+                  ? `<div> ${escapeHTML(sale.customerAddress)}</div>`
                   : ""
               }
             </div>
@@ -5874,7 +5900,6 @@ async function saveSalesInvoice() {
             </table>
 
             <div class="summary">
-
               <div class="summary-row">
                 <span>পণ্যের মোট</span>
                 <strong>${money(sale.productTotal)}</strong>
@@ -5938,43 +5963,26 @@ async function saveSalesInvoice() {
           </div>
         </body>
         </html>
-      `);
+      `;
 
-      printWindow.document.close();
+      // OPEN ELECTRON PDF PREVIEW
+await window.electronPrint.previewHtml(invoiceHtml);
 
-      // PRINT FINISHED / CANCELLED
-      printWindow.onafterprint = () => {
-        printWindow.close();
-        setActivePage("Sales Invoice History");
-      };
-
-      setTimeout(() => {
-        if (!printWindow.closed) {
-          printWindow.focus();
-          printWindow.print();
-        }
-      }, 500);
-
-    } else if (!printWindow) {
-      toast.error(
-        "Invoice Save হয়েছে, কিন্তু Browser Popup Block করেছে। Popup Allow করুন।"
-      );
+      setActivePage("Sales Invoice History");
     }
 
     // RESET AND RELOAD
     setShowSalesForm(false);
     resetSalesForm();
+
     await loadPendingSales();
     await loadSalesInvoices();
-    
     await loadProducts();
     await loadLots();
     await loadCustomers();
 
   } catch (error) {
-    if (printWindow && !printWindow.closed) {
-      printWindow.close();
-    }
+    console.error("Sales Invoice Save/Preview Error:", error);
 
     toast.error(
       error.message ||
@@ -10538,7 +10546,7 @@ function renderSupplierLedgerModal() {
 <button
   type="button"
   className="secondary-button"
-  onClick={() => window.print()}
+  onClick={handlePrintPreview}
   disabled={!ledgerData || ledgerLoading || transactions.length === 0}
   style={{
     padding: "11px 20px",
@@ -10866,6 +10874,11 @@ function renderCustomerLedgerModal() {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
+// ENGLISH NUMBER TO BANGLA NUMBER
+const toBanglaNumber = (value) =>
+  String(value ?? "").replace(/[0-9]/g, (digit) =>
+    "০১২৩৪৫৬৭৮৯"[Number(digit)]
+  );
 
   const openingBalance =
     customerLedgerData?.customer?.openingBalance ??
@@ -11340,7 +11353,7 @@ function renderCustomerLedgerModal() {
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => window.print()}
+                onClick={handlePrintPreview}
                 disabled={
                   !customerLedgerData ||
                   customerLedgerLoading ||
@@ -11737,12 +11750,13 @@ function renderCustomerStatementModal() {
       : transactions.filter(
           (item) => item.type === customerStatementType
         );
-
-  const money = (value) =>
+const money = (value) =>
+  toBanglaNumber(
     Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    });
+    })
+  );
 
   return (
    <div
@@ -12015,7 +12029,7 @@ function renderCustomerStatementModal() {
 
           <button
             className="primary-button"
-            onClick={() => window.print()}
+            onClick={handlePrintPreview}
             disabled={!customerStatementData || customerStatementLoading}
           >
             <Printer size={16} style={{ marginRight: 6 }} />
@@ -12301,7 +12315,7 @@ function renderSupplierStatementModal() {
 
           <button
             className="primary-button"
-            onClick={() => window.print()}
+            onClick={handlePrintPreview}
             disabled={!statementData || statementLoading}
           >
             Print Statement
@@ -14541,7 +14555,7 @@ const filteredCustomers = customers.filter((item) =>
         <div className="page-heading" style={{ alignItems: "flex-start" }}>
           <div><h2 style={{ margin: 0 }}>Business Overview</h2><p style={{ margin: "6px 0 0", color: "#64748b" }}>এক পেজে ব্যবসার কেনাকাটা, বিক্রি, লাভ-লোকসান ও আর্থিক অবস্থান</p></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="secondary-button" onClick={() => window.print()}>Print Report</button>
+            <button className="secondary-button" onClick={handlePrintPreview}>Print Report</button>
             <button className="primary-button" onClick={() => loadBusinessOverview()} disabled={businessOverviewLoading}>{businessOverviewLoading ? "Loading..." : "Refresh"}</button>
           </div>
         </div>
@@ -17310,7 +17324,7 @@ function renderCurrentStockReport() {
 
           <button
             className="btn btn-primary"
-            onClick={() => window.print()}
+            onClick={handlePrintPreview}
           >
             Print
           </button>
@@ -18231,7 +18245,7 @@ Purchase Management
       <button
         type="button"
         className="secondary-button"
-        onClick={() => window.print()}
+        onClick={handlePrintPreview}
         disabled={filteredLots.length === 0}
       >
         <Printer size={17} /> Print / PDF
@@ -22509,7 +22523,7 @@ function renderCommissionReports() {
   <button
   type="button"
   className="no-print"
-  onClick={() => window.print()}
+  onClick={handlePrintPreview}
     style={{
       background: "#1d4ed8",
       color: "#ffffff",
@@ -24310,7 +24324,7 @@ return (
       <button
         type="button"
         className="primary-button"
-        onClick={() => window.print()}
+        onClick={handlePrintPreview}
       >
         <i className="fa fa-print" /> Print Profit / Loss
       </button>
@@ -24566,7 +24580,7 @@ return (
   <button
     type="button"
     className="primary-button"
-    onClick={() => window.print()}
+    onClick={handlePrintPreview}
   >
     <i className="fa fa-print" /> Print Report
   </button>
@@ -24918,7 +24932,7 @@ const invoiceProfit = (invoice.items || []).reduce(
     <div className="no-print" style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
       <button
         type="button"
-        onClick={() => window.print()}
+        onClick={() => handlePrintPreview()}
         style={{
           background: "#172554",
           color: "#fff",
@@ -28973,7 +28987,7 @@ function renderAccountStatement() {
 
   <button
     type="button"
-    onClick={() => window.print()}
+    onClick={handlePrintPreview}
     disabled={!accountStatementData}
     style={{
       padding: "10px 16px",
@@ -37858,7 +37872,7 @@ const rows = [
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             className="secondary-button"
-            onClick={() => window.print()}
+            onClick={handlePrintPreview}
             disabled={!report}
           >
             <Printer size={17} /> Print / PDF
@@ -38588,7 +38602,7 @@ function renderAllCustomerReport() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button
             className="secondary-button"
-            onClick={() => window.print()}
+            onClick={handlePrintPreview}
             disabled={!report}
           >
             <Printer size={17} /> Print / PDF
@@ -40336,11 +40350,9 @@ function renderCustomerDueSummary() {
     });
   };
 
-  const handlePrint = () => {
-    const printWindow = window.open("", "_blank");
-
-    if (!printWindow) {
-      toast.error("Please allow popups to print");
+   const handlePrint = async () => {
+    if (!window.electronPrint?.previewHtml) {
+      toast.error("PDF Preview is not available");
       return;
     }
 
@@ -40360,10 +40372,11 @@ function renderCustomerDueSummary() {
       </tr>
     `).join("");
 
-    printWindow.document.write(`
+    const html = `
       <!DOCTYPE html>
       <html>
       <head>
+        <meta charset="UTF-8">
         <title>Customer Due Summary</title>
         <style>
           body {
@@ -40414,19 +40427,16 @@ function renderCustomerDueSummary() {
           <br />
           Total Customer Due: ৳ ${formatMoney(dueSummary.totalDueAmount)}
         </div>
-        <script>
-          window.onload = function() {
-            window.print();
-            window.onafterprint = function() {
-              window.close();
-            };
-          };
-        </script>
       </body>
       </html>
-    `);
+    `;
 
-    printWindow.document.close();
+    try {
+      await window.electronPrint.previewHtml(html);
+    } catch (error) {
+      console.error("Customer Due Preview Error:", error);
+      toast.error("Customer Due PDF তৈরি করা যায়নি");
+    }
   };
 
   return (
