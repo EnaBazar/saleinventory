@@ -50,7 +50,7 @@ export default async function requireAdmin(req, res, next) {
 
       return res.status(401).json({
         success: false,
-        message: "৩০ মিনিট কোনো কাজ না করায় Login session শেষ হয়েছে। আবার Login করুন",
+        message: "৫ মিনিট কোনো কাজ না করায় Login session শেষ হয়েছে। আবার Login করুন",
       });
     }
 

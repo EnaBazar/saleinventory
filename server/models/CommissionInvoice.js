@@ -69,6 +69,7 @@ const commissionInvoiceSchema = new mongoose.Schema(
     commissionRatePerKg: { type: Number, default: 0, min: 0 },
     commissionCost: { type: Number, default: 0, min: 0 },
     otherCost: { type: Number, default: 0, min: 0 },
+    supplierDueAdjustment: { type: Number, default: 0, min: 0 },
 
     totalDeduction: { type: Number, required: true, min: 0 },
     netSupplierPayable: { type: Number, required: true, min: 0 },

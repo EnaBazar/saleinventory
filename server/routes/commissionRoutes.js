@@ -534,6 +534,7 @@ router.patch("/:invoiceId", requirePermission("commission", "edit"), async (req,
       labourRatePerBag,
       commissionRatePerKg,
       otherCost,
+
       notes,
       reason,
     } = req.body;
@@ -652,12 +653,14 @@ router.patch("/:invoiceId", requirePermission("commission", "edit"), async (req,
     const commissionRate = Number(commissionRatePerKg || 0);
     const other = Number(otherCost || 0);
 
+
     if (
       ![
         transport,
         labourRate,
         commissionRate,
         other,
+
       ].every(
         (value) =>
           Number.isFinite(value) && value >= 0
@@ -732,6 +735,7 @@ router.patch("/:invoiceId", requirePermission("commission", "edit"), async (req,
       commissionRatePerKg: invoice.commissionRatePerKg,
       commissionCost: invoice.commissionCost,
       otherCost: invoice.otherCost,
+      supplierDueAdjustment: invoice.supplierDueAdjustment || 0,
       totalDeduction: invoice.totalDeduction,
       netSupplierPayable: invoice.netSupplierPayable,
       notes: invoice.notes,
@@ -753,6 +757,7 @@ router.patch("/:invoiceId", requirePermission("commission", "edit"), async (req,
       commissionRatePerKg: commissionRate,
       commissionCost,
       otherCost: other,
+
       totalDeduction,
       netSupplierPayable,
       notes: String(notes || "").trim(),

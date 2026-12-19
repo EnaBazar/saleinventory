@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Fragment, useEffect, useState, useRef } from "react";
 
 
@@ -437,6 +437,52 @@ const [globalSearchIndex, setGlobalSearchIndex] = useState(0);
   const [dashboardLiveData, setDashboardLiveData] = useState(null);
  const [adminUser, setAdminUser] = useState(null);
 const [authChecking, setAuthChecking] = useState(true);
+useEffect(() => {
+  if (!adminUser || authChecking) return;
+
+  let idleTimer;
+
+  const logoutForInactivity = async () => {
+    try {
+      await apiRequest("/auth/logout", {
+        method: "POST",
+      });
+    } catch (error) {
+      console.warn("Auto Logout:", error.message);
+    } finally {
+      setAdminUser(null);
+      setAuthChecking(false);
+    }
+  };
+
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(logoutForInactivity, 5 * 60 * 1000);
+  };
+
+  const activityEvents = [
+    "mousemove",
+    "mousedown",
+    "keydown",
+    "touchstart",
+    "scroll",
+    "click",
+  ];
+
+  activityEvents.forEach((event) => {
+    window.addEventListener(event, resetIdleTimer, { passive: true });
+  });
+
+  resetIdleTimer();
+
+  return () => {
+    clearTimeout(idleTimer);
+    activityEvents.forEach((event) => {
+      window.removeEventListener(event, resetIdleTimer);
+    });
+  };
+}, [adminUser, authChecking]);
+
  const [showExitConfirm, setShowExitConfirm] = useState(false);
 const activePageRef = useRef(activePage);
 activePageRef.current = activePage;
@@ -1234,6 +1280,8 @@ const [commissionTransportCost, setCommissionTransportCost] = useState(0);
 const [commissionLabourRate, setCommissionLabourRate] = useState(0);
 const [commissionRatePerKg, setCommissionRatePerKg] = useState(0);
 const [commissionOtherCost, setCommissionOtherCost] = useState(0);
+const [commissionSupplierCurrentDue, setCommissionSupplierCurrentDue] = useState(null);
+const [commissionSupplierDueLoading, setCommissionSupplierDueLoading] = useState(false);
 
 // COMMISSION INVOICE HISTORY
 const [commissionInvoices, setCommissionInvoices] = useState([]);
@@ -1843,6 +1891,10 @@ const [salesDashboardEndDate, setSalesDashboardEndDate] = useState(() =>
 );
 // Sales Invoice Form
 const [showSalesForm, setShowSalesForm] = useState(false);
+const [invoicePreviewHtml, setInvoicePreviewHtml] = useState("");
+const [commissionPreviewHtml, setCommissionPreviewHtml] = useState("");
+const commissionPreviewFrameRef = useRef(null);
+const invoicePreviewFrameRef = useRef(null);
 const [salesSaving, setSalesSaving] = useState(false);
 const [pendingSales, setPendingSales] = useState([]);
 const [pendingSalesLoading, setPendingSalesLoading] = useState(false);
@@ -1981,6 +2033,10 @@ async function apiRequest(url, options = {}) {
     );
   }
 
+  if (response.status === 401 && adminUser) {
+    setAdminUser(null);
+    setAuthChecking(false);
+  }
   if (!response.ok || data.success === false) {
     throw new Error(
       data.message || `HTTP Error: ${response.status}`
@@ -5965,28 +6021,8 @@ th {
         </html>
       `;
 
-      // OPEN ELECTRON PDF PREVIEW
-// OPEN PDF PREVIEW
-if (window.electronPrint?.previewHtml) {
-  // Electron EXE: Existing PDF Preview
-  await window.electronPrint.previewHtml(invoiceHtml);
-} else {
-  // Browser: Open invoice and show print preview
-  const previewWindow = window.open("", "_blank");
-
-  if (!previewWindow) {
-    throw new Error("Preview blocked. Please allow pop-ups.");
-  }
-
-  previewWindow.document.open();
-  previewWindow.document.write(invoiceHtml);
-  previewWindow.document.close();
-
-  previewWindow.onload = () => {
-    previewWindow.focus();
-    previewWindow.print();
-  };
-}
+      // OPEN IN-APP SALES INVOICE PREVIEW (Browser + Electron)
+      setInvoicePreviewHtml(invoiceHtml);
       setActivePage("Sales Invoice History");
     }
 
@@ -6017,6 +6053,30 @@ if (window.electronPrint?.previewHtml) {
 function openSalesForm() {
   resetSalesForm();
   setShowSalesForm(true);
+}
+
+function printSalesInvoicePreview() {
+  const previewFrame = invoicePreviewFrameRef.current;
+
+  if (!previewFrame?.contentWindow) {
+    toast.error("Invoice Preview প্রস্তুত হয়নি");
+    return;
+  }
+
+  previewFrame.contentWindow.focus();
+  previewFrame.contentWindow.print();
+}
+
+function printCommissionInvoicePreview() {
+  const previewFrame = commissionPreviewFrameRef.current;
+
+  if (!previewFrame?.contentWindow) {
+    toast.error("Commission Invoice Preview প্রস্তুত হয়নি");
+    return;
+  }
+
+  previewFrame.contentWindow.focus();
+  previewFrame.contentWindow.print();
 }
 // View Sales Invoice Details
 async function loadSalesDetails(invoiceId) {
@@ -6768,6 +6828,7 @@ function openCommissionInvoiceEdit(invoice) {
   setCommissionLabourRate(invoice.labourRatePerBag ?? 0);
   setCommissionRatePerKg(invoice.commissionRatePerKg ?? 0);
   setCommissionOtherCost(invoice.otherCost ?? 0);
+
   setCommissionNotes(invoice.notes || "");
   setCommissionEditReason("");
 }
@@ -6804,12 +6865,150 @@ async function updateCommissionInvoice() {
           commissionRatePerKg: Number(commissionRatePerKg || 0),
           otherCost: Number(commissionOtherCost || 0),
 
+
           notes: commissionNotes.trim(),
           reason: commissionEditReason.trim(),
         }),
       }
     );
 
+    // BUILD UPDATED COMMISSION INVOICE PREVIEW
+    const editPreviewItems = commissionItems.map((item) => ({
+      bags: Number(item.bags || 0),
+      weightKg: Number(item.weightKg || 0),
+      ratePerKg: Number(item.ratePerKg || 0),
+    }));
+
+    const editTotalBags = editPreviewItems.reduce((sum, item) => sum + item.bags, 0);
+    const editTotalWeight = editPreviewItems.reduce((sum, item) => sum + item.weightKg, 0);
+    const editGross = editPreviewItems.reduce((sum, item) => sum + item.weightKg * item.ratePerKg, 0);
+    const editTransport = Number(commissionTransportCost || 0);
+    const editLabourRate = Number(commissionLabourRate || 0);
+    const editLabour = editTotalBags * editLabourRate;
+    const editCommissionRate = Number(commissionRatePerKg || 0);
+    const editCommissionDeduction = editTotalWeight * editCommissionRate;
+    const editOther = Number(commissionOtherCost || 0);
+
+    const editDeduction = editTransport + editLabour + editCommissionDeduction + editOther;
+    const editNetPayable = editGross - editDeduction;
+
+    const editEsc = (value) =>
+      String(value ?? "-").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char]);
+
+    const editMoney = (value) =>
+      Number(value || 0).toLocaleString("en-BD", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+    const editInvoice = editingCommissionInvoice;
+    const editSupplierId = editInvoice.supplierId?._id || editInvoice.supplierId;
+    const editSupplierLedgerResult = editSupplierId
+      ? await apiRequest(`/suppliers/${editSupplierId}/ledger`)
+      : null;
+    const editSupplierLedgerPayload = editSupplierLedgerResult?.data || editSupplierLedgerResult;
+    const editLedgerCurrentBalance = editSupplierLedgerPayload?.currentBalance ?? null;
+    const editPreviousSupplierDue = editLedgerCurrentBalance === null ? null : Number(editLedgerCurrentBalance) - editNetPayable;
+    const editTotalPayable = editLedgerCurrentBalance === null ? null : Number(editLedgerCurrentBalance);
+    const editInvoiceNumber =
+      result?.data?.invoiceNumber ||
+      editInvoice.invoiceNumber ||
+      editInvoice.commissionInvoiceNumber ||
+      editInvoice._id ||
+      "-";
+
+    const editSupplierName =
+      editInvoice.supplierName ||
+      editInvoice.supplierId?.supplierName ||
+      editInvoice.supplierId?.name ||
+      "-";
+
+    const editProductName =
+      editInvoice.productName ||
+      editInvoice.productId?.productName ||
+      editInvoice.productId?.name ||
+      "-";
+
+    const editItemRows = editPreviewItems.map((item, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${editMoney(item.bags)}</td>
+        <td>${editMoney(item.weightKg)}</td>
+        <td>${editMoney(item.ratePerKg)}</td>
+        <td>${editMoney(item.weightKg * item.ratePerKg)}</td>
+      </tr>
+    `).join("");
+
+    const editPreviewHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Commission Invoice</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;font-family:Arial,sans-serif;color:#172033}
+.paper{max-width:760px;margin:auto}
+.header{text-align:center;border-bottom:3px solid #f97316;padding-bottom:16px}
+.header h1{margin:0;color:#172554;font-size:27px}
+.header p{margin:5px 0 0;color:#64748b;font-size:12px}
+.title{text-align:center;margin:22px 0;font-size:20px;font-weight:800}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;margin-bottom:20px;font-size:13px}
+.info div{padding:8px;background:#f8fafc;border:1px solid #e2e8f0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#172554;color:white}
+th,td{padding:10px 8px;border:1px solid #cbd5e1;text-align:right}
+th:first-child,td:first-child{text-align:center}
+.summary{width:340px;max-width:100%;margin:18px 0 0 auto}
+.summary div{display:flex;justify-content:space-between;padding:7px 10px;border-bottom:1px solid #e2e8f0;font-size:13px}
+.summary .net{background:#eff6ff;color:#172554;font-size:16px;font-weight:800;border:2px solid #172554;margin-top:5px}
+.notes{margin-top:22px;padding:12px;border:1px solid #e2e8f0;font-size:12px;min-height:45px}
+.signatures{display:flex;justify-content:space-between;margin-top:75px;font-size:12px}
+.signatures span{border-top:1px solid #64748b;padding-top:7px;width:180px;text-align:center}
+@page{size:A4;margin:14mm}
+@media print{body{padding:0}.paper{max-width:none}}
+</style>
+</head>
+<body>
+<div class="paper">
+  <div class="header"><h1>MAKKAH TRADERS</h1><p>Sale Management System</p></div>
+  <div class="title">COMMISSION INVOICE</div>
+  <div class="info">
+    <div><b>Invoice No:</b> ${editEsc(editInvoiceNumber)}</div>
+    <div><b>Date:</b> ${editEsc(new Date(editInvoice.invoiceDate || Date.now()).toLocaleDateString("en-GB"))}</div>
+    <div><b>Supplier:</b> ${editEsc(editSupplierName)}</div>
+    <div><b>Product:</b> ${editEsc(editProductName)}</div>
+    <div><b>Lot Code:</b> ${editEsc(editInvoice.lotCode || editInvoice.lotId?.lotCode || "-")}</div>
+    <div><b>Lot Bags:</b> ${editMoney(editInvoice.totalBags || editTotalBags)}</div>
+  </div>
+  <table>
+    <thead><tr><th>SL</th><th>Bags</th><th>Weight (KG)</th><th>Rate / KG</th><th>Amount</th></tr></thead>
+    <tbody>${editItemRows}</tbody>
+    <tfoot><tr><th>Total</th><th>${editMoney(editTotalBags)}</th><th>${editMoney(editTotalWeight)}</th><th>-</th><th>${editMoney(editGross)}</th></tr></tfoot>
+  </table>
+  <div class="summary">
+    <div><span>Gross Amount</span><b>${editMoney(editGross)}</b></div>
+    <div><span>Transport Cost</span><b>${editMoney(editTransport)}</b></div>
+    <div><span>Labour</span><b>${editMoney(editLabour)}</b></div>
+    <div><span>Commission Deduction</span><b>${editMoney(editCommissionDeduction)}</b></div>
+    <div><span>Other Cost</span><b>${editMoney(editOther)}</b></div>
+    <div><span>Previous Supplier Due</span><b>${editPreviousSupplierDue === null ? "Not available" : editMoney(editPreviousSupplierDue)}</b></div>
+    <div><span>Current Invoice Net Payable</span><b>${editMoney(editNetPayable)}</b></div>
+    <div><span>Total Deduction</span><b>${editMoney(editDeduction)}</b></div>
+    <div class="net"><span>TOTAL PAYABLE</span><b>${editTotalPayable === null ? "Not available" : editMoney(editTotalPayable)}</b></div>
+  </div>
+  <div class="notes"><b>Notes:</b><br>${editEsc(commissionNotes.trim() || "-")}</div>
+  <div class="signatures"><span>Prepared By</span><span>Supplier Signature</span></div>
+</div>
+</body>
+</html>`;
+
+    setCommissionPreviewHtml(editPreviewHtml);
     toast.success(
       result.message || "Commission Invoice updated successfully"
     );
@@ -8269,6 +8468,32 @@ async function submitCustomerPaymentVoid(e) {
 // LOAD SUPPLIER LEDGER
 // ======================================
 
+async function loadCommissionSupplierCurrentDue(supplierValue) {
+  const supplierId = supplierValue?._id || supplierValue;
+  if (!supplierId) {
+    setCommissionSupplierCurrentDue(null);
+    return;
+  }
+  try {
+    setCommissionSupplierDueLoading(true);
+    const result = await apiRequest(`/suppliers/${supplierId}/ledger`);
+    const payload = result.data || result;
+    setCommissionSupplierCurrentDue(Number(payload.currentBalance ?? 0));
+  } catch (error) {
+    setCommissionSupplierCurrentDue(null);
+    toast.error(error.message || "Supplier Total Due load failed");
+  } finally {
+    setCommissionSupplierDueLoading(false);
+  }
+}
+
+useEffect(() => {
+  if (!selectedCommissionLot) {
+    setCommissionSupplierCurrentDue(null);
+    return;
+  }
+  loadCommissionSupplierCurrentDue(selectedCommissionLot.supplierId);
+}, [selectedCommissionLot]);
 async function loadSupplierLedger(
   supplier,
   page = 1,
@@ -20763,6 +20988,20 @@ function renderCommissionManagement() {
                     Number(commissionOtherCost || 0).toFixed(2),
                   ],
                   [
+                    "Previous Supplier Due",
+                    commissionSupplierDueLoading ? "Loading..." : commissionSupplierCurrentDue === null ? "Not available" : `৳ ${Number(commissionSupplierCurrentDue).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                  ],
+                  [
+                    "Current Invoice Net Payable",
+                    commissionNetPayable.toFixed(2),
+                  ],
+                  [
+                    "Total Payable",
+                    commissionSupplierDueLoading || commissionSupplierCurrentDue === null
+                      ? "Not available"
+                      : `৳ ${(Number(commissionSupplierCurrentDue) + commissionNetPayable).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                  ],
+                  [
                     "Total Deduction",
                     commissionDeduction.toFixed(2),
                   ],
@@ -21280,27 +21519,27 @@ function renderCommissionHistory() {
   const summaryCard = {
     background: "#ffffff",
     border: "1px solid #e2e8f0",
-    borderRadius: 7,
-    padding: 16,
-    boxShadow: "0 1px 3px rgba(15,23,42,0.04)",
+    borderRadius: 12,
+    padding: 18,
+    boxShadow: "0 8px 24px rgba(15,23,42,0.06)",
   };
 
   const tableHeaderStyle = {
-    padding: "11px 12px",
-    background: "#f1f5f9",
-    color: "#475569",
+    padding: "13px 14px",
+    background: "#fff7ed",
+    color: "#334155",
     fontSize: 10,
     fontWeight: 700,
     textAlign: "left",
     whiteSpace: "nowrap",
-    borderBottom: "1px solid #e2e8f0",
+    borderBottom: "1px solid #fed7aa",
   };
 
   const tableCellStyle = {
-    padding: "11px 12px",
+    padding: "13px 14px",
     fontSize: 12,
     color: "#334155",
-    borderBottom: "1px solid #e2e8f0",
+    borderBottom: "1px solid #fed7aa",
     whiteSpace: "nowrap",
   };
 
@@ -21326,17 +21565,17 @@ function renderCommissionHistory() {
     <div
       className="panel"
       style={{
-        padding: 16,
-        background: "#f8fafc",
+        padding: 18,
+        background: "#fff7ed",
         minHeight: "100%",
       }}
     >
       {/* PAGE HEADER */}
       <div
         style={{
-          background: "#172554",
-          borderRadius: 7,
-          padding: "17px 20px",
+          background: "linear-gradient(115deg, #172554 0%, #263e68 75%, #f47b20 160%)",
+          borderRadius: 12,
+          padding: "20px 22px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -21433,7 +21672,7 @@ function renderCommissionHistory() {
             key={card.label}
             style={{
               ...summaryCard,
-              borderTop: `3px solid ${card.color}`,
+              borderTop: `4px solid ${card.color}`,
             }}
           >
             <div
@@ -21468,16 +21707,16 @@ function renderCommissionHistory() {
           style={{
             background: "#ffffff",
             border: "1px solid #e2e8f0",
-            borderRadius: 7,
+            borderRadius: 12,
             marginBottom: 16,
-            boxShadow: "0 1px 3px rgba(15,23,42,0.04)",
+            boxShadow: "0 8px 24px rgba(15,23,42,0.06)",
             overflow: "hidden",
           }}
         >
           <div
             style={{
-              background: "#172554",
-              padding: "14px 16px",
+              background: "linear-gradient(115deg, #172554 0%, #263e68 75%, #f47b20 160%)",
+              padding: "17px 18px",
             }}
           >
             <h3
@@ -21508,7 +21747,7 @@ function renderCommissionHistory() {
                 style={{
                   display: "block",
                   fontSize: 11,
-                  color: "#475569",
+                  color: "#334155",
                   fontWeight: 600,
                   marginBottom: 5,
                 }}
@@ -21639,13 +21878,14 @@ function renderCommissionHistory() {
                 ["Labour Rate / Bag", commissionLabourRate, setCommissionLabourRate],
                 ["Commission Rate / KG", commissionRatePerKg, setCommissionRatePerKg],
                 ["Other Cost", commissionOtherCost, setCommissionOtherCost],
+
               ].map(([label, value, setter]) => (
                 <div key={label}>
                   <label
                     style={{
                       display: "block",
                       fontSize: 11,
-                      color: "#475569",
+                      color: "#334155",
                       fontWeight: 600,
                       marginBottom: 5,
                     }}
@@ -21677,7 +21917,7 @@ function renderCommissionHistory() {
                 style={{
                   display: "block",
                   fontSize: 11,
-                  color: "#475569",
+                  color: "#334155",
                   fontWeight: 600,
                   marginBottom: 5,
                 }}
@@ -21742,15 +21982,15 @@ function renderCommissionHistory() {
         style={{
           background: "#ffffff",
           border: "1px solid #e2e8f0",
-          borderRadius: 7,
-          boxShadow: "0 1px 3px rgba(15,23,42,0.04)",
+          borderRadius: 12,
+          boxShadow: "0 8px 24px rgba(15,23,42,0.06)",
           overflow: "hidden",
         }}
       >
         <div
           style={{
-            padding: "14px 16px",
-            borderBottom: "1px solid #e2e8f0",
+            padding: "17px 18px",
+            borderBottom: "1px solid #fed7aa",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -22791,37 +23031,171 @@ async function createCommissionInvoice() {
   try {
     setCommissionSaving(true);
 
+    const previewLot = selectedCommissionLot;
+    const previewItems = commissionItems.map((item) => ({
+      bags: Number(item.bags || 0),
+      weightKg: Number(item.weightKg || 0),
+      ratePerKg: Number(item.ratePerKg || 0),
+    }));
+
+    const transport = Number(commissionTransportCost || 0);
+    const labourRate = Number(commissionLabourRate || 0);
+    const commissionRate = Number(commissionRatePerKg || 0);
+    const other = Number(commissionOtherCost || 0);
+    const notes = commissionNotes.trim();
+
+    const totalBags = previewItems.reduce((sum, item) => sum + item.bags, 0);
+    const totalWeight = previewItems.reduce((sum, item) => sum + item.weightKg, 0);
+    const gross = previewItems.reduce(
+      (sum, item) => sum + item.weightKg * item.ratePerKg,
+      0
+    );
+    const labour = totalBags * labourRate;
+    const commissionDeduction = totalWeight * commissionRate;
+    const deduction = transport + labour + commissionDeduction + other;
+    const netPayable = gross - deduction;
+
     const result = await apiRequest("/commission", {
       method: "POST",
       body: JSON.stringify({
-        lotId: selectedCommissionLot._id,
+        lotId: previewLot._id,
         invoiceDate: new Date().toISOString(),
-
-        items: commissionItems.map((item) => ({
-          bags: Number(item.bags),
-          weightKg: Number(item.weightKg),
-          ratePerKg: Number(item.ratePerKg),
-        })),
-
-        transportCost: Number(commissionTransportCost || 0),
-        labourRatePerBag: Number(commissionLabourRate || 0),
-        commissionRatePerKg: Number(commissionRatePerKg || 0),
-        otherCost: Number(commissionOtherCost || 0),
-
-        notes: commissionNotes.trim(),
+        items: previewItems,
+        transportCost: transport,
+        labourRatePerBag: labourRate,
+        commissionRatePerKg: commissionRate,
+        otherCost: other,
+        notes,
       }),
     });
+
+    const esc = (value) =>
+      String(value ?? "-").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char]);
+
+    const money = (value) =>
+      Number(value || 0).toLocaleString("en-BD", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+    const invoiceNumber =
+      result?.data?.invoiceNumber ||
+      result?.data?.commissionInvoiceNumber ||
+      result?.data?.invoiceNo ||
+      result?.data?._id ||
+      "-";
+
+    const productName =
+      previewLot.productId?.productName ||
+      previewLot.productName ||
+      "-";
+
+    const supplierName =
+      previewLot.supplierId?.supplierName ||
+      previewLot.supplierName ||
+      "-";
+    const createSupplierId = previewLot.supplierId?._id || previewLot.supplierId;
+    const createSupplierLedgerResult = createSupplierId
+      ? await apiRequest(`/suppliers/${createSupplierId}/ledger`)
+      : null;
+    const createSupplierLedgerPayload = createSupplierLedgerResult?.data || createSupplierLedgerResult;
+    const createLedgerCurrentBalance = createSupplierLedgerPayload?.currentBalance ?? null;
+    const createPreviousSupplierDue = createLedgerCurrentBalance === null ? null : Number(createLedgerCurrentBalance) - netPayable;
+    const createTotalPayable = createLedgerCurrentBalance === null ? null : Number(createLedgerCurrentBalance);
+
+    const itemRows = previewItems.map((item, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${money(item.bags)}</td>
+        <td>${money(item.weightKg)}</td>
+        <td>${money(item.ratePerKg)}</td>
+        <td>${money(item.weightKg * item.ratePerKg)}</td>
+      </tr>
+    `).join("");
+
+    const invoiceHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Commission Invoice</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font-family: Arial, sans-serif; color: #172033; }
+  .paper { max-width: 760px; margin: auto; }
+  .header { text-align: center; border-bottom: 3px solid #f97316; padding-bottom: 16px; }
+  .header h1 { margin: 0; color: #172554; font-size: 27px; }
+  .header p { margin: 5px 0 0; color: #64748b; font-size: 12px; }
+  .title { text-align: center; margin: 22px 0; font-size: 20px; font-weight: 800; }
+  .info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 20px; font-size: 13px; }
+  .info div { padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: #172554; color: white; }
+  th, td { padding: 10px 8px; border: 1px solid #cbd5e1; text-align: right; }
+  th:first-child, td:first-child { text-align: center; }
+  .summary { width: 340px; max-width: 100%; margin: 18px 0 0 auto; }
+  .summary div { display: flex; justify-content: space-between; padding: 7px 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+  .summary .net { background: #eff6ff; color: #172554; font-size: 16px; font-weight: 800; border: 2px solid #172554; margin-top: 5px; }
+  .notes { margin-top: 22px; padding: 12px; border: 1px solid #e2e8f0; font-size: 12px; min-height: 45px; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 75px; font-size: 12px; }
+  .signatures span { border-top: 1px solid #64748b; padding-top: 7px; width: 180px; text-align: center; }
+  @page { size: A4; margin: 14mm; }
+  @media print { body { padding: 0; } .paper { max-width: none; } }
+</style>
+</head>
+<body>
+<div class="paper">
+  <div class="header">
+    <h1>MAKKAH TRADERS</h1>
+    <p>Sale Management System</p>
+  </div>
+  <div class="title">COMMISSION INVOICE</div>
+  <div class="info">
+    <div><b>Invoice No:</b> ${esc(invoiceNumber)}</div>
+    <div><b>Date:</b> ${esc(new Date().toLocaleDateString("en-GB"))}</div>
+    <div><b>Supplier:</b> ${esc(supplierName)}</div>
+    <div><b>Product:</b> ${esc(productName)}</div>
+    <div><b>Lot Code:</b> ${esc(previewLot.lotCode || "-")}</div>
+    <div><b>Lot Bags:</b> ${money(previewLot.soldBags || 0)}</div>
+  </div>
+  <table>
+    <thead><tr><th>SL</th><th>Bags</th><th>Weight (KG)</th><th>Rate / KG</th><th>Amount</th></tr></thead>
+    <tbody>${itemRows}</tbody>
+    <tfoot><tr><th colspan="1">Total</th><th>${money(totalBags)}</th><th>${money(totalWeight)}</th><th>-</th><th>${money(gross)}</th></tr></tfoot>
+  </table>
+  <div class="summary">
+    <div><span>Gross Amount</span><b>${money(gross)}</b></div>
+    <div><span>Transport Cost</span><b>${money(transport)}</b></div>
+    <div><span>Labour (${money(totalBags)} Bags)</span><b>${money(labour)}</b></div>
+    <div><span>Commission Deduction</span><b>${money(commissionDeduction)}</b></div>
+    <div><span>Other Cost</span><b>${money(other)}</b></div>
+    <div><span>Previous Supplier Due</span><b>${createPreviousSupplierDue === null ? "Not available" : money(createPreviousSupplierDue)}</b></div>
+    <div><span>Current Invoice Net Payable</span><b>${money(netPayable)}</b></div>
+    <div><span>Total Deduction</span><b>${money(deduction)}</b></div>
+    <div class="net"><span>TOTAL PAYABLE</span><b>${createTotalPayable === null ? "Not available" : money(createTotalPayable)}</b></div>
+  </div>
+  <div class="notes"><b>Notes:</b><br>${esc(notes || "-")}</div>
+  <div class="signatures">
+    <span>Prepared By</span>
+    <span>Supplier Signature</span>
+  </div>
+</div>
+</body>
+</html>`;
+
+    setCommissionPreviewHtml(invoiceHtml);
 
     toast.success(
       result.message || "Commission Invoice created successfully"
     );
 
     setSelectedCommissionLot(null);
-
-    setCommissionItems([
-      { bags: "", weightKg: "", ratePerKg: "" },
-    ]);
-
+    setCommissionItems([{ bags: "", weightKg: "", ratePerKg: "" }]);
     setCommissionTransportCost(0);
     setCommissionLabourRate(0);
     setCommissionRatePerKg(0);
@@ -22836,7 +23210,6 @@ async function createCommissionInvoice() {
     setCommissionSaving(false);
   }
 }
-
 function renderSales() {
 const compactInput = {
   ...inputStyle,
@@ -43253,6 +43626,289 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 {showCustomerStatement && renderCustomerStatementModal()}
 {showPaymentHistory && renderPaymentHistoryModal()}
 
+      {/* COMMISSION INVOICE PREVIEW MODAL */}
+      {commissionPreviewHtml && (
+        <div
+          onClick={() => setCommissionPreviewHtml("")}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000001,
+            background: "rgba(15, 23, 42, 0.72)",
+            backdropFilter: "blur(5px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 12,
+          }}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: "min(96vw, 900px)",
+              height: "min(94vh, 1050px)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              background: "#f1f5f9",
+              borderRadius: 16,
+              boxShadow: "0 25px 70px rgba(0,0,0,0.35)",
+            }}
+          >
+            <div style={{
+              flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "13px 18px",
+              color: "#fff",
+              background: "linear-gradient(120deg, #172554 0%, #1e3a8a 100%)",
+              borderBottom: "3px solid #f97316",
+            }}>
+              <div>
+                <div style={{ fontSize: 17, fontWeight: 800 }}>Commission Invoice Preview</div>
+                <div style={{ marginTop: 3, fontSize: 11, color: "#cbd5e1" }}>
+                  Commission Invoice saved successfully
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCommissionPreviewHtml("")}
+                style={{
+                  border: "1px solid rgba(255,255,255,0.3)",
+                  background: "rgba(255,255,255,0.12)",
+                  color: "#fff",
+                  borderRadius: 8,
+                  padding: "8px 10px",
+                  cursor: "pointer",
+                }}
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div style={{
+              flex: 1,
+              minHeight: 0,
+              overflow: "auto",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "flex-start",
+              padding: 18,
+            }}>
+              <iframe
+                ref={commissionPreviewFrameRef}
+                title="Commission Invoice Preview"
+                srcDoc={commissionPreviewHtml}
+                sandbox="allow-same-origin allow-modals"
+                style={{
+                  display: "block",
+                  width: "8.27in",
+                  maxWidth: "100%",
+                  height: "11.7in",
+                  minHeight: "11.7in",
+                  flexShrink: 0,
+                  border: 0,
+                  background: "#fff",
+                  boxShadow: "0 4px 18px rgba(15,23,42,0.18)",
+                }}
+              />
+            </div>
+
+            <div style={{
+              flexShrink: 0,
+              display: "flex",
+              justifyContent: "flex-end",
+              flexWrap: "wrap",
+              gap: 9,
+              padding: "12px 16px",
+              background: "#fff",
+              borderTop: "1px solid #e2e8f0",
+            }}>
+              <button
+                type="button"
+                onClick={printCommissionInvoicePreview}
+                style={{
+                  border: 0,
+                  borderRadius: 8,
+                  padding: "10px 16px",
+                  background: "#172554",
+                  color: "#fff",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <Printer size={17} /> Print / Save PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setCommissionPreviewHtml("")}
+                style={{
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 8,
+                  padding: "10px 16px",
+                  background: "#fff",
+                  color: "#334155",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* SALES INVOICE PREVIEW MODAL */}
+      {invoicePreviewHtml && (
+        <div
+          onClick={() => setInvoicePreviewHtml("")}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000000,
+            background: "rgba(15, 23, 42, 0.72)",
+            backdropFilter: "blur(5px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 12,
+          }}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: "min(96vw, 900px)",
+              height: "min(94vh, 1050px)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              background: "#f1f5f9",
+              borderRadius: 16,
+              boxShadow: "0 25px 70px rgba(0,0,0,0.35)",
+            }}
+          >
+            <div
+              style={{
+                flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                padding: "13px 18px",
+                color: "#fff",
+                background: "linear-gradient(120deg, #172554 0%, #1e3a8a 100%)",
+                borderBottom: "3px solid #f97316",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 17, fontWeight: 800 }}>Sales Invoice Preview</div>
+                <div style={{ marginTop: 3, fontSize: 11, color: "#cbd5e1" }}>
+                  Invoice saved successfully
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInvoicePreviewHtml("")}
+                aria-label="Close invoice preview"
+                style={{
+                  border: "1px solid rgba(255,255,255,0.3)",
+                  background: "rgba(255,255,255,0.12)",
+                  color: "#fff",
+                  borderRadius: 8,
+                  padding: "8px 10px",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: "auto",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "flex-start",
+                padding: 18,
+              }}
+            >
+              <iframe
+                ref={invoicePreviewFrameRef}
+                title="Sales Invoice Preview"
+                srcDoc={invoicePreviewHtml}
+                sandbox="allow-same-origin allow-modals"
+                style={{
+                  display: "block",
+                  width: "3.5in",
+                  maxWidth: "100%",
+                  height: "9in",
+                  minHeight: "9in",
+                  flexShrink: 0,
+                  border: 0,
+                  background: "#fff",
+                  boxShadow: "0 4px 18px rgba(15,23,42,0.18)",
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                flexShrink: 0,
+                display: "flex",
+                justifyContent: "flex-end",
+                flexWrap: "wrap",
+                gap: 9,
+                padding: "12px 16px",
+                background: "#fff",
+                borderTop: "1px solid #e2e8f0",
+              }}
+            >
+              <button
+                type="button"
+                onClick={printSalesInvoicePreview}
+                style={{
+                  border: 0,
+                  borderRadius: 8,
+                  padding: "10px 16px",
+                  background: "#172554",
+                  color: "#fff",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <Printer size={17} /> Print / Save PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setInvoicePreviewHtml("")}
+                style={{
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 8,
+                  padding: "10px 16px",
+                  background: "#fff",
+                  color: "#334155",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
     </>
   );
@@ -43340,6 +43996,7 @@ const modalFooterStyle = {
 };
 
 export default App;
+
 
 
 
