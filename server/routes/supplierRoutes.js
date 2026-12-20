@@ -226,6 +226,201 @@ router.post("/", requirePermission("suppliers", "create"), async (req, res) => {
 // ======================================
 
 
+
+// ======================================
+// SUPPLIER DUE SUMMARY
+// GET /api/suppliers/due-summary
+// ======================================
+
+router.get("/due-summary", requirePermission("suppliers", "view"), async (req, res) => {
+  try {
+    const { startDate, endDate, search, address } = req.query;
+
+    const end = endDate ? new Date(endDate) : new Date();
+
+    if (Number.isNaN(end.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid end date",
+      });
+    }
+
+    end.setHours(23, 59, 59, 999);
+
+    let start = null;
+
+    if (startDate) {
+      start = new Date(startDate);
+
+      if (Number.isNaN(start.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid start date",
+        });
+      }
+
+      start.setHours(0, 0, 0, 0);
+
+      if (start > end) {
+        return res.status(400).json({
+          success: false,
+          message: "Start date cannot be after end date",
+        });
+      }
+    }
+
+    const supplierFilter = {};
+
+    if (search && search.trim()) {
+      const escapedSearch = search.trim().replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      const regex = new RegExp(escapedSearch, "i");
+
+      supplierFilter.$or = [
+        { supplierName: regex },
+        { companyName: regex },
+        { mobile: regex },
+      ];
+    }
+
+    if (address && address.trim()) {
+      const escapedAddress = address.trim().replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      supplierFilter.address = new RegExp(escapedAddress, "i");
+    }
+
+    const suppliers = await Supplier.find(supplierFilter)
+      .sort({ supplierName: 1 })
+      .lean();
+
+    const ledgerSummary = await SupplierLedger.aggregate([
+      {
+        $match: {
+          transactionDate: { $lte: end },
+          $or: [
+            {
+              type: {
+                $nin: ["PAYMENT", "COMMISSION_INVOICE"],
+              },
+            },
+            { isVoided: { $ne: true } },
+          ],
+        },
+      },
+      {
+        $group: {
+          _id: "$supplierId",
+
+          totalDebit: {
+            $sum: { $ifNull: ["$debit", 0] },
+          },
+
+          totalCredit: {
+            $sum: { $ifNull: ["$credit", 0] },
+          },
+
+          debitBeforeStart: {
+            $sum: {
+              $cond: [
+                start
+                  ? { $lt: ["$transactionDate", start] }
+                  : false,
+                { $ifNull: ["$debit", 0] },
+                0,
+              ],
+            },
+          },
+
+          creditBeforeStart: {
+            $sum: {
+              $cond: [
+                start
+                  ? { $lt: ["$transactionDate", start] }
+                  : false,
+                { $ifNull: ["$credit", 0] },
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    const summaryMap = new Map();
+
+    ledgerSummary.forEach((item) => {
+      summaryMap.set(String(item._id), item);
+    });
+
+    const dueSuppliers = suppliers
+      .map((supplier) => {
+        const summary = summaryMap.get(String(supplier._id));
+
+        const openingBalance = Number(
+          supplier.openingBalance || 0
+        );
+
+        const totalDebit = Number(
+          summary?.totalDebit || 0
+        );
+
+        const totalCredit = Number(
+          summary?.totalCredit || 0
+        );
+
+        const currentBalance =
+          openingBalance + totalDebit - totalCredit;
+
+        const openingDueAtStart = start
+          ? openingBalance +
+            Number(summary?.debitBeforeStart || 0) -
+            Number(summary?.creditBeforeStart || 0)
+          : openingBalance;
+
+        return {
+          ...supplier,
+          totalDebit,
+          totalCredit,
+          openingDueAtStart: Number(
+            openingDueAtStart.toFixed(2)
+          ),
+          currentBalance: Number(
+            currentBalance.toFixed(2)
+          ),
+        };
+      })
+      .filter((supplier) => supplier.currentBalance > 0);
+
+    const totalDueAmount = dueSuppliers.reduce(
+      (total, supplier) =>
+        total + supplier.currentBalance,
+      0
+    );
+
+    res.json({
+      success: true,
+      suppliers: dueSuppliers,
+      summary: {
+        totalDueSuppliers: dueSuppliers.length,
+        totalDueAmount: Number(totalDueAmount.toFixed(2)),
+      },
+    });
+  } catch (error) {
+    console.error("Supplier Due Summary Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+});
+
 router.get("/", requirePermission("suppliers", "view"), async (req, res) => {
   try {
     const suppliers = await Supplier.find().sort({

@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Fragment, useEffect, useState, useRef } from "react";
 
 
@@ -91,7 +91,15 @@ const navigation = [
   { label: "Customer Payment", icon: Wallet },
   ],
 },
-{ label: "Suppliers", icon: Truck },
+{
+  label: "Suppliers",
+  icon: Truck,
+  children: [
+    { label: "Supplier List", icon: Truck },
+    { label: "Supplier Due Summary", icon: FileText },
+    { label: "Supplier Payment", icon: Wallet },
+  ],
+},
 
 {
   label: "Sales",
@@ -1343,6 +1351,19 @@ const [dueStartDate, setDueStartDate] = useState("");
 const [dueEndDate, setDueEndDate] = useState("");
 const [dueCustomerSearch, setDueCustomerSearch] = useState("");
 const [dueCustomerAddress, setDueCustomerAddress] = useState("");
+// Supplier Due Summary
+const [supplierDueSuppliers, setSupplierDueSuppliers] = useState([]);
+const [supplierDueLoading, setSupplierDueLoading] = useState(false);
+
+const [supplierDueSummary, setSupplierDueSummary] = useState({
+  totalDueSuppliers: 0,
+  totalDueAmount: 0,
+});
+
+const [supplierDueStartDate, setSupplierDueStartDate] = useState("");
+const [supplierDueEndDate, setSupplierDueEndDate] = useState("");
+const [supplierDueSearch, setSupplierDueSearch] = useState("");
+const [supplierDueAddress, setSupplierDueAddress] = useState("");
 // Account List for Sales Payment
 
 const [accountsLoading, setAccountsLoading] = useState(false);
@@ -6727,6 +6748,34 @@ async function loadCustomerDueSummary(filters = {}) {
   }
 }
 
+async function loadSupplierDueSummary(filters = {}) {
+  try {
+    setSupplierDueLoading(true);
+
+    const params = new URLSearchParams();
+
+    if (filters.startDate) params.append("startDate", filters.startDate);
+    if (filters.endDate) params.append("endDate", filters.endDate);
+    if (filters.search) params.append("search", filters.search);
+    if (filters.address) params.append("address", filters.address);
+
+    const query = params.toString();
+
+    const data = await apiRequest(
+      `/suppliers/due-summary${query ? `?${query}` : ""}`
+    );
+
+    setSupplierDueSuppliers(data.suppliers || []);
+    setSupplierDueSummary(data.summary || {
+      totalDueSuppliers: 0,
+      totalDueAmount: 0,
+    });
+  } catch (error) {
+    toast.error(error.message || "Supplier Due Summary load failed");
+  } finally {
+    setSupplierDueLoading(false);
+  }
+}
 // LOAD PENDING COMMISSION LOTS
 async function loadCommissionLots() {
   try {
@@ -7492,7 +7541,7 @@ const loadCategories = async () => {
 useEffect(() => {
   loadCommissionLots();
   if (activePage === "Products") loadProducts();
-  if (activePage === "Suppliers") loadSuppliers();
+  if (activePage === "Supplier List") loadSuppliers();
 if (activePage === "Customer List") {
   loadCustomers();
 }
@@ -7505,6 +7554,14 @@ if (activePage === "Customer Due Summary") {
     address: dueCustomerAddress,
   });
 }
+  if (activePage === "Supplier Due Summary") {
+    loadSupplierDueSummary({
+      startDate: supplierDueStartDate,
+      endDate: supplierDueEndDate,
+      search: supplierDueSearch,
+      address: supplierDueAddress,
+    });
+  }
   if (activePage === "Categories") loadCategories();
 
   if (activePage === "Purchases") {
@@ -40138,86 +40195,144 @@ function renderAllCustomerReport() {
 }
 
 
+
 function renderSuppliers() {
-  const activeSuppliers = filteredSuppliers.filter(
+  const activeSupplierList = filteredSuppliers.filter(
     (s) => s.isActive !== false
   );
+
+  const totalSupplierDue = activeSupplierList.reduce(
+    (total, s) => {
+      const balance = Number(s.currentBalance || 0);
+      return total + (balance > 0 ? balance : 0);
+    },
+    0
+  );
+
+  const zeroDueSuppliers = activeSupplierList.filter(
+    (s) => Number(s.currentBalance || 0) === 0
+  ).length;
+
+  const formatMoney = (value) =>
+    Number(value || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const summaryCardStyle = {
+    background: "#ffffff",
+    border: "1px solid #e5eaf1",
+    borderRadius: 14,
+    padding: "18px 20px",
+    minWidth: 0,
+    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.035)",
+    display: "flex",
+    alignItems: "center",
+    gap: 14,
+  };
+
+  const summaryIconStyle = {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  };
+
+  const tableActionStyle = {
+    ...actionButtonStyle,
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid #e2e8f0",
+    background: "#ffffff",
+    marginRight: 5,
+  };
 
   return (
     <div
       className="panel"
       style={{
         padding: 22,
+        background: "#f8fafc",
+        border: "1px solid #e8edf4",
         borderRadius: 16,
-        border: "1px solid #e2e8f0",
-        background: "#fff",
-        boxShadow: "0 4px 18px rgba(15,23,42,0.05)",
+        boxShadow: "0 4px 18px rgba(15, 23, 42, 0.045)",
       }}
     >
-      {/* PAGE HEADER */}
+      {/* HEADER */}
       <div
         style={{
           display: "flex",
-          alignItems: "center",
           justifyContent: "space-between",
+          alignItems: "center",
           flexWrap: "wrap",
           gap: 16,
-          padding: "18px 20px",
-          marginBottom: 20,
-          borderRadius: 13,
-          background: "linear-gradient(135deg, #172554, #1e40af)",
+          paddingBottom: 20,
+          borderBottom: "1px solid #e8edf4",
         }}
       >
         <div>
-          <h2
+          <div
             style={{
-              margin: 0,
-              color: "#fff",
-              fontSize: 22,
-              fontWeight: 800,
-              letterSpacing: "-0.4px",
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              marginBottom: 6,
             }}
           >
-            Supplier Management
-          </h2>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 11,
+                background: "#fff1e6",
+                color: "#f47b20",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <FileText size={21} />
+            </div>
+
+            <h2
+              style={{
+                margin: 0,
+                fontSize: 23,
+                fontWeight: 800,
+                color: "#172554",
+                letterSpacing: "-0.4px",
+              }}
+            >
+              Supplier Management
+            </h2>
+          </div>
 
           <p
             style={{
-              margin: "6px 0 0",
-              color: "#dbeafe",
+              color: "#64748b",
+              margin: "0 0 0 50px",
               fontSize: 13,
             }}
           >
-            Manage suppliers, payments and account statements
+            Manage supplier information, payments and account balances
           </p>
         </div>
 
         <div
           style={{
             display: "flex",
-            alignItems: "center",
             gap: 10,
             flexWrap: "wrap",
+            alignItems: "center",
           }}
         >
-          <div
-            style={{
-              padding: "9px 15px",
-              borderRadius: 9,
-              background: "rgba(255,255,255,0.13)",
-              border: "1px solid rgba(255,255,255,0.2)",
-              color: "#fff",
-              textAlign: "center",
-            }}
-          >
-            <div style={{ fontSize: 10, color: "#bfdbfe" }}>
-              TOTAL SUPPLIERS
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800 }}>
-              {activeSuppliers.length}
-            </div>
-          </div>
-
           <button
             className="secondary-button"
             onClick={() => {
@@ -40225,15 +40340,17 @@ function renderSuppliers() {
               loadAllSupplierReport();
             }}
             style={{
-              minHeight: 42,
-              borderRadius: 9,
-              display: "flex",
+              display: "inline-flex",
               alignItems: "center",
-              gap: 7,
-              background: "#fff",
-              color: "#1e40af",
-              border: "none",
-              fontWeight: 700,
+              justifyContent: "center",
+              gap: 8,
+              minHeight: 42,
+              padding: "10px 15px",
+              borderRadius: 9,
+              fontWeight: 650,
+              border: "1px solid #dbe3ee",
+              background: "#ffffff",
+              color: "#334155",
             }}
           >
             <BarChart3 size={17} />
@@ -40244,61 +40361,185 @@ function renderSuppliers() {
             className="primary-button"
             onClick={() => openSupplierForm()}
             style={{
-              minHeight: 42,
-              borderRadius: 9,
-              display: "flex",
+              display: "inline-flex",
               alignItems: "center",
-              gap: 7,
-              background: "#f97316",
-              border: "none",
-              fontWeight: 750,
+              justifyContent: "center",
+              gap: 8,
+              minHeight: 42,
+              padding: "10px 17px",
+              borderRadius: 9,
+              fontWeight: 700,
+              background: "#f47b20",
+              border: "1px solid #f47b20",
+              color: "#ffffff",
+              boxShadow: "0 3px 8px rgba(244, 123, 32, 0.18)",
             }}
           >
             <Plus size={18} />
-            Add Supplier
+            Add New Supplier
           </button>
         </div>
       </div>
 
-      {/* SEARCH SECTION */}
+      {/* SUPPLIER SUMMARY */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          gap: 14,
+          margin: "20px 0",
+        }}
+      >
+        {/* TOTAL SUPPLIERS */}
+        <div style={summaryCardStyle}>
+          <div
+            style={{
+              ...summaryIconStyle,
+              background: "#eff6ff",
+              color: "#2563eb",
+            }}
+          >
+            <FileText size={22} />
+          </div>
+
+          <div style={{ minWidth: 0 }}>
+            <p
+              style={{
+                margin: 0,
+                color: "#64748b",
+                fontSize: 12,
+                fontWeight: 650,
+              }}
+            >
+              TOTAL SUPPLIERS
+            </p>
+
+            <h2
+              style={{
+                margin: "5px 0 0",
+                color: "#172554",
+                fontSize: 25,
+                fontWeight: 800,
+                lineHeight: 1.2,
+              }}
+            >
+              {activeSupplierList.length.toLocaleString("en-BD")}
+            </h2>
+          </div>
+        </div>
+
+        {/* TOTAL SUPPLIER DUE */}
+        <div style={summaryCardStyle}>
+          <div
+            style={{
+              ...summaryIconStyle,
+              background: "#fff1f2",
+              color: "#dc2626",
+            }}
+          >
+            <FileText size={22} />
+          </div>
+
+          <div style={{ minWidth: 0 }}>
+            <p
+              style={{
+                margin: 0,
+                color: "#64748b",
+                fontSize: 12,
+                fontWeight: 650,
+              }}
+            >
+              TOTAL SUPPLIER DUE
+            </p>
+
+            <h2
+              style={{
+                margin: "5px 0 0",
+                color: "#dc2626",
+                fontSize: 23,
+                fontWeight: 800,
+                lineHeight: 1.2,
+                overflowWrap: "anywhere",
+              }}
+            >
+              ৳ {formatMoney(totalSupplierDue)}
+            </h2>
+          </div>
+        </div>
+
+        {/* ZERO DUE SUPPLIERS */}
+        <div style={summaryCardStyle}>
+          <div
+            style={{
+              ...summaryIconStyle,
+              background: "#ecfdf5",
+              color: "#16a34a",
+            }}
+          >
+            <Plus size={22} />
+          </div>
+
+          <div style={{ minWidth: 0 }}>
+            <p
+              style={{
+                margin: 0,
+                color: "#64748b",
+                fontSize: 12,
+                fontWeight: 650,
+              }}
+            >
+              ZERO DUE SUPPLIERS
+            </p>
+
+            <h2
+              style={{
+                margin: "5px 0 0",
+                color: "#15803d",
+                fontSize: 25,
+                fontWeight: 800,
+                lineHeight: 1.2,
+              }}
+            >
+              {zeroDueSuppliers.toLocaleString("en-BD")}
+            </h2>
+          </div>
+        </div>
+      </div>
+
+      {/* SEARCH AND TABLE INFO */}
       <div
         style={{
           display: "flex",
-          alignItems: "center",
           justifyContent: "space-between",
+          alignItems: "center",
           flexWrap: "wrap",
           gap: 12,
-          padding: 15,
-          marginBottom: 17,
-          background: "#f8fafc",
-          border: "1px solid #e2e8f0",
-          borderRadius: 12,
+          marginBottom: 14,
         }}
       >
-        <div style={{ flex: "1 1 260px", maxWidth: 420 }}>
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 750,
-              color: "#334155",
-              marginBottom: 7,
-            }}
-          >
-            Search Suppliers
-          </div>
-
+        <div
+          style={{
+            position: "relative",
+            width: "100%",
+            maxWidth: 430,
+          }}
+        >
           <input
             style={{
               ...inputStyle,
               width: "100%",
-              maxWidth: "100%",
-              minHeight: 43,
+              height: 43,
               boxSizing: "border-box",
+              paddingLeft: 13,
+              paddingRight: 13,
+              margin: 0,
               borderRadius: 9,
-              border: "1px solid #cbd5e1",
-              background: "#fff",
+              border: "1px solid #dbe3ee",
+              background: "#ffffff",
+              outlineColor: "#f47b20",
+              fontSize: 13,
             }}
-            placeholder="Search supplier name or mobile..."
+            placeholder="Search supplier name, mobile or address..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
@@ -40306,12 +40547,16 @@ function renderSuppliers() {
 
         <div
           style={{
-            fontSize: 12,
             color: "#64748b",
+            fontSize: 12,
             fontWeight: 600,
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 8,
+            padding: "9px 12px",
           }}
         >
-          Showing {activeSuppliers.length} supplier(s)
+          Showing {activeSupplierList.length.toLocaleString("en-BD")} suppliers
         </div>
       </div>
 
@@ -40319,10 +40564,11 @@ function renderSuppliers() {
       {loading ? (
         <div
           style={{
-            padding: 45,
+            padding: 35,
             textAlign: "center",
             color: "#64748b",
-            background: "#f8fafc",
+            background: "#ffffff",
+            border: "1px solid #e8edf4",
             borderRadius: 12,
           }}
         >
@@ -40333,6 +40579,7 @@ function renderSuppliers() {
           className="table-wrapper"
           style={{
             overflowX: "auto",
+            background: "#ffffff",
             border: "1px solid #e2e8f0",
             borderRadius: 12,
           }}
@@ -40340,9 +40587,9 @@ function renderSuppliers() {
           <table
             style={{
               width: "100%",
+              minWidth: 1180,
               borderCollapse: "separate",
               borderSpacing: 0,
-              minWidth: 1100,
             }}
           >
             <thead>
@@ -40350,6 +40597,7 @@ function renderSuppliers() {
                 {[
                   "SUPPLIER NAME",
                   "MOBILE",
+                  "ADDRESS",
                   "CONTACT PERSON",
                   "OPENING BALANCE",
                   "CURRENT BALANCE",
@@ -40364,12 +40612,12 @@ function renderSuppliers() {
                       padding: "14px 12px",
                       background: "#f1f5f9",
                       color: "#475569",
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: 800,
+                      letterSpacing: "0.45px",
                       textAlign: "left",
                       whiteSpace: "nowrap",
                       borderBottom: "1px solid #e2e8f0",
-                      letterSpacing: "0.4px",
                     }}
                   >
                     {heading}
@@ -40379,63 +40627,89 @@ function renderSuppliers() {
             </thead>
 
             <tbody>
-              {activeSuppliers.map((s) => (
+              {activeSupplierList.map((s) => (
                 <tr key={s._id}>
+                  {/* SUPPLIER NAME */}
                   <td
                     style={{
                       padding: "13px 12px",
-                      borderBottom: "1px solid #f1f5f9",
+                      borderBottom: "1px solid #edf1f5",
+                      color: "#172554",
+                      fontSize: 13,
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    <strong
-                      style={{
-                        color: "#172554",
-                        fontSize: 13,
-                      }}
-                    >
-                      {s.supplierName}
-                    </strong>
+                    <strong>{s.supplierName}</strong>
                   </td>
 
+                  {/* MOBILE */}
                   <td
                     style={{
                       padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
                       color: "#475569",
                       fontSize: 13,
-                      borderBottom: "1px solid #f1f5f9",
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {s.mobile || "-"}
                   </td>
 
+                  {/* ADDRESS */}
                   <td
                     style={{
                       padding: "13px 12px",
+                      minWidth: 160,
+                      maxWidth: 240,
+                      borderBottom: "1px solid #edf1f5",
+                      fontSize: 12,
+                    }}
+                  >
+                    <span
+                      title={s.address || ""}
+                      style={{
+                        display: "block",
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        color: s.address ? "#475569" : "#94a3b8",
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {s.address || "-"}
+                    </span>
+                  </td>
+
+                  {/* CONTACT PERSON */}
+                  <td
+                    style={{
+                      padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
                       color: "#475569",
-                      fontSize: 13,
-                      borderBottom: "1px solid #f1f5f9",
+                      fontSize: 12,
                     }}
                   >
                     {s.contactPerson || "-"}
                   </td>
 
+                  {/* OPENING BALANCE */}
                   <td
                     style={{
                       padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
                       color: "#475569",
-                      fontSize: 13,
+                      fontSize: 12,
                       whiteSpace: "nowrap",
-                      borderBottom: "1px solid #f1f5f9",
                     }}
                   >
                     ৳ {Number(s.openingBalance || 0).toLocaleString("en-BD")}
                   </td>
 
+                  {/* CURRENT BALANCE */}
                   <td
                     style={{
                       padding: "13px 12px",
+                      borderBottom: "1px solid #edf1f5",
                       whiteSpace: "nowrap",
-                      borderBottom: "1px solid #f1f5f9",
                     }}
                   >
                     <strong
@@ -40447,34 +40721,26 @@ function renderSuppliers() {
                             ? "#16a34a"
                             : "#64748b",
                         fontSize: 13,
-                        fontWeight: 800,
                       }}
                     >
-                      ৳{" "}
-                      {Number(s.currentBalance || 0).toLocaleString("en-BD", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      ৳ {formatMoney(s.currentBalance)}
                     </strong>
                   </td>
 
                   {/* PAYMENT */}
                   <td
                     style={{
-                      padding: "11px 10px",
-                      borderBottom: "1px solid #f1f5f9",
+                      padding: "11px 8px",
+                      borderBottom: "1px solid #edf1f5",
                     }}
                   >
                     <button
                       className="primary-button"
                       onClick={() => openSupplierPayment(s)}
                       style={{
-                        padding: "8px 13px",
-                        fontSize: 12,
-                        borderRadius: 8,
-                        background: "#16a34a",
-                        border: "none",
-                        fontWeight: 700,
+                        padding: "7px 11px",
+                        fontSize: 11,
+                        borderRadius: 7,
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -40485,21 +40751,17 @@ function renderSuppliers() {
                   {/* LEDGER */}
                   <td
                     style={{
-                      padding: "11px 10px",
-                      borderBottom: "1px solid #f1f5f9",
+                      padding: "11px 8px",
+                      borderBottom: "1px solid #edf1f5",
                     }}
                   >
                     <button
                       className="secondary-button"
                       onClick={() => loadSupplierLedger(s)}
                       style={{
-                        padding: "8px 13px",
-                        fontSize: 12,
-                        borderRadius: 8,
-                        background: "#eff6ff",
-                        color: "#1d4ed8",
-                        border: "1px solid #bfdbfe",
-                        fontWeight: 700,
+                        padding: "7px 11px",
+                        fontSize: 11,
+                        borderRadius: 7,
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -40510,8 +40772,8 @@ function renderSuppliers() {
                   {/* STATEMENT */}
                   <td
                     style={{
-                      padding: "11px 10px",
-                      borderBottom: "1px solid #f1f5f9",
+                      padding: "11px 8px",
+                      borderBottom: "1px solid #edf1f5",
                     }}
                   >
                     <button
@@ -40522,13 +40784,9 @@ function renderSuppliers() {
                         loadSupplierStatement(s, "", "");
                       }}
                       style={{
-                        padding: "8px 13px",
-                        fontSize: 12,
-                        borderRadius: 8,
-                        background: "#fff7ed",
-                        color: "#c2410c",
-                        border: "1px solid #fed7aa",
-                        fontWeight: 700,
+                        padding: "7px 11px",
+                        fontSize: 11,
+                        borderRadius: 7,
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -40539,57 +40797,50 @@ function renderSuppliers() {
                   {/* ACTION */}
                   <td
                     style={{
-                      padding: "11px 10px",
-                      borderBottom: "1px solid #f1f5f9",
+                      padding: "10px 8px",
+                      borderBottom: "1px solid #edf1f5",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    <div style={{ display: "flex", gap: 7 }}>
-                      <button
-                        style={{
-                          ...actionButtonStyle,
-                          width: 34,
-                          height: 34,
-                          borderRadius: 8,
-                          background: "#eff6ff",
-                          color: "#2563eb",
-                          border: "1px solid #bfdbfe",
-                        }}
-                        onClick={() => openSupplierForm(s)}
-                        title="Edit"
-                      >
-                        <Edit size={16} />
-                      </button>
+                    <button
+                      style={{
+                        ...tableActionStyle,
+                        color: "#2563eb",
+                        background: "#eff6ff",
+                        borderColor: "#dbeafe",
+                      }}
+                      onClick={() => openSupplierForm(s)}
+                      title="Edit Supplier"
+                    >
+                      <Edit size={15} />
+                    </button>
 
-                      <button
-                        style={{
-                          ...actionButtonStyle,
-                          width: 34,
-                          height: 34,
-                          borderRadius: 8,
-                          background: "#fef2f2",
-                          color: "#dc2626",
-                          border: "1px solid #fecaca",
-                        }}
-                        onClick={() => deactivateSupplier(s)}
-                        title="Deactivate"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
+                    <button
+                      style={{
+                        ...tableActionStyle,
+                        color: "#dc2626",
+                        background: "#fff1f2",
+                        borderColor: "#ffe4e6",
+                        marginRight: 0,
+                      }}
+                      onClick={() => deactivateSupplier(s)}
+                      title="Deactivate Supplier"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </td>
                 </tr>
               ))}
 
-              {activeSuppliers.length === 0 && (
+              {activeSupplierList.length === 0 && (
                 <tr>
                   <td
-                    colSpan="9"
+                    colSpan="10"
                     style={{
                       textAlign: "center",
-                      padding: 35,
+                      padding: 38,
                       color: "#94a3b8",
-                      fontSize: 14,
+                      fontSize: 13,
                     }}
                   >
                     No suppliers found
@@ -40603,6 +40854,7 @@ function renderSuppliers() {
     </div>
   );
 }
+
 
 
 function renderCustomers() {
@@ -41265,6 +41517,324 @@ function renderCustomers() {
 // ========================================
 // CUSTOMER DUE SUMMARY
 // ========================================
+
+
+function renderSupplierDueSummary() {
+  const formatMoney = (amount) =>
+    Number(amount || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const handleSearch = () => {
+    loadSupplierDueSummary({
+      startDate: supplierDueStartDate,
+      endDate: supplierDueEndDate,
+      search: supplierDueSearch,
+      address: supplierDueAddress,
+    });
+  };
+
+  const handlePrint = async () => {
+    if (!window.electronPrint?.previewHtml) {
+      toast.error("PDF Preview is not available");
+      return;
+    }
+
+    const rows = supplierDueSuppliers.map((s, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${s.supplierName || "-"}</td>
+        <td>${s.companyName || "-"}</td>
+        <td>${s.mobile || "-"}</td>
+        <td>${s.address || "-"}</td>
+        <td style="text-align:right">
+          ${formatMoney(s.openingDueAtStart)}
+        </td>
+        <td style="text-align:right">
+          ${formatMoney(s.currentBalance)}
+        </td>
+      </tr>
+    `).join("");
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <title>Supplier Due Summary</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+          }
+          h2 { text-align: center; }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+          }
+          th, td {
+            border: 1px solid #999;
+            padding: 8px;
+            font-size: 12px;
+          }
+          th { background: #eee; }
+          .total {
+            margin-top: 15px;
+            text-align: right;
+            font-weight: bold;
+          }
+        </style>
+      </head>
+      <body>
+        <h2>Supplier Due Summary</h2>
+        <p>
+          Period: ${supplierDueStartDate || "Beginning"} -
+          ${supplierDueEndDate || "Today"}
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>SL</th>
+              <th>Supplier</th>
+              <th>Company</th>
+              <th>Mobile</th>
+              <th>Address</th>
+              <th>Opening Due</th>
+              <th>Closing Due</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="total">
+          Total Due Suppliers: ${supplierDueSummary.totalDueSuppliers || 0}
+          <br />
+          Total Supplier Due: ৳ ${formatMoney(supplierDueSummary.totalDueAmount)}
+        </div>
+      </body>
+      </html>
+    `;
+
+    try {
+      await window.electronPrint.previewHtml(html);
+    } catch (error) {
+      console.error("Supplier Due Preview Error:", error);
+      toast.error("Supplier Due PDF তৈরি করা যায়নি");
+    }
+  };
+
+  return (
+    <div className="panel" style={{ padding: 22 }}>
+      <div style={pageHeaderStyle}>
+        <div>
+          <h2 style={{ margin: 0 }}>Supplier Due Summary</h2>
+          <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
+            Suppliers with outstanding balance
+          </p>
+        </div>
+
+        <button
+          className="secondary-button"
+          onClick={handlePrint}
+        >
+          <FileText size={18} /> Print
+        </button>
+      </div>
+
+      {/* SUMMARY CARDS */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 14,
+          margin: "20px 0",
+        }}
+      >
+        <div style={{
+          background: "#eff6ff",
+          padding: 18,
+          borderRadius: 10,
+          border: "1px solid #bfdbfe",
+        }}>
+          <p style={{ margin: 0, color: "#1d4ed8" }}>
+            Total Due Suppliers
+          </p>
+          <h2 style={{ margin: "8px 0 0", color: "#1e40af" }}>
+            {supplierDueSummary.totalDueSuppliers || 0}
+          </h2>
+        </div>
+
+        <div style={{
+          background: "#fef2f2",
+          padding: 18,
+          borderRadius: 10,
+          border: "1px solid #fecaca",
+        }}>
+          <p style={{ margin: 0, color: "#dc2626" }}>
+            Total Supplier Due
+          </p>
+          <h2 style={{ margin: "8px 0 0", color: "#b91c1c" }}>
+            ৳ {formatMoney(supplierDueSummary.totalDueAmount)}
+          </h2>
+        </div>
+      </div>
+
+      {/* FILTERS */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 12,
+          margin: "20px 0",
+          alignItems: "end",
+        }}
+      >
+        <div>
+          <label>Start Date</label>
+          <input
+            type="date"
+            style={inputStyle}
+            value={supplierDueStartDate}
+            onChange={(e) => setSupplierDueStartDate(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label>End Date</label>
+          <input
+            type="date"
+            style={inputStyle}
+            value={supplierDueEndDate}
+            onChange={(e) => setSupplierDueEndDate(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label>Supplier Name / Mobile</label>
+          <input
+            style={inputStyle}
+            placeholder="Search supplier..."
+            value={supplierDueSearch}
+            onChange={(e) => setSupplierDueSearch(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label>Supplier Address</label>
+          <input
+            style={inputStyle}
+            placeholder="Search address..."
+            value={supplierDueAddress}
+            onChange={(e) => setSupplierDueAddress(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            className="primary-button"
+            onClick={handleSearch}
+          >
+            Search
+          </button>
+
+          <button
+            className="secondary-button"
+            onClick={() => {
+              setSupplierDueStartDate("");
+              setSupplierDueEndDate("");
+              setSupplierDueSearch("");
+              setSupplierDueAddress("");
+
+              loadSupplierDueSummary({});
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* SUPPLIER TABLE */}
+      {supplierDueLoading ? (
+        <p>Loading supplier due summary...</p>
+      ) : (
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>SUPPLIER NAME</th>
+                <th>COMPANY</th>
+                <th>MOBILE</th>
+                <th>ADDRESS</th>
+                <th>OPENING DUE</th>
+                <th>CURRENT DUE</th>
+                <th>LEDGER</th>
+                <th>PAYMENT</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {supplierDueSuppliers.map((s) => (
+                <tr key={s._id}>
+                  <td>
+                    <strong>{s.supplierName}</strong>
+                  </td>
+
+                  <td>{s.companyName || "-"}</td>
+                  <td>{s.mobile || "-"}</td>
+                  <td>{s.address || "-"}</td>
+
+                  <td>
+                    ৳ {formatMoney(s.openingDueAtStart)}
+                  </td>
+
+                  <td>
+                    <strong style={{ color: "#dc2626" }}>
+                      ৳ {formatMoney(s.currentBalance)}
+                    </strong>
+                  </td>
+
+                  <td>
+                    <button
+                      className="secondary-button"
+                      onClick={() => loadSupplierLedger(s)}
+                      style={{ padding: "7px 12px", fontSize: 12 }}
+                    >
+                      Ledger
+                    </button>
+                  </td>
+
+                  <td>
+                    <button
+                      className="primary-button"
+                      onClick={() => openSupplierPayment(s)}
+                      style={{ padding: "7px 12px", fontSize: 12 }}
+                    >
+                      Payment
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {supplierDueSuppliers.length === 0 && (
+                <tr>
+                  <td
+                    colSpan="8"
+                    style={{ textAlign: "center", padding: 25 }}
+                  >
+                    No suppliers with outstanding due found
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
 
 function renderCustomerDueSummary() {
   const formatMoney = (amount) =>
@@ -43476,12 +44046,10 @@ if (authChecking) {
       
         <div className="makkah-loading-spinner"></div>
 
-        <div className="makkah-loading-progress">
-          <div className="makkah-loading-progress-bar"></div>
-        </div>
+        
 
         <div className="makkah-loading-footer">
-     আপনার ব্যবসার জন্য নিরাপদ ও নির্ভরযোগ্য ব্যবসা পরিচালনা সিস্টেম
+     <i> আপনার ব্যবসার জন্য নিরাপদ ও নির্ভরযোগ্য ব্যবসা পরিচালনা সিস্টেম</i>
         </div>
 
       </div>
@@ -44082,10 +44650,11 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 {activePage === "Loan Reports" && renderLoanReports()}
 {activePage === "Loan Analytics" && renderLoanAnalytics()}
 {activePage === "Loan Adjustment & Correction" && renderLoanAdjustment()}
-{activePage === "Suppliers" && renderSuppliers()}
+{activePage === "Supplier List" && renderSuppliers()}
 {activePage === "Customer List" && renderCustomers()}
 {activePage === "Customer Due Summary" &&
 renderCustomerDueSummary()}
+{activePage === "Supplier Due Summary" && renderSupplierDueSummary()}
 {activePage === "Supplier Report" && renderAllSupplierReport()}
 {activePage === "All Customer Report" && renderAllCustomerReport()}
 {activePage === "Categories" && renderCategories()}
@@ -44189,6 +44758,7 @@ renderCustomerDueSummary()}
     "Business Overview",
     "Products",
     "Suppliers",
+    "Supplier List",
     "Customer List",
     "Customer Due Summary",
     "Supplier Report",
@@ -44231,7 +44801,7 @@ renderCustomerDueSummary()}
 
 </main>
 {showForm && activePage === "Products" && renderProductModal()}   
-{showForm && activePage === "Suppliers" && renderSupplierModal()}
+{showForm && activePage === "Supplier List" && renderSupplierModal()}
 {showCustomerForm && renderCustomerModal()}
 {showPaymentForm && renderSupplierPaymentModal()}
 {showCustomerPaymentForm &&
