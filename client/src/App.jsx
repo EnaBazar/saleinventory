@@ -7596,7 +7596,7 @@ function handleCustomerNameChange(value) {
   );
 
   if (existing) {
-    toast("এই Supplier Name আগে থেকেই আছে।", { icon: "⚠️" });
+ 
     setCustomerForm((prev) => ({
       ...prev,
       customerName: existing.customerName || "",
@@ -7628,7 +7628,7 @@ function handleSupplierNameChange(value) {
   );
 
   if (existing) {
-    toast("এই Supplier Name আগে থেকেই আছে।", { icon: "⚠️" });
+ 
     setSupplierForm((prev) => ({
       ...prev,
       supplierName: existing.supplierName || "",
@@ -10625,590 +10625,1004 @@ function renderCustomerPaymentModal() {
 // SUPPLIER LEDGER MODAL
 // ======================================
 
+
 function renderSupplierLedgerModal() {
   const transactions = ledgerData?.transactions || [];
+  const pagination = ledgerData?.pagination || {};
+  const supplierSummary = ledgerData?.filteredSummary || {};
+
+  const emptyFilters = {
+    startDate: "",
+    endDate: "",
+    type: "",
+    paymentMethod: "",
+    search: "",
+    minAmount: "",
+    maxAmount: "",
+  };
+
+  const money = (value) =>
+    Number(value || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const openingBalance = ledgerData?.openingBalance ?? 0;
+  const closingBalance = ledgerData?.currentBalance ?? 0;
+
+  const cardStyle = {
+    padding: 18,
+    borderRadius: 12,
+    border: "1px solid #e2e8f0",
+    background: "#ffffff",
+    boxShadow: "0 2px 8px rgba(15,23,42,0.04)",
+    minWidth: 0,
+  };
+
+  const filterInputStyle = {
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "10px 12px",
+    border: "1px solid #dbe2ea",
+    borderRadius: 8,
+    outline: "none",
+    background: "#fff",
+    color: "#334155",
+    fontSize: 13,
+    marginTop: 6,
+  };
+
+  const filterLabelStyle = {
+    fontSize: 12,
+    fontWeight: 700,
+    color: "#475569",
+  };
+
+  const typeBadge = (type, isVoided) => {
+    if (isVoided) {
+      return {
+        background: "#fee2e2",
+        color: "#b91c1c",
+        label: "VOIDED",
+      };
+    }
+
+    const styles = {
+      PURCHASE: {
+        background: "#dbeafe",
+        color: "#1d4ed8",
+        label: "PURCHASE",
+      },
+      PURCHASE_RETURN: {
+        background: "#fef3c7",
+        color: "#92400e",
+        label: "PURCHASE RETURN",
+      },
+      PAYMENT: {
+        background: "#dcfce7",
+        color: "#15803d",
+        label: "PAYMENT",
+      },
+      ADJUSTMENT: {
+        background: "#f3e8ff",
+        color: "#7e22ce",
+        label: "ADJUSTMENT",
+      },
+    };
+
+    return (
+      styles[type] || {
+        background: "#f1f5f9",
+        color: "#475569",
+        label: type || "OTHER",
+      }
+    );
+  };
+
+  const actionButton = {
+    border: "1px solid #dbe2ea",
+    borderRadius: 7,
+    padding: "6px 10px",
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  };
 
   return (
-    <div style={modalOverlayStyle}>
+    <div
+      className="supplier-ledger-print-overlay"
+      style={{
+        ...modalOverlayStyle,
+        padding: 12,
+        background: "rgba(15,23,42,0.65)",
+        backdropFilter: "blur(4px)",
+        overflowY: "auto",
+      }}
+    >
       <div
-  className="supplier-ledger-print-area"
-  style={{ ...modalStyle, maxWidth: 1000, width: "95%" }}
->
-        <div style={modalHeaderStyle}>
-          <div>
-            <h2>Supplier Ledger</h2>
-          <p style={{ margin: "5px 0 3px", fontWeight: 600 }}>
-  {ledgerSupplier?.supplierName || "Supplier"}
-</p>
+        className="supplier-ledger-print-area"
+        style={{
+          ...modalStyle,
+          width: "98%",
+          maxWidth: 1450,
+          maxHeight: "96vh",
+          overflowY: "auto",
+          borderRadius: 16,
+          padding: 0,
+          background: "#f8fafc",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          className="supplier-statement-header"
+          style={{
+            padding: "22px 25px",
+            background: "#ffffff",
+            borderBottom: "1px solid #e2e8f0",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 15,
+          }}
+        >
+          <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                minWidth: 48,
+                borderRadius: 12,
+                background: "#fff7ed",
+                color: "#ea580c",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <FileText size={25} />
+            </div>
 
-<p
-  style={{
-    margin: 0,
-    fontSize: 13,
-    color: "#6b7280",
-  }}
->
-  <MapPin size={14} style={{ verticalAlign: "middle", marginRight: 5 }} />
-  {ledgerSupplier?.address || "Address not provided"}
-</p>
+            <div>
+              <h2
+                style={{
+                  margin: 0,
+                  color: "#0f172a",
+                  fontSize: 21,
+                  fontWeight: 800,
+                }}
+              >
+                Supplier Ledger
+              </h2>
+
+              <h3
+                style={{
+                  margin: "5px 0 0",
+                  color: "#334155",
+                  fontSize: 16,
+                }}
+              >
+                {ledgerSupplier?.supplierName || "Supplier"}
+              </h3>
+
+              <p
+                style={{
+                  margin: "5px 0 0",
+                  color: "#64748b",
+                  fontSize: 12,
+                }}
+              >
+                <MapPin
+                  size={13}
+                  style={{ verticalAlign: "middle", marginRight: 4 }}
+                />
+                {ledgerSupplier?.address || "Address not provided"}
+                {ledgerSupplier?.mobile
+                  ? `  |  ${ledgerSupplier.mobile}`
+                  : ""}
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => setShowSupplierLedger(false)}
+            style={{
+              width: 38,
+              height: 38,
+              border: "1px solid #e2e8f0",
+              background: "#f8fafc",
+              color: "#475569",
+              borderRadius: 9,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            title="Close Ledger"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div style={{ padding: 20 }}>
+        {/* BODY */}
+        <div
+          className="supplier-statement-body"
+          style={{ padding: 22 }}
+        >
+          {/* SUMMARY CARDS */}
+          {ledgerData && (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+                gap: 14,
+                marginBottom: 20,
+              }}
+            >
+              <div style={cardStyle}>
+                <div style={{ color: "#64748b", fontSize: 12, fontWeight: 700 }}>
+                  OPENING BALANCE
+                </div>
+                <h2
+                  style={{
+                    color: "#334155",
+                    fontSize: 21,
+                    margin: "12px 0 0",
+                  }}
+                >
+                  ৳ {money(openingBalance)}
+                </h2>
+              </div>
 
+              <div style={cardStyle}>
+                <div style={{ color: "#64748b", fontSize: 12, fontWeight: 700 }}>
+                  TOTAL DEBIT
+                </div>
+                <h2
+                  style={{
+                    color: "#dc2626",
+                    fontSize: 21,
+                    margin: "12px 0 0",
+                  }}
+                >
+                  ৳ {money(supplierSummary.totalDebit)}
+                </h2>
+              </div>
 
-<div
-  className="supplier-ledger-filter-panel"
-  style={{
-    background: "#fff",
-    border: "1px solid #e5e7eb",
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 22,
-    boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-  }}
->
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 18,
-      flexWrap: "wrap",
-      gap: 10,
-    }}
-  >
-    <div>
-      <h3 style={{ margin: 0, fontSize: 17, color: "#111827" }}>
-        Find Transactions
-      </h3>
-      <small style={{ color: "#6b7280" }}>
-        Search and filter supplier transactions
-      </small>
-    </div>
+              <div style={cardStyle}>
+                <div style={{ color: "#64748b", fontSize: 12, fontWeight: 700 }}>
+                  TOTAL CREDIT
+                </div>
+                <h2
+                  style={{
+                    color: "#16a34a",
+                    fontSize: 21,
+                    margin: "12px 0 0",
+                  }}
+                >
+                  ৳ {money(supplierSummary.totalCredit)}
+                </h2>
+              </div>
 
-    <span
-      style={{
-        background: "#fff7ed",
-        color: "#ea580c",
-        padding: "6px 12px",
-        borderRadius: 20,
-        fontSize: 12,
-        fontWeight: 600,
-      }}
-    >
-      Advanced Filter
-    </span>
-  </div>
+              <div
+                style={{
+                  ...cardStyle,
+                  background: "#fff7ed",
+                  borderColor: "#fed7aa",
+                }}
+              >
+                <div style={{ color: "#9a3412", fontSize: 12, fontWeight: 700 }}>
+                  CURRENT BALANCE
+                </div>
+                <h2
+                  style={{
+                    color: "#c2410c",
+                    fontSize: 21,
+                    margin: "12px 0 0",
+                  }}
+                >
+                  ৳ {money(closingBalance)}
+                </h2>
+              </div>
+            </div>
+          )}
 
-  <div style={{ marginBottom: 16 }}>
-    <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-      Search Transactions
-    </label>
+          {/* FILTER PANEL */}
+          <div
+            className="supplier-ledger-filter-panel supplier-statement-filter"
+            style={{
+              background: "#ffffff",
+              padding: 20,
+              borderRadius: 12,
+              border: "1px solid #e2e8f0",
+              marginBottom: 20,
+              boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 8,
+                marginBottom: 16,
+              }}
+            >
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, color: "#0f172a" }}>
+                  <Search
+                    size={17}
+                    style={{ verticalAlign: "middle", marginRight: 7 }}
+                  />
+                  Find Transactions
+                </h3>
 
-    <input
-      type="text"
-      placeholder="Search Lot Number, Transaction ID or Reference..."
-      value={ledgerFilters.search}
-      onChange={(e) =>
-        setLedgerFilters((prev) => ({
-          ...prev,
-          search: e.target.value,
-        }))
-      }
-      style={{
-        width: "100%",
-        boxSizing: "border-box",
-        padding: "12px 14px",
-        border: "1px solid #d1d5db",
-        borderRadius: 8,
-        fontSize: 14,
-      }}
-    />
-  </div>
+                <small style={{ color: "#64748b" }}>
+                  Filter supplier transaction history
+                </small>
+              </div>
+            </div>
 
-  <div
-    style={{
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-      gap: 15,
-    }}
-  >
-    <div>
-      <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Start Date
-      </label>
-      <input
-        type="date"
-        value={ledgerFilters.startDate}
-        onChange={(e) =>
-          setLedgerFilters((prev) => ({
-            ...prev,
-            startDate: e.target.value,
-          }))
-        }
-        style={{ width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #d1d5db", borderRadius: 8 }}
-      />
-    </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: 14,
+              }}
+            >
+              {/* SEARCH */}
+              <div style={{ gridColumn: "1 / -1" }}>
+                <label style={filterLabelStyle}>
+                  Search Transactions
+                </label>
 
-    <div>
-      <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        End Date
-      </label>
-      <input
-        type="date"
-        value={ledgerFilters.endDate}
-        onChange={(e) =>
-          setLedgerFilters((prev) => ({
-            ...prev,
-            endDate: e.target.value,
-          }))
-        }
-        style={{ width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #d1d5db", borderRadius: 8 }}
-      />
-    </div>
+                <input
+                  type="text"
+                  style={filterInputStyle}
+                  placeholder="Search Lot Number, Transaction ID or Reference..."
+                  value={ledgerFilters.search}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      search: e.target.value,
+                    }))
+                  }
+                />
+              </div>
 
-    <div>
-      <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Transaction Type
-      </label>
-      <select
-        value={ledgerFilters.type}
-        onChange={(e) =>
-          setLedgerFilters((prev) => ({
-            ...prev,
-            type: e.target.value,
-          }))
-        }
-        style={{ width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #d1d5db", borderRadius: 8 }}
-      >
-        <option value="">All Types</option>
-        <option value="PURCHASE">Purchase</option>
-        <option value="PURCHASE_RETURN">Purchase Return</option>
-        <option value="PAYMENT">Payment</option>
-        <option value="ADJUSTMENT">Adjustment</option>
-      </select>
-    </div>
+              {/* START DATE */}
+              <div>
+                <label style={filterLabelStyle}>Start Date</label>
+                <input
+                  type="date"
+                  style={filterInputStyle}
+                  value={ledgerFilters.startDate}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      startDate: e.target.value,
+                    }))
+                  }
+                />
+              </div>
 
-    <div>
-      <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Payment Method
-      </label>
-      <select
-        value={ledgerFilters.paymentMethod}
-        onChange={(e) =>
-          setLedgerFilters((prev) => ({
-            ...prev,
-            paymentMethod: e.target.value,
-          }))
-        }
-        style={{ width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #d1d5db", borderRadius: 8 }}
-      >
-        <option value="">All Methods</option>
-        <option value="CASH">Cash</option>
-        <option value="BANK">Bank</option>
-        <option value="BKASH">bKash</option>
-        <option value="NAGAD">Nagad</option>
-        <option value="ROCKET">Rocket</option>
-        <option value="OTHER">Other</option>
-      </select>
-    </div>
+              {/* END DATE */}
+              <div>
+                <label style={filterLabelStyle}>End Date</label>
+                <input
+                  type="date"
+                  style={filterInputStyle}
+                  value={ledgerFilters.endDate}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      endDate: e.target.value,
+                    }))
+                  }
+                />
+              </div>
 
-    <div>
-      <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Minimum Amount (৳)
-      </label>
-      <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-        type="number"
-        min="0"
-        placeholder="Minimum amount"
-        value={ledgerFilters.minAmount}
-        onChange={(e) =>
-          setLedgerFilters((prev) => ({
-            ...prev,
-            minAmount: e.target.value,
-          }))
-        }
-        style={{ width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #d1d5db", borderRadius: 8 }}
-      />
-    </div>
+              {/* TRANSACTION TYPE */}
+              <div>
+                <label style={filterLabelStyle}>Transaction Type</label>
+                <select
+                  style={filterInputStyle}
+                  value={ledgerFilters.type}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      type: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="">All Types</option>
+                  <option value="PURCHASE">Purchase</option>
+                  <option value="PURCHASE_RETURN">Purchase Return</option>
+                  <option value="PAYMENT">Payment</option>
+                  <option value="ADJUSTMENT">Adjustment</option>
+                </select>
+              </div>
 
-    <div>
-      <label style={{ display: "block", marginBottom: 7, fontWeight: 600 }}>
-        Maximum Amount (৳)
-      </label>
-      <input onChangeCapture={handleEnglishNumericInput} data-numeric-kind="decimal" inputMode="decimal"
-        type="number"
-        min="0"
-        placeholder="Maximum amount"
-        value={ledgerFilters.maxAmount}
-        onChange={(e) =>
-          setLedgerFilters((prev) => ({
-            ...prev,
-            maxAmount: e.target.value,
-          }))
-        }
-        style={{ width: "100%", boxSizing: "border-box", padding: 11, border: "1px solid #d1d5db", borderRadius: 8 }}
-      />
-    </div>
-  </div>
+              {/* PAYMENT METHOD */}
+              <div>
+                <label style={filterLabelStyle}>Payment Method</label>
+                <select
+                  style={filterInputStyle}
+                  value={ledgerFilters.paymentMethod}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      paymentMethod: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="">All Methods</option>
+                  <option value="CASH">Cash</option>
+                  <option value="BANK">Bank</option>
+                  <option value="BKASH">bKash</option>
+                  <option value="NAGAD">Nagad</option>
+                  <option value="ROCKET">Rocket</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
 
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "flex-end",
-      gap: 10,
-      marginTop: 20,
-      paddingTop: 16,
-      borderTop: "1px solid #f3f4f6",
-      flexWrap: "wrap",
-    }}
-  >
-    <button
-      type="button"
-      className="secondary-button"
-      onClick={() => {
-        const emptyFilters = {
-          startDate: "",
-          endDate: "",
-          type: "",
-          paymentMethod: "",
-          search: "",
-          minAmount: "",
-          maxAmount: "",
-        };
+              {/* MINIMUM AMOUNT */}
+              <div>
+                <label style={filterLabelStyle}>Minimum Amount (৳)</label>
+                <input
+                  onChangeCapture={handleEnglishNumericInput}
+                  data-numeric-kind="decimal"
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  style={filterInputStyle}
+                  placeholder="Minimum amount"
+                  value={ledgerFilters.minAmount}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      minAmount: e.target.value,
+                    }))
+                  }
+                />
+              </div>
 
-        setLedgerFilters(emptyFilters);
-        loadSupplierLedger(ledgerSupplier, 1, emptyFilters);
-      }}
-      disabled={ledgerLoading}
-      style={{ padding: "11px 20px", borderRadius: 8 }}
-    >
-      Clear Filter
-    </button>
+              {/* MAXIMUM AMOUNT */}
+              <div>
+                <label style={filterLabelStyle}>Maximum Amount (৳)</label>
+                <input
+                  onChangeCapture={handleEnglishNumericInput}
+                  data-numeric-kind="decimal"
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  style={filterInputStyle}
+                  placeholder="Maximum amount"
+                  value={ledgerFilters.maxAmount}
+                  onChange={(e) =>
+                    setLedgerFilters((prev) => ({
+                      ...prev,
+                      maxAmount: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
 
-    <button
-      type="button"
-      onClick={() =>
-        loadSupplierLedger(ledgerSupplier, 1, ledgerFilters)
-      }
-      disabled={ledgerLoading}
-      style={{
-        padding: "11px 24px",
-        borderRadius: 8,
-        background: "#f97316",
-        color: "#fff",
-        border: "none",
-        fontWeight: 700,
-        cursor: "pointer",
-      }}
-    >
-      {ledgerLoading ? "Searching..." : "Apply Filter"}
-    </button>
-<button
-  type="button"
-  className="secondary-button"
-  onClick={handlePrintPreview}
-  disabled={!ledgerData || ledgerLoading || transactions.length === 0}
-  style={{
-    padding: "11px 20px",
-    borderRadius: 8,
-    fontWeight: 700,
-  }}
->
-  <Printer size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />
-  Print Report
-</button>
+            {/* FILTER ACTIONS */}
+            <div
+              style={{
+                display: "flex",
+                gap: 12,
+                flexWrap: "wrap",
+                justifyContent: "flex-end",
+                alignItems: "center",
+                marginTop: 20,
+                paddingTop: 18,
+                borderTop: "1px solid #f1f5f9",
+              }}
+            >
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  setLedgerFilters(emptyFilters);
+                  loadSupplierLedger(ledgerSupplier, 1, emptyFilters);
+                }}
+                disabled={ledgerLoading}
+              >
+                Clear Filter
+              </button>
 
-  </div>
-</div>
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() =>
+                  loadSupplierLedger(
+                    ledgerSupplier,
+                    1,
+                    ledgerFilters
+                  )
+                }
+                disabled={ledgerLoading}
+              >
+                <Search
+                  size={15}
+                  style={{ verticalAlign: "middle", marginRight: 5 }}
+                />
+                {ledgerLoading ? "Searching..." : "Apply Filter"}
+              </button>
 
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={handlePrintPreview}
+                disabled={
+                  !ledgerData ||
+                  ledgerLoading ||
+                  transactions.length === 0
+                }
+              >
+                <Printer
+                  size={15}
+                  style={{ verticalAlign: "middle", marginRight: 5 }}
+                />
+                Print Report
+              </button>
+            </div>
+          </div>
 
+          {/* TRANSACTION TABLE */}
           {ledgerLoading ? (
-            <p>Loading ledger...</p>
+            <div
+              style={{
+                background: "#fff",
+                borderRadius: 12,
+                padding: 35,
+                textAlign: "center",
+                color: "#64748b",
+              }}
+            >
+              Loading supplier ledger...
+            </div>
           ) : ledgerData ? (
             <>
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 12,
-                  marginBottom: 20,
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  overflow: "hidden",
                 }}
               >
-                <div className="panel" style={{ padding: 15 }}>
-                  <small>Opening Balance</small>
-                  <h3>
-                    ৳ {Number(ledgerData.openingBalance || 0).toLocaleString()}
-                  </h3>
+                {/* TABLE HEADER */}
+                <div
+                  style={{
+                    padding: "16px 18px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    borderBottom: "1px solid #e2e8f0",
+                  }}
+                >
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: 16, color: "#0f172a" }}>
+                      Transaction History
+                    </h3>
+
+                    <small style={{ color: "#64748b" }}>
+                      Supplier account activity and balance
+                    </small>
+                  </div>
+
+                  <span
+                    style={{
+                      background: "#f1f5f9",
+                      color: "#475569",
+                      padding: "6px 10px",
+                      borderRadius: 20,
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {Number(
+                      pagination.totalTransactions || 0
+                    ).toLocaleString()}{" "}
+                    Transactions
+                  </span>
                 </div>
 
-                <div className="panel" style={{ padding: 15 }}>
-                  <small>Total Debit</small>
-                  <h3>
-                    ৳ {Number(
-  ledgerData.filteredSummary?.totalDebit || 0
-).toLocaleString()}
-                  </h3>
-                </div>
+                {/* TABLE */}
+                <div
+                  className="table-wrapper"
+                  style={{
+                    overflowX: "auto",
+                    width: "100%",
+                  }}
+                >
+                  <table
+                    className="supplier-statement-table"
+                    style={{
+                      width: "100%",
+                      minWidth: 1100,
+                      borderCollapse: "collapse",
+                      fontSize: 13,
+                    }}
+                  >
+                    <thead>
+                      <tr style={{ background: "#f1f5f9" }}>
+                        {[
+                          "DATE",
+                          "TYPE",
+                          "DESCRIPTION",
+                          "METHOD",
+                          "DEBIT",
+                          "CREDIT",
+                          "BALANCE",
+                          "ACTION",
+                        ].map((heading) => (
+                          <th
+                            key={heading}
+                            style={{
+                              padding: "13px 12px",
+                              textAlign: "left",
+                              color: "#475569",
+                              fontSize: 11,
+                              fontWeight: 800,
+                              whiteSpace: "nowrap",
+                              borderBottom: "1px solid #e2e8f0",
+                            }}
+                          >
+                            {heading}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
 
-                <div className="panel" style={{ padding: 15 }}>
-                  <small>Total Credit</small>
-                  <h3>
-                    ৳ {Number(
-  ledgerData.filteredSummary?.totalCredit || 0
-).toLocaleString()}
-                  </h3>
-                </div>
+                    <tbody>
+                      {transactions.map((item) => {
+                        const isVoided =
+                          item.type === "PAYMENT" &&
+                          item.isVoided === true;
 
-                <div className="panel" style={{ padding: 15 }}>
-                  <small>Current Balance</small>
-                  <h3>
-                    ৳ {Number(ledgerData.currentBalance || 0).toLocaleString()}
-                  </h3>
-                </div>
-              </div>
+                        const badge = typeBadge(item.type, isVoided);
 
-              <div className="table-wrapper">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>DATE</th>
-                      <th>TYPE</th>
-                      <th>DESCRIPTION</th>
-                      <th>METHOD</th>
-                      <th>DEBIT</th>
-                      <th>CREDIT</th>
-                      <th>BALANCE</th>
-                      <th>ACTION</th>
-                    </tr>
-                  </thead>
+                        return (
+                          <tr
+                            key={item._id}
+                            style={{
+                              borderBottom: "1px solid #f1f5f9",
+                              background: isVoided ? "#fffafa" : "#ffffff",
+                            }}
+                          >
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                whiteSpace: "nowrap",
+                                color: "#475569",
+                              }}
+                            >
+                              {item.transactionDate
+                                ? new Date(
+                                    item.transactionDate
+                                  ).toLocaleDateString("en-GB")
+                                : "-"}
+                            </td>
 
-                  <tbody>
-                    {transactions.map((item) => {
-                      console.log("CUSTOMER LEDGER TRANSACTIONS:", transactions);
-                      const isVoided =
-                        item.type === "PAYMENT" &&
-                        item.isVoided === true;
-
-                      return (
-                        <tr key={item._id}>
-                          <td>
-                            {item.transactionDate
-                              ? new Date(item.transactionDate).toLocaleDateString()
-                              : "-"}
-                          </td>
-
-                          <td>
-                            <div>
-                              {item.type || "-"}
-                            </div>
-
-                            {isVoided && (
+                            <td style={{ padding: "13px 12px" }}>
                               <span
                                 style={{
                                   display: "inline-block",
-                                  marginTop: 5,
-                                  padding: "3px 8px",
-                                  borderRadius: 4,
-                                  background: "#fee2e2",
-                                  color: "#b91c1c",
-                                  fontSize: 11,
-                                  fontWeight: 700,
+                                  padding: "5px 9px",
+                                  borderRadius: 20,
+                                  background: badge.background,
+                                  color: badge.color,
+                                  fontSize: 10,
+                                  fontWeight: 800,
+                                  whiteSpace: "nowrap",
                                 }}
                               >
-                                VOIDED
+                                {badge.label}
                               </span>
-                            )}
-                          </td>
+                            </td>
 
-                          <td>
-                            {item.description || item.reference || "-"}
-
-                            {item.transactionId && (
-                              <small style={{ display: "block" }}>
-                                ID: {item.transactionId}
-                              </small>
-                            )}
-
-                            {isVoided && (
-                              <div
-                                style={{
-                                  marginTop: 5,
-                                  color: "#b91c1c",
-                                  fontSize: 12,
-                                }}
-                              >
-                                Original Amount: ৳{" "}
-                                {Number(item.amount || 0).toLocaleString()}
-
-                                <br />
-
-                                Void Reason: {item.voidReason || "Not provided"}
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                minWidth: 190,
+                                color: "#334155",
+                              }}
+                            >
+                              <div style={{ fontWeight: 600 }}>
+                                {item.description || item.reference || "-"}
                               </div>
-                            )}
+
+                              {item.transactionId && (
+                                <small
+                                  style={{
+                                    display: "block",
+                                    marginTop: 4,
+                                    color: "#94a3b8",
+                                  }}
+                                >
+                                  ID: {item.transactionId}
+                                </small>
+                              )}
+
+                              {isVoided && (
+                                <div
+                                  style={{
+                                    marginTop: 7,
+                                    padding: 8,
+                                    background: "#fff1f2",
+                                    borderRadius: 6,
+                                    color: "#be123c",
+                                    fontSize: 11,
+                                  }}
+                                >
+                                  Original Amount: ৳ {money(item.amount)}
+                                  <br />
+                                  Reason: {item.voidReason || "Not provided"}
+                                </div>
+                              )}
+                            </td>
+
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                color: "#64748b",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {item.paymentMethod || "-"}
+                            </td>
+
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                color: "#dc2626",
+                                fontWeight: 600,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              ৳ {money(isVoided ? 0 : item.debit)}
+                            </td>
+
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                color: "#16a34a",
+                                fontWeight: 600,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              ৳ {money(isVoided ? 0 : item.credit)}
+                            </td>
+
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                fontWeight: 800,
+                                color: "#0f172a",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              ৳ {money(item.balanceAfter)}
+                            </td>
+
+                            {/* PAYMENT ACTIONS */}
+                            <td
+                              style={{
+                                padding: "13px 12px",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {item.type === "PAYMENT" && !isVoided ? (
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: 6,
+                                    alignItems: "center",
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    style={{
+                                      ...actionButton,
+                                      background: "#eff6ff",
+                                      color: "#1d4ed8",
+                                      borderColor: "#bfdbfe",
+                                    }}
+                                    onClick={() =>
+                                      openPaymentEdit(item, ledgerSupplier)
+                                    }
+                                  >
+                                    <Edit
+                                      size={12}
+                                      style={{
+                                        verticalAlign: "middle",
+                                        marginRight: 3,
+                                      }}
+                                    />
+                                    Edit
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    style={{
+                                      ...actionButton,
+                                      background: "#fff1f2",
+                                      color: "#be123c",
+                                      borderColor: "#fecdd3",
+                                    }}
+                                    onClick={() => openPaymentVoid(item)}
+                                  >
+                                    <Trash2
+                                      size={12}
+                                      style={{
+                                        verticalAlign: "middle",
+                                        marginRight: 3,
+                                      }}
+                                    />
+                                    Void
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    style={{
+                                      ...actionButton,
+                                      background: "#f8fafc",
+                                      color: "#475569",
+                                    }}
+                                    onClick={() => openPaymentHistory(item)}
+                                  >
+                                    History
+                                  </button>
+                                </div>
+                              ) : isVoided ? (
+                                <span
+                                  style={{
+                                    color: "#be123c",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  VOIDED
+                                </span>
+                              ) : (
+                                <span style={{ color: "#cbd5e1" }}>—</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {transactions.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan="8"
+                            style={{
+                              textAlign: "center",
+                              padding: 40,
+                              color: "#94a3b8",
+                            }}
+                          >
+                            <FileText
+                              size={30}
+                              style={{ marginBottom: 8, opacity: 0.5 }}
+                            />
+                            <div>No transactions found</div>
                           </td>
-
-                          <td>{item.paymentMethod || "-"}</td>
-
-                          <td>
-                            ৳ {Number(
-                              isVoided ? 0 : item.debit || 0
-                            ).toLocaleString()}
-                          </td>
-
-                          <td>
-                            ৳ {Number(
-                              isVoided ? 0 : item.credit || 0
-                            ).toLocaleString()}
-                          </td>
-
-                          <td>
-                            ৳ {Number(item.balanceAfter || 0).toLocaleString()}
-                          </td>
-
-<td>
-  {item.type === "PAYMENT" && !item.isVoided ? (
-    <div style={{ display: "flex", gap: 6 }}>
-      <button
-        type="button"
-        className="secondary-button"
-        onClick={() => openPaymentEdit(item, ledgerSupplier)}
-        style={{ padding: "6px 10px", fontSize: 12 }}
-      >
-        Edit
-      </button>
-
-      <button
-        type="button"
-        onClick={() => openPaymentVoid(item)}
-        style={{
-          padding: "6px 10px",
-          fontSize: 12,
-          background: "#dc2626",
-          color: "#fff",
-          border: "none",
-          borderRadius: 5,
-          cursor: "pointer",
-        }}
-      >
-        Void
-      </button>
-
-      <button
-  type="button"
-  className="secondary-button"
-  onClick={() => openPaymentHistory(item)}
-  style={{ padding: "6px 10px", fontSize: 12 }}
->
-  History
-</button>
-    </div>
-  ) : item.type === "PAYMENT" && item.isVoided ? (
-    <span style={{ color: "#b91c1c", fontWeight: 700 }}>
-      VOIDED
-    </span>
-  ) : (
-    "-"
-  )}
-</td>
-
-
                         </tr>
-                      );
-                    })}
-
-                    {transactions.length === 0 && (
-                      <tr>
-                        <td colSpan="8" style={{ textAlign: "center" }}>
-                          No transactions found
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-<div
-  className="supplier-ledger-pagination"
-  style={{
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 12,
-    flexWrap: "wrap",
-    marginTop: 18,
-    padding: 12,
-    borderTop: "1px solid #ddd",
-  }}
->
-  <div>
-    <strong>
-      Page {ledgerData.pagination?.page || 1}
-      {" "}of{" "}
-      {ledgerData.pagination?.totalPages || 1}
-    </strong>
 
-    <small style={{ display: "block", marginTop: 4 }}>
-      Total Transactions:{" "}
-      {Number(
-        ledgerData.pagination?.totalTransactions || 0
-      ).toLocaleString()}
-    </small>
-  </div>
+              {/* PAGINATION */}
+              <div
+                className="supplier-ledger-pagination"
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  marginTop: 16,
+                  padding: "15px 18px",
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                }}
+              >
+                <div>
+                  <strong style={{ color: "#334155", fontSize: 13 }}>
+                    Page {pagination.page || 1} of{" "}
+                    {pagination.totalPages || 1}
+                  </strong>
 
-  <div style={{ display: "flex", gap: 8 }}>
-    <button
-      type="button"
-      className="secondary-button"
-      disabled={
-        ledgerLoading ||
-        !ledgerData.pagination?.hasPrevPage
-      }
-      onClick={() =>
-        loadSupplierLedger(
-          ledgerSupplier,
-          ledgerPage - 1,
-          ledgerFilters
-        )
-      }
-    >
-      Previous
-    </button>
+                  <small
+                    style={{
+                      display: "block",
+                      marginTop: 4,
+                      color: "#64748b",
+                    }}
+                  >
+                    Total Transactions:{" "}
+                    {Number(
+                      pagination.totalTransactions || 0
+                    ).toLocaleString()}
+                  </small>
+                </div>
 
-    <button
-      type="button"
-      disabled={
-        ledgerLoading ||
-        !ledgerData.pagination?.hasNextPage
-      }
-      onClick={() =>
-        loadSupplierLedger(
-          ledgerSupplier,
-          ledgerPage + 1,
-          ledgerFilters
-        )
-      }
-    >
-      Next
-    </button>
-  </div>
-</div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={
+                      ledgerLoading || !pagination.hasPrevPage
+                    }
+                    onClick={() =>
+                      loadSupplierLedger(
+                        ledgerSupplier,
+                        ledgerPage - 1,
+                        ledgerFilters
+                      )
+                    }
+                  >
+                    Previous
+                  </button>
 
+                  <button
+                    type="button"
+                    className="primary-button"
+                    disabled={
+                      ledgerLoading || !pagination.hasNextPage
+                    }
+                    onClick={() =>
+                      loadSupplierLedger(
+                        ledgerSupplier,
+                        ledgerPage + 1,
+                        ledgerFilters
+                      )
+                    }
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
             </>
           ) : (
-            <p>Ledger data পাওয়া যায়নি।</p>
+            <div
+              style={{
+                padding: 25,
+                textAlign: "center",
+                color: "#64748b",
+              }}
+            >
+              Supplier Ledger data পাওয়া যায়নি।
+            </div>
           )}
         </div>
 
-       <div className="supplier-ledger-modal-footer" style={modalFooterStyle}>
+        {/* FOOTER */}
+        <div
+          className="supplier-ledger-modal-footer"
+          style={{
+            padding: "15px 22px",
+            background: "#ffffff",
+            borderTop: "1px solid #e2e8f0",
+            display: "flex",
+            justifyContent: "flex-end",
+          }}
+        >
           <button
+            type="button"
             className="secondary-button"
             onClick={() => setShowSupplierLedger(false)}
           >
@@ -11219,6 +11633,7 @@ function renderSupplierLedgerModal() {
     </div>
   );
 }
+
 
 
 
@@ -41726,20 +42141,58 @@ function findDuplicateSupplier(field, value) {
 
 
 
+
 function renderSupplierModal() {
-  const duplicateName = findDuplicateSupplier(
-    "supplierName",
+  const normalizeSupplierText = (value) =>
+    String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const duplicateSuppliers = suppliers.filter(
+    (supplier) => String(supplier._id) !== String(editingId)
+  );
+
+  const currentSupplierName = normalizeSupplierText(
     supplierForm.supplierName
   );
 
-  const duplicateMobile = findDuplicateSupplier(
-    "mobile",
-    supplierForm.mobile
+  const currentSupplierAddress = normalizeSupplierText(
+    supplierForm.address
+  );
+
+  const currentSupplierMobile = String(
+    supplierForm.mobile || ""
+  ).replace(/\D/g, "");
+
+  const duplicateName = duplicateSuppliers.find(
+    (supplier) =>
+      currentSupplierName &&
+      normalizeSupplierText(supplier.supplierName) === currentSupplierName
+  );
+
+  const duplicateAddress = duplicateSuppliers.find(
+    (supplier) =>
+      currentSupplierAddress &&
+      normalizeSupplierText(supplier.address) === currentSupplierAddress
+  );
+
+  const duplicateMobile = duplicateSuppliers.find(
+    (supplier) =>
+      currentSupplierMobile &&
+      String(supplier.mobile || "").replace(/\D/g, "") ===
+        currentSupplierMobile
+  );
+
+  const hasSupplierDuplicate = Boolean(
+    duplicateMobile ||
+      (
+        duplicateName &&
+        duplicateAddress &&
+        String(duplicateName._id) === String(duplicateAddress._id)
+      )
   );
 
   const supplierAddresses = [
     ...new Set(
-      suppliers
+      duplicateSuppliers
         .map((supplier) => String(supplier.address || "").trim())
         .filter(Boolean)
     ),
@@ -41892,18 +42345,32 @@ function renderSupplierModal() {
                 />
 
                 <datalist id="supplier-name-suggestions">
-                  {suppliers
-                    .filter(
-                      (supplier) =>
-                        String(supplier._id) !== String(editingId)
-                    )
-                    .map((supplier) => (
-                      <option
-                        key={supplier._id}
-                        value={supplier.supplierName || ""}
-                      />
-                    ))}
+                  {duplicateSuppliers.map((supplier) => (
+                    <option
+                      key={supplier._id}
+                      value={supplier.supplierName || ""}
+                    />
+                  ))}
                 </datalist>
+
+                {duplicateName && (
+                  <div
+                    style={{
+                      color: "#dc2626",
+                      fontSize: 12,
+                      marginTop: 7,
+                      padding: 9,
+                      background: "#fef2f2",
+                      borderRadius: 7,
+                      border: "1px solid #fecaca",
+                    }}
+                  >
+                    ⚠️ এই Supplier Name আগে থেকেই আছে
+                    {duplicateName.supplierName
+                      ? ` (${duplicateName.supplierName})`
+                      : ""}। অন্য নাম ব্যবহার করুন।
+                  </div>
+                )}
               </Field>
 
               {/* CONTACT PERSON */}
@@ -41914,6 +42381,7 @@ function renderSupplierModal() {
                     width: "100%",
                     borderRadius: 9,
                   }}
+                  list="supplier-contact-suggestions"
                   autoComplete="off"
                   placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
                   value={supplierForm.contactPerson || ""}
@@ -41931,6 +42399,17 @@ function renderSupplierModal() {
                     }));
                   }}
                 />
+
+                <datalist id="supplier-contact-suggestions">
+                  {duplicateSuppliers.map((supplier) =>
+                    supplier.contactPerson ? (
+                      <option
+                        key={supplier._id}
+                        value={supplier.contactPerson}
+                      />
+                    ) : null
+                  )}
+                </datalist>
               </Field>
 
               {/* MOBILE */}
@@ -41962,18 +42441,14 @@ function renderSupplierModal() {
                 />
 
                 <datalist id="supplier-mobile-suggestions">
-                  {suppliers
-                    .filter(
-                      (supplier) =>
-                        String(supplier._id) !== String(editingId) &&
-                        supplier.mobile
-                    )
-                    .map((supplier) => (
+                  {duplicateSuppliers.map((supplier) =>
+                    supplier.mobile ? (
                       <option
                         key={supplier._id}
                         value={supplier.mobile}
                       />
-                    ))}
+                    ) : null
+                  )}
                 </datalist>
 
                 {duplicateMobile && (
@@ -41988,7 +42463,11 @@ function renderSupplierModal() {
                       border: "1px solid #fecaca",
                     }}
                   >
-                    ⚠️ এই Mobile Number দিয়ে Supplier আগে থেকেই আছে।
+                    ⚠️ এই মোবাইল নম্বরটি আগে থেকেই{" "}
+                    <strong>
+                      {duplicateMobile.supplierName || "অন্য Supplier"}
+                    </strong>
+                    {" "}নামের Supplier-এর কাছে আছে।
                   </div>
                 )}
               </Field>
@@ -42008,17 +42487,14 @@ function renderSupplierModal() {
               </h3>
 
               <Field label="Supplier Address">
-                <textarea
+                <input
                   style={{
                     ...inputStyle,
                     width: "100%",
-                    minHeight: 90,
-                    boxSizing: "border-box",
                     borderRadius: 9,
-                    padding: 12,
-                    resize: "vertical",
                   }}
-                  rows="3"
+                  list="supplier-address-suggestions"
+                  autoComplete="off"
                   placeholder="সরবরাহকারীর ঠিকানা বাংলায় লিখুন"
                   value={supplierForm.address || ""}
                   onChange={(e) => {
@@ -42036,47 +42512,29 @@ function renderSupplierModal() {
                   }}
                 />
 
-                {supplierForm.address?.trim() && (
+                <datalist id="supplier-address-suggestions">
+                  {supplierAddresses.map((address) => (
+                    <option key={address} value={address} />
+                  ))}
+                </datalist>
+
+                {duplicateAddress && (
                   <div
                     style={{
-                      marginTop: 6,
-                      border: "1px solid #dce3ed",
-                      borderRadius: 8,
-                      background: "#fff",
-                      overflow: "hidden",
+                      color: "#dc2626",
+                      fontSize: 12,
+                      marginTop: 7,
+                      padding: 9,
+                      background: "#fef2f2",
+                      borderRadius: 7,
+                      border: "1px solid #fecaca",
                     }}
                   >
-                    {supplierAddresses
-                      .filter(
-                        (address) =>
-                          address.toLowerCase().includes(
-                            supplierForm.address.trim().toLowerCase()
-                          ) &&
-                          address !== supplierForm.address.trim()
-                      )
-                      .slice(0, 8)
-                      .map((address) => (
-                        <div
-                          key={address}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-
-                            setSupplierForm((prev) => ({
-                              ...prev,
-                              address,
-                            }));
-                          }}
-                          style={{
-                            padding: "10px 12px",
-                            cursor: "pointer",
-                            borderBottom: "1px solid #edf0f5",
-                            fontSize: 13,
-                            color: "#334155",
-                          }}
-                        >
-                          {address}
-                        </div>
-                      ))}
+                    ⚠️ এই ঠিকানাটি আগে থেকেই{" "}
+                    <strong>
+                      {duplicateAddress.supplierName || "অন্য Supplier"}
+                    </strong>
+                    {" "}নামের Supplier-এর জন্য ব্যবহার করা হয়েছে।
                   </div>
                 )}
               </Field>
@@ -42164,15 +42622,23 @@ function renderSupplierModal() {
             <button
               type="submit"
               className="primary-button"
+              disabled={hasSupplierDuplicate}
+              title={
+                hasSupplierDuplicate
+                  ? "Duplicate supplier information found"
+                  : ""
+              }
               style={{
                 padding: "10px 24px",
                 borderRadius: 8,
                 fontWeight: 700,
-                background: "#f47b20",
+                background: hasSupplierDuplicate ? "#94a3b8" : "#f47b20",
                 border: "none",
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
+                cursor: hasSupplierDuplicate ? "not-allowed" : "pointer",
+                opacity: hasSupplierDuplicate ? 0.75 : 1,
               }}
             >
               {editingId ? "Update Supplier" : "Save Supplier"}
