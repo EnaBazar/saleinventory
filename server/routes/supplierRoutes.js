@@ -12,6 +12,61 @@ import requirePermission from "../middleware/requirePermission.js";
 const router = express.Router();
 
 
+function normalizeSupplierText(value) {
+  return String(value || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function normalizeSupplierMobile(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+async function checkSupplierDuplicate({
+  supplierName,
+  address,
+  mobile,
+  excludeId = null,
+}) {
+  const suppliers = await Supplier.find(
+    excludeId ? { _id: { $ne: excludeId } } : {}
+  ).select("_id supplierName address mobile");
+
+  const name = normalizeSupplierText(supplierName);
+  const addr = normalizeSupplierText(address);
+  const phone = normalizeSupplierMobile(mobile);
+
+  const duplicateMobile = suppliers.find(
+    (s) =>
+      phone &&
+      normalizeSupplierMobile(s.mobile) === phone
+  );
+
+  const duplicateName = suppliers.find(
+    (s) =>
+      name &&
+      normalizeSupplierText(s.supplierName) === name
+  );
+
+  const duplicateAddress = suppliers.find(
+    (s) =>
+      addr &&
+      normalizeSupplierText(s.address) === addr
+  );
+
+  const sameNameAddress = Boolean(
+    duplicateName &&
+    duplicateAddress &&
+    String(duplicateName._id) === String(duplicateAddress._id)
+  );
+
+  return {
+    duplicateMobile: Boolean(duplicateMobile),
+    sameNameAddress,
+  };
+}
+
 
 // ========================================
 // RECALCULATE SUPPLIER LEDGER BALANCES
@@ -95,6 +150,7 @@ const PAYMENT_METHODS = [
 // ADD SUPPLIER
 // POST /api/suppliers
 // ======================================
+
 router.post("/", requirePermission("suppliers", "create"), async (req, res) => {
   try {
     const {
@@ -112,6 +168,30 @@ router.post("/", requirePermission("suppliers", "create"), async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Supplier name is required",
+      });
+    }
+
+    // CHECK DUPLICATE SUPPLIER
+    const duplicate = await checkSupplierDuplicate({
+      supplierName,
+      address,
+      mobile,
+    });
+
+    if (duplicate.duplicateMobile || duplicate.sameNameAddress) {
+      const messages = [];
+
+      if (duplicate.duplicateMobile) {
+        messages.push("Mobile Number");
+      }
+
+      if (duplicate.sameNameAddress) {
+        messages.push("Supplier Name & Address");
+      }
+
+      return res.status(409).json({
+        success: false,
+        message: `Duplicate Supplier: ${messages.join(", ")}`,
       });
     }
 
@@ -138,6 +218,7 @@ router.post("/", requirePermission("suppliers", "create"), async (req, res) => {
     });
   }
 });
+
 
 // ======================================
 // GET ALL SUPPLIERS
@@ -2079,8 +2160,49 @@ router.get("/:id", requirePermission("suppliers", "view"), async (req, res) => {
 // UPDATE SUPPLIER
 // PUT /api/suppliers/:id
 // ======================================
+
 router.put("/:id", requirePermission("suppliers", "edit"), async (req, res) => {
   try {
+    const existingSupplier = await Supplier.findById(req.params.id);
+
+    if (!existingSupplier) {
+      return res.status(404).json({
+        success: false,
+        message: "Supplier not found",
+      });
+    }
+
+    // CHECK UPDATED VALUES
+    const duplicate = await checkSupplierDuplicate({
+      supplierName:
+        req.body.supplierName ?? existingSupplier.supplierName,
+
+      address:
+        req.body.address ?? existingSupplier.address,
+
+      mobile:
+        req.body.mobile ?? existingSupplier.mobile,
+
+      excludeId: req.params.id,
+    });
+
+    if (duplicate.duplicateMobile || duplicate.sameNameAddress) {
+      const messages = [];
+
+      if (duplicate.duplicateMobile) {
+        messages.push("Mobile Number");
+      }
+
+      if (duplicate.sameNameAddress) {
+        messages.push("Supplier Name & Address");
+      }
+
+      return res.status(409).json({
+        success: false,
+        message: `Duplicate Supplier: ${messages.join(", ")}`,
+      });
+    }
+
     const supplier = await Supplier.findByIdAndUpdate(
       req.params.id,
       req.body,
@@ -2089,13 +2211,6 @@ router.put("/:id", requirePermission("suppliers", "edit"), async (req, res) => {
         runValidators: true,
       }
     );
-
-    if (!supplier) {
-      return res.status(404).json({
-        success: false,
-        message: "Supplier not found",
-      });
-    }
 
     res.json({
       success: true,

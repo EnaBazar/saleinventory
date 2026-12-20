@@ -158,7 +158,7 @@ const duplicateCustomer = existingCustomers.find((item) => {
     normalizedMobile &&
     String(item.mobile || "").replace(/\D/g, "") === normalizedMobile;
 
-  return nameMatch || addressMatch || mobileMatch;
+return mobileMatch || (nameMatch && addressMatch);
 });
 
 if (duplicateCustomer) {
@@ -901,7 +901,7 @@ const duplicateCustomer = existingCustomers.find((item) => {
     normalizedMobile &&
     String(item.mobile || "").replace(/\D/g, "") === normalizedMobile;
 
-  return nameMatch || addressMatch || mobileMatch;
+ return mobileMatch || (nameMatch && addressMatch);
 });
 
 if (duplicateCustomer) {

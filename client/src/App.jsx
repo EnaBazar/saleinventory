@@ -7596,6 +7596,7 @@ function handleCustomerNameChange(value) {
   );
 
   if (existing) {
+    toast("এই Supplier Name আগে থেকেই আছে।", { icon: "⚠️" });
     setCustomerForm((prev) => ({
       ...prev,
       customerName: existing.customerName || "",
@@ -7616,6 +7617,36 @@ function handleCustomerNameChange(value) {
   }
 }
 
+function handleSupplierNameChange(value) {
+  const normalize = (text) =>
+    String(text || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const existing = suppliers.find(
+    (supplier) =>
+      String(supplier._id) !== String(editingId) &&
+      normalize(supplier.supplierName) === normalize(value)
+  );
+
+  if (existing) {
+    toast("এই Supplier Name আগে থেকেই আছে।", { icon: "⚠️" });
+    setSupplierForm((prev) => ({
+      ...prev,
+      supplierName: existing.supplierName || "",
+      companyName: existing.companyName || "",
+      contactPerson: existing.contactPerson || "",
+      mobile: existing.mobile || "",
+      alternateMobile: existing.alternateMobile || "",
+      address: existing.address || "",
+      openingBalance: String(existing.openingBalance ?? 0),
+      notes: existing.notes || "",
+    }));
+  } else {
+    setSupplierForm((prev) => ({
+      ...prev,
+      supplierName: value,
+    }));
+  }
+}
 function findDuplicateCustomerMobile(value) {
   const mobile = String(value || "").replace(/\D/g, "");
 
@@ -7806,33 +7837,109 @@ const deactivateCategory = async (id) => {
     }
   }
 
-  async function saveSupplier(e) {
-    e.preventDefault();
 
-    try {
-      const payload = {
-        ...supplierForm,
-        openingBalance: Number(supplierForm.openingBalance),
-      };
+async function saveSupplier(e) {
+  e.preventDefault();
 
-      const url = editingId
-        ? `/suppliers/${editingId}`
-        : "/suppliers";
+  const normalizeText = (value) =>
+    String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
 
-      await apiRequest(url, {
-        method: editingId ? "PUT" : "POST",
-        body: JSON.stringify(payload),
-      });
+  const currentName = normalizeText(supplierForm.supplierName);
+  const currentAddress = normalizeText(supplierForm.address);
+  const currentMobile = normalizeSupplierMobile(supplierForm.mobile);
 
-      toast.success(editingId ? "Supplier updated" : "Supplier added");
-      setShowForm(false);
-      setEditingId(null);
-      setSupplierForm({ ...emptySupplier });
-      loadSuppliers();
-    } catch (error) {
-      toast.error(error.message);
+
+
+
+  
+  const duplicateMobile = suppliers.find((supplier) => {
+    if (String(supplier._id) === String(editingId)) return false;
+
+    return (
+      currentMobile &&
+      normalizeSupplierMobile(supplier.mobile) === currentMobile
+    );
+  });
+
+  const duplicateName = suppliers.find((supplier) => {
+    if (String(supplier._id) === String(editingId)) return false;
+
+    return (
+      currentName &&
+      normalizeText(supplier.supplierName) === currentName
+    );
+  });
+
+  console.log("SUPPLIER WARNING CHECK", {
+    supplierCount: suppliers.length,
+    currentName,
+    matchedName: duplicateName?.supplierName || null
+  });
+
+  const duplicateAddress = suppliers.find((supplier) => {
+    if (String(supplier._id) === String(editingId)) return false;
+
+    return (
+      currentAddress &&
+      normalizeText(supplier.address) === currentAddress
+    );
+  });
+
+  const sameNameAddress = Boolean(
+    duplicateName &&
+    duplicateAddress &&
+    duplicateName._id === duplicateAddress._id
+  );
+
+  // BLOCK DUPLICATES
+  if (duplicateMobile || sameNameAddress) {
+    const messages = [];
+
+    if (duplicateMobile) messages.push("Mobile Number");
+
+    if (sameNameAddress) {
+      messages.push("Supplier Name & Address");
     }
+
+    toast.error(`Duplicate Supplier: ${messages.join(", ")}`);
+    return;
   }
+
+  try {
+    const payload = {
+      ...supplierForm,
+      openingBalance: Number(supplierForm.openingBalance),
+    };
+
+    const url = editingId
+      ? `/suppliers/${editingId}`
+      : "/suppliers";
+
+    await apiRequest(url, {
+      method: editingId ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    });
+
+        if (duplicateName) {
+      toast(
+        "এই Supplier Name আগে থেকেই আছে। তবুও Save করা হয়েছে।",
+        { icon: "⚠️" }
+      );
+    } else {
+      toast.success(
+        editingId ? "Supplier updated" : "Supplier added"
+      );
+    }
+setShowForm(false);
+    setEditingId(null);
+    setSupplierForm({ ...emptySupplier });
+    loadSuppliers();
+
+  } catch (error) {
+    toast.error(error.message);
+  }
+}
+
 
 
   async function saveCustomer(e) {
@@ -7841,35 +7948,53 @@ const deactivateCategory = async (id) => {
   
 const duplicates = findDuplicateCustomer(customerForm);
 
-if (duplicates.length > 0) {
+const normalizeText = (value) =>
+  String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+const currentName = normalizeText(customerForm.customerName);
+const currentAddress = normalizeText(customerForm.address);
+const currentMobile = String(customerForm.mobile || "").replace(/\D/g, "");
+
+const duplicateName = duplicates.find(
+  (c) => currentName && normalizeText(c.customerName) === currentName
+);
+
+const duplicateAddress = duplicates.find(
+  (c) => currentAddress && normalizeText(c.address) === currentAddress
+);
+
+const duplicateMobile = duplicates.find(
+  (c) =>
+    currentMobile &&
+    String(c.mobile || "").replace(/\D/g, "") === currentMobile
+);
+
+const sameCustomerNameAddress = Boolean(
+  duplicateName &&
+  duplicateAddress &&
+  duplicateName._id === duplicateAddress._id
+);
+
+if (duplicateMobile || sameCustomerNameAddress) {
   const messages = [];
 
-  if (duplicates.some(
-    (c) =>
-      String(c.customerName || "").trim().toLowerCase() ===
-      String(customerForm.customerName || "").trim().toLowerCase()
-  )) {
-    messages.push("Customer Name");
-  }
+  if (duplicateMobile) messages.push("Mobile Number");
 
-  if (duplicates.some(
-    (c) =>
-      String(c.address || "").trim().toLowerCase() ===
-      String(customerForm.address || "").trim().toLowerCase()
-  )) {
-    messages.push("Address");
-  }
-
-  if (duplicates.some(
-    (c) =>
-      String(c.mobile || "").replace(/\D/g, "") ===
-      String(customerForm.mobile || "").replace(/\D/g, "")
-  )) {
-    messages.push("Mobile Number");
+  if (sameCustomerNameAddress) {
+    messages.push("Customer Name & Address");
   }
 
   toast.error(`Duplicate Customer: ${messages.join(", ")}`);
   return;
+}
+
+if (duplicateName || duplicateAddress) {
+  const messages = [];
+
+  if (duplicateName) messages.push("Customer Name");
+  if (duplicateAddress) messages.push("Address");
+
+ 
 }
   try {
     const payload = {
@@ -41559,7 +41684,10 @@ const productNameSuggestions = [
 
 
 function normalizeSupplierName(value) {
-  return String(value || "").trim().toLowerCase();
+  return String(value || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 }
 
 function normalizeSupplierMobile(value) {
@@ -41597,6 +41725,7 @@ function findDuplicateSupplier(field, value) {
 }
 
 
+
 function renderSupplierModal() {
   const duplicateName = findDuplicateSupplier(
     "supplierName",
@@ -41608,316 +41737,386 @@ function renderSupplierModal() {
     supplierForm.mobile
   );
 
+  const supplierAddresses = [
+    ...new Set(
+      suppliers
+        .map((supplier) => String(supplier.address || "").trim())
+        .filter(Boolean)
+    ),
+  ];
+
   return (
-    <div style={modalOverlayStyle}>
+    <div
+      style={{
+        ...modalOverlayStyle,
+        padding: 16,
+        overflowY: "auto",
+        alignItems: "center",
+      }}
+    >
       <div
         style={{
           ...modalStyle,
-          width: "95%",
-          maxWidth: 600,
+          width: "100%",
+          maxWidth: 760,
+          maxHeight: "92vh",
+          overflowY: "auto",
+          borderRadius: 16,
           padding: 0,
-          borderRadius: 18,
-          overflow: "hidden",
-          background: "#fff",
-          boxShadow: "0 24px 70px rgba(15,23,42,0.22)",
-          border: "1px solid #e2e8f0",
+          background: "#ffffff",
+          boxShadow: "0 20px 60px rgba(15,23,42,0.22)",
         }}
       >
         {/* HEADER */}
         <div
           style={{
-            padding: "20px 24px",
+            padding: "22px 26px",
             background: "linear-gradient(135deg, #172554, #1e40af)",
+            color: "#ffffff",
             display: "flex",
-            alignItems: "center",
             justifyContent: "space-between",
+            alignItems: "center",
             gap: 12,
+            borderRadius: "16px 16px 0 0",
           }}
         >
-          <div>
-            <h2
+          <div style={{ display: "flex", alignItems: "center", gap: 13 }}>
+            <div
               style={{
-                margin: 0,
-                color: "#fff",
-                fontSize: 21,
-                fontWeight: 750,
-                letterSpacing: "-0.4px",
+                width: 46,
+                height: 46,
+                borderRadius: 12,
+                background: "rgba(255,255,255,0.15)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              {editingId ? "Edit Supplier" : "Add New Supplier"}
-            </h2>
+              <User size={25} />
+            </div>
 
-            <p
-              style={{
-                margin: "5px 0 0",
-                color: "#dbeafe",
-                fontSize: 13,
-              }}
-            >
-              {editingId
-                ? "Update supplier information"
-                : "Add a new supplier to your business"}
-            </p>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 21, fontWeight: 750 }}>
+                {editingId ? "Edit Supplier" : "Add New Supplier"}
+              </h2>
+
+              <p
+                style={{
+                  margin: "5px 0 0",
+                  fontSize: 12,
+                  color: "#dbeafe",
+                }}
+              >
+                Supplier Information & Account Details
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => setShowForm(false)}
             style={{
-              width: 38,
-              height: 38,
-              border: "1px solid rgba(255,255,255,0.25)",
-              borderRadius: 10,
+              width: 36,
+              height: 36,
+              border: "1px solid rgba(255,255,255,0.3)",
+              borderRadius: 9,
               background: "rgba(255,255,255,0.12)",
-              color: "#fff",
+              color: "#ffffff",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <X size={19} />
+            <X size={20} />
           </button>
         </div>
 
         <form onSubmit={saveSupplier}>
-          <div
-            style={{
-              padding: 22,
-              maxHeight: "70vh",
-              overflowY: "auto",
-              background: "#f8fafc",
-            }}
-          >
+          <div style={{ padding: "24px 26px" }}>
             {/* SUPPLIER INFORMATION */}
+            <div style={{ marginBottom: 18 }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  color: "#172554",
+                  fontWeight: 750,
+                }}
+              >
+                Supplier Information
+              </h3>
+
+              <p
+                style={{
+                  margin: "5px 0 0",
+                  fontSize: 12,
+                  color: "#64748b",
+                }}
+              >
+                Enter the supplier's personal and contact details.
+              </p>
+            </div>
+
+            {/* SUPPLIER FORM GRID */}
             <div
               style={{
-                padding: 18,
-                background: "#fff",
-                border: "1px solid #e2e8f0",
-                borderRadius: 14,
-                boxShadow: "0 2px 8px rgba(15,23,42,0.03)",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+                gap: 18,
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 9,
-                  marginBottom: 18,
-                  paddingBottom: 12,
-                  borderBottom: "1px solid #f1f5f9",
-                }}
-              >
-                <div
+              {/* SUPPLIER NAME */}
+              <Field label="Supplier Name *">
+                <input
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 10,
-                    background: "#fff7ed",
-                    color: "#ea580c",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontWeight: 800,
-                    fontSize: 16,
+                    ...inputStyle,
+                    width: "100%",
+                    borderRadius: 9,
                   }}
-                >
-                  S
-                </div>
+                  required
+                  list="supplier-name-suggestions"
+                  autoComplete="off"
+                  placeholder="সরবরাহকারীর নাম বাংলায় লিখুন"
+                  value={supplierForm.supplierName || ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
 
-                <div>
-                  <h3
+                    if (!isBanglaText(value)) {
+                      toast.error("দয়া করে Supplier Name বাংলায় লিখুন");
+                      return;
+                    }
+
+                    handleSupplierNameChange(value);
+                  }}
+                />
+
+                <datalist id="supplier-name-suggestions">
+                  {suppliers
+                    .filter(
+                      (supplier) =>
+                        String(supplier._id) !== String(editingId)
+                    )
+                    .map((supplier) => (
+                      <option
+                        key={supplier._id}
+                        value={supplier.supplierName || ""}
+                      />
+                    ))}
+                </datalist>
+              </Field>
+
+              {/* CONTACT PERSON */}
+              <Field label="Contact Person">
+                <input
+                  style={{
+                    ...inputStyle,
+                    width: "100%",
+                    borderRadius: 9,
+                  }}
+                  autoComplete="off"
+                  placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
+                  value={supplierForm.contactPerson || ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+
+                    if (!isBanglaText(value)) {
+                      toast.error("দয়া করে Contact Person বাংলায় লিখুন");
+                      return;
+                    }
+
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      contactPerson: value,
+                    }));
+                  }}
+                />
+              </Field>
+
+              {/* MOBILE */}
+              <Field label="Mobile Number">
+                <input
+                  onChangeCapture={handleEnglishNumericInput}
+                  data-numeric-kind="digits"
+                  style={{
+                    ...inputStyle,
+                    width: "100%",
+                    borderRadius: 9,
+                  }}
+                  type="tel"
+                  inputMode="numeric"
+                  list="supplier-mobile-suggestions"
+                  autoComplete="off"
+                  placeholder="মোবাইল নম্বর লিখুন"
+                  value={supplierForm.mobile || ""}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      mobile: e.target.value
+                        .replace(/[০-৯]/g, (digit) =>
+                          String("০১২৩৪৫৬৭৮৯".indexOf(digit))
+                        )
+                        .replace(/[^0-9]/g, ""),
+                    }))
+                  }
+                />
+
+                <datalist id="supplier-mobile-suggestions">
+                  {suppliers
+                    .filter(
+                      (supplier) =>
+                        String(supplier._id) !== String(editingId) &&
+                        supplier.mobile
+                    )
+                    .map((supplier) => (
+                      <option
+                        key={supplier._id}
+                        value={supplier.mobile}
+                      />
+                    ))}
+                </datalist>
+
+                {duplicateMobile && (
+                  <div
                     style={{
-                      margin: 0,
-                      fontSize: 15,
-                      color: "#1e293b",
-                      fontWeight: 750,
+                      color: "#dc2626",
+                      fontSize: 12,
+                      marginTop: 7,
+                      padding: 9,
+                      background: "#fef2f2",
+                      borderRadius: 7,
+                      border: "1px solid #fecaca",
                     }}
                   >
-                    Supplier Information
-                  </h3>
+                    ⚠️ এই Mobile Number দিয়ে Supplier আগে থেকেই আছে।
+                  </div>
+                )}
+              </Field>
+            </div>
 
-                  <p
-                    style={{
-                      margin: "3px 0 0",
-                      fontSize: 11,
-                      color: "#94a3b8",
-                    }}
-                  >
-                    Enter supplier contact and account details
-                  </p>
-                </div>
-              </div>
-
-              {/* FORM GRID */}
-              <div
+            {/* ADDRESS SECTION */}
+            <div style={{ marginTop: 25 }}>
+              <h3
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                  gap: 15,
+                  margin: "0 0 14px",
+                  fontSize: 15,
+                  color: "#172554",
+                  fontWeight: 750,
                 }}
               >
-                {/* SUPPLIER NAME */}
-                <Field label="Supplier Name *">
-                  <input
-                    list="supplier-name-suggestions"
+                Address Information
+              </h3>
+
+              <Field label="Supplier Address">
+                <textarea
+                  style={{
+                    ...inputStyle,
+                    width: "100%",
+                    minHeight: 90,
+                    boxSizing: "border-box",
+                    borderRadius: 9,
+                    padding: 12,
+                    resize: "vertical",
+                  }}
+                  rows="3"
+                  placeholder="সরবরাহকারীর ঠিকানা বাংলায় লিখুন"
+                  value={supplierForm.address || ""}
+                  onChange={(e) => {
+                    const value = e.target.value;
+
+                    if (!isBanglaText(value)) {
+                      toast.error("দয়া করে Address বাংলায় লিখুন");
+                      return;
+                    }
+
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      address: value,
+                    }));
+                  }}
+                />
+
+                {supplierForm.address?.trim() && (
+                  <div
                     style={{
-                      ...inputStyle,
-                      width: "100%",
-                      minHeight: 44,
-                      boxSizing: "border-box",
-                      borderRadius: 9,
+                      marginTop: 6,
+                      border: "1px solid #dce3ed",
+                      borderRadius: 8,
                       background: "#fff",
+                      overflow: "hidden",
                     }}
-                    required
-                    placeholder="সরবরাহকারীর নাম বাংলায় লিখুন"
-                    value={supplierForm.supplierName || ""}
-                    onChange={(e) => {
-                      const value = e.target.value;
-
-                      if (!isBanglaText(value)) {
-                        toast.error("দয়া করে Supplier Name বাংলায় লিখুন");
-                        return;
-                      }
-
-                      setSupplierForm((prev) => ({
-                        ...prev,
-                        supplierName: value,
-                      }));
-                    }}
-                  />
-
-                  <datalist id="supplier-name-suggestions">
-                    {suppliers
+                  >
+                    {supplierAddresses
                       .filter(
-                        (supplier) =>
-                          String(supplier._id) !== String(editingId)
+                        (address) =>
+                          address.toLowerCase().includes(
+                            supplierForm.address.trim().toLowerCase()
+                          ) &&
+                          address !== supplierForm.address.trim()
                       )
-                      .map((supplier) => (
-                        <option
-                          key={supplier._id}
-                          value={supplier.supplierName}
-                        />
+                      .slice(0, 8)
+                      .map((address) => (
+                        <div
+                          key={address}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+
+                            setSupplierForm((prev) => ({
+                              ...prev,
+                              address,
+                            }));
+                          }}
+                          style={{
+                            padding: "10px 12px",
+                            cursor: "pointer",
+                            borderBottom: "1px solid #edf0f5",
+                            fontSize: 13,
+                            color: "#334155",
+                          }}
+                        >
+                          {address}
+                        </div>
                       ))}
-                  </datalist>
+                  </div>
+                )}
+              </Field>
+            </div>
 
-                  {duplicateName && (
-                    <p
-                      style={{
-                        color: "#dc2626",
-                        fontSize: 12,
-                        margin: "6px 0 0",
-                        fontWeight: 600,
-                      }}
-                    >
-                      এই Supplier Name আগে থেকেই আছে।
-                    </p>
-                  )}
-                </Field>
+            {/* ACCOUNT SECTION */}
+            <div
+              style={{
+                marginTop: 25,
+                padding: 17,
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: 11,
+              }}
+            >
+              <h3
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: 15,
+                  color: "#172554",
+                  fontWeight: 750,
+                }}
+              >
+                Account Information
+              </h3>
 
-                {/* CONTACT PERSON */}
-                <Field label="Contact Person">
+              <div style={{ maxWidth: 350 }}>
+                <Field label="Opening Balance (৳)">
                   <input
-                    style={{
-                      ...inputStyle,
-                      width: "100%",
-                      minHeight: 44,
-                      boxSizing: "border-box",
-                      borderRadius: 9,
-                      background: "#fff",
-                    }}
-                    placeholder="যোগাযোগকারীর নাম বাংলায় লিখুন"
-                    value={supplierForm.contactPerson || ""}
-                    onChange={(e) => {
-                      const value = e.target.value;
-
-                      if (!isBanglaText(value)) {
-                        toast.error("দয়া করে Contact Person বাংলায় লিখুন");
-                        return;
-                      }
-
-                      setSupplierForm((prev) => ({
-                        ...prev,
-                        contactPerson: value,
-                      }));
-                    }}
-                  />
-                </Field>
-
-                {/* MOBILE */}
-                <Field label="Mobile">
-                  <input
-                    list="supplier-mobile-suggestions"
                     onChangeCapture={handleEnglishNumericInput}
                     data-numeric-kind="digits"
                     style={{
                       ...inputStyle,
                       width: "100%",
-                      minHeight: 44,
-                      boxSizing: "border-box",
                       borderRadius: 9,
-                      background: "#fff",
-                    }}
-                    type="tel"
-                    inputMode="numeric"
-                    placeholder="মোবাইল নম্বর লিখুন"
-                    value={supplierForm.mobile || ""}
-                    onChange={(e) =>
-                      setSupplierForm((prev) => ({
-                        ...prev,
-                        mobile: e.target.value
-                          .replace(/[০-৯]/g, (digit) =>
-                            String("০১২৩৪৫৬৭৮৯".indexOf(digit))
-                          )
-                          .replace(/[^0-9]/g, ""),
-                      }))
-                    }
-                  />
-
-                  <datalist id="supplier-mobile-suggestions">
-                    {suppliers
-                      .filter(
-                        (supplier) =>
-                          String(supplier._id) !== String(editingId) &&
-                          supplier.mobile
-                      )
-                      .map((supplier) => (
-                        <option
-                          key={supplier._id}
-                          value={supplier.mobile}
-                        />
-                      ))}
-                  </datalist>
-
-                  {duplicateMobile && (
-                    <p
-                      style={{
-                        color: "#dc2626",
-                        fontSize: 12,
-                        margin: "6px 0 0",
-                        fontWeight: 600,
-                      }}
-                    >
-                      এই Mobile Number দিয়ে Supplier আগে থেকেই আছে।
-                    </p>
-                  )}
-                </Field>
-
-                {/* OPENING BALANCE */}
-                <Field label="Opening Balance (৳)">
-                  <input
-                    style={{
-                      ...inputStyle,
-                      width: "100%",
-                      minHeight: 44,
-                      boxSizing: "border-box",
-                      borderRadius: 9,
-                      background: "#fff",
+                      fontWeight: 700,
                     }}
                     type="text"
                     inputMode="decimal"
-                    placeholder="0.00"
+                    placeholder="0"
                     value={supplierForm.openingBalance ?? ""}
                     onChange={(e) => {
                       const value = e.target.value
@@ -41934,64 +42133,29 @@ function renderSupplierModal() {
                   />
                 </Field>
               </div>
-
-              {/* ADDRESS */}
-              <div style={{ marginTop: 17 }}>
-                <Field label="Address">
-                  <textarea
-                    style={{
-                      ...inputStyle,
-                      width: "100%",
-                      minHeight: 90,
-                      boxSizing: "border-box",
-                      borderRadius: 9,
-                      padding: 12,
-                      resize: "vertical",
-                      background: "#fff",
-                    }}
-                    rows="3"
-                    placeholder="সরবরাহকারীর ঠিকানা বাংলায় লিখুন"
-                    value={supplierForm.address || ""}
-                    onChange={(e) => {
-                      const value = e.target.value;
-
-                      if (!isBanglaText(value)) {
-                        toast.error("দয়া করে Address বাংলায় লিখুন");
-                        return;
-                      }
-
-                      setSupplierForm((prev) => ({
-                        ...prev,
-                        address: value,
-                      }));
-                    }}
-                  />
-                </Field>
-              </div>
             </div>
           </div>
 
           {/* FOOTER */}
           <div
             style={{
-              padding: "15px 22px",
+              padding: "17px 26px",
               borderTop: "1px solid #e2e8f0",
+              background: "#f8fafc",
               display: "flex",
               justifyContent: "flex-end",
-              alignItems: "center",
               gap: 10,
-              background: "#fff",
               flexWrap: "wrap",
+              borderRadius: "0 0 16px 16px",
             }}
           >
             <button
               type="button"
-              className="secondary-button"
+              className="date-button"
               onClick={() => setShowForm(false)}
               style={{
-                minWidth: 100,
-                minHeight: 42,
-                borderRadius: 9,
+                padding: "10px 20px",
+                borderRadius: 8,
               }}
             >
               Cancel
@@ -42001,13 +42165,14 @@ function renderSupplierModal() {
               type="submit"
               className="primary-button"
               style={{
-                minWidth: 155,
-                minHeight: 42,
-                borderRadius: 9,
-                fontWeight: 750,
-                background: "#f97316",
+                padding: "10px 24px",
+                borderRadius: 8,
+                fontWeight: 700,
+                background: "#f47b20",
                 border: "none",
-                boxShadow: "0 3px 8px rgba(249,115,22,0.18)",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
               }}
             >
               {editingId ? "Update Supplier" : "Save Supplier"}
@@ -42018,6 +42183,7 @@ function renderSupplierModal() {
     </div>
   );
 }
+
 
 
 
@@ -42051,9 +42217,14 @@ function renderCustomerModal() {
       currentCustomerMobile &&
       String(customer.mobile || "").replace(/\D/g, "") === currentCustomerMobile
   );
-
-  const hasCustomerDuplicate = duplicateCustomers.length > 0;
-
+const hasCustomerDuplicate = Boolean(
+  duplicateMobile ||
+  (
+    duplicateName &&
+    duplicateAddress &&
+    duplicateName._id === duplicateAddress._id
+  )
+);
   return (
     <div
       style={{
@@ -43406,7 +43577,7 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
   </div>
 </div>
 
-        </header>
+</header>
 
        
 
@@ -43445,13 +43616,13 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 {activePage === "Loan Reports" && renderLoanReports()}
 {activePage === "Loan Analytics" && renderLoanAnalytics()}
 {activePage === "Loan Adjustment & Correction" && renderLoanAdjustment()}
-  {activePage === "Suppliers" && renderSuppliers()}
-  {activePage === "Customer List" && renderCustomers()}
-  {activePage === "Customer Due Summary" &&
-    renderCustomerDueSummary()}
-  {activePage === "Supplier Report" && renderAllSupplierReport()}
-  {activePage === "All Customer Report" && renderAllCustomerReport()}
-  {activePage === "Categories" && renderCategories()}
+{activePage === "Suppliers" && renderSuppliers()}
+{activePage === "Customer List" && renderCustomers()}
+{activePage === "Customer Due Summary" &&
+renderCustomerDueSummary()}
+{activePage === "Supplier Report" && renderAllSupplierReport()}
+{activePage === "All Customer Report" && renderAllCustomerReport()}
+{activePage === "Categories" && renderCategories()}
 
   {[
     "Sales",
@@ -43592,33 +43763,23 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
   </footer>
 </div>
 
-
-
-      </main>
-
-      {showForm && activePage === "Products" && renderProductModal()}
-     
-      {showForm && activePage === "Suppliers" && renderSupplierModal()}
-
+</main>
+{showForm && activePage === "Products" && renderProductModal()}   
+{showForm && activePage === "Suppliers" && renderSupplierModal()}
 {showCustomerForm && renderCustomerModal()}
-
-
-      {showPaymentForm && renderSupplierPaymentModal()}
+{showPaymentForm && renderSupplierPaymentModal()}
 {showCustomerPaymentForm &&
-  (activePage === "Customer List" ||
-    activePage === "Customer Due Summary") &&
-  renderCustomerPaymentModal()}
+(activePage === "Customer List" ||
+activePage === "Customer Due Summary") &&
+renderCustomerPaymentModal()}
 {showSupplierLedger && renderSupplierLedgerModal()}
 {showCustomerLedger && renderCustomerLedgerModal()}
 {showPaymentEdit && renderPaymentEditModal()}
 {showPaymentVoid && renderPaymentVoidModal()}
-
-
 {showCustomerPaymentEdit &&
-  renderCustomerPaymentEditModal()}
-
+renderCustomerPaymentEditModal()}
 {showCustomerPaymentVoid &&
-  renderCustomerPaymentVoidModal()}
+renderCustomerPaymentVoidModal()}
 {showReturnForm && renderPurchaseReturnModal()}
 {showLotEditForm && renderLotEditModal()}
 {showEditHistory && renderEditHistoryModal()}
