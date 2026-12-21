@@ -150,6 +150,137 @@ router.get("/:providerId/summary", requirePermission("loanManagement", "view"), 
   }
 });
 
+
+// ========================================
+// LOAN PERIOD STATEMENT WITH RUNNING BALANCE
+// GET /api/loans/:providerId/statement
+// ========================================
+router.get("/:providerId/statement", requirePermission("loanManagement", "view"), async (req, res) => {
+  try {
+    const { providerId } = req.params;
+    const { fromDate, toDate } = req.query;
+
+    if (!mongoose.Types.ObjectId.isValid(providerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid loan provider ID",
+      });
+    }
+
+    if (!fromDate || !toDate) {
+      return res.status(400).json({
+        success: false,
+        message: "From Date and To Date are required",
+      });
+    }
+
+    const start = new Date(fromDate);
+    const end = new Date(toDate);
+
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid statement date",
+      });
+    }
+
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+
+    if (start > end) {
+      return res.status(400).json({
+        success: false,
+        message: "From Date cannot be after To Date",
+      });
+    }
+
+    const provider = await LoanProvider.findById(providerId).lean();
+
+    if (!provider) {
+      return res.status(404).json({
+        success: false,
+        message: "Loan provider not found",
+      });
+    }
+
+    const allTransactions = await LoanTransaction.find({
+      providerId,
+      isVoided: { $ne: true },
+      transactionDate: { $lte: end },
+    })
+      .populate("accountId", "accountName accountType bankName")
+      .sort({ transactionDate: 1, createdAt: 1, _id: 1 })
+      .lean();
+
+    let runningBalance = Number(provider.openingBalance || 0);
+    let openingBalance = runningBalance;
+
+    let totalReceived = 0;
+    let totalPrincipalRepaid = 0;
+    let totalInterestPaid = 0;
+    let totalRepayment = 0;
+
+    const statementTransactions = [];
+
+    for (const transaction of allTransactions) {
+      const principal = Number(transaction.principalAmount || 0);
+      const interest = Number(transaction.interestAmount || 0);
+      const transactionDate = new Date(transaction.transactionDate);
+
+      if (transaction.transactionType === "RECEIVED") {
+        runningBalance += principal;
+      } else if (transaction.transactionType === "REPAYMENT") {
+        runningBalance -= principal;
+      }
+
+      if (transactionDate < start) {
+        openingBalance = runningBalance;
+        continue;
+      }
+
+      if (transactionDate > end) {
+        continue;
+      }
+
+      if (transaction.transactionType === "RECEIVED") {
+        totalReceived += principal;
+      } else if (transaction.transactionType === "REPAYMENT") {
+        totalPrincipalRepaid += principal;
+        totalInterestPaid += interest;
+        totalRepayment += Number(transaction.totalAmount || 0);
+      }
+
+      statementTransactions.push({
+        ...transaction,
+        runningBalance,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        provider,
+        fromDate,
+        toDate,
+        openingBalance,
+        totalReceived,
+        totalPrincipalRepaid,
+        totalInterestPaid,
+        totalRepayment,
+        closingBalance: runningBalance,
+        totalTransactions: statementTransactions.length,
+        transactions: statementTransactions,
+      },
+    });
+  } catch (error) {
+    console.error("LOAN STATEMENT ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Failed to generate loan statement",
+    });
+  }
+});
 // ========================================
 // LOAN TRANSACTION HISTORY
 // GET /api/loans/:providerId/transactions

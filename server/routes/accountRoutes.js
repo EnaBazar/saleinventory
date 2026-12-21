@@ -93,6 +93,7 @@ router.get("/", requirePermission("accounts", "view"), async (req, res) => {
               ],
             },
           },
+          totalCount: { $sum: 1 },
         },
       },
     ]);
@@ -100,15 +101,19 @@ router.get("/", requirePermission("accounts", "view"), async (req, res) => {
     const balanceMap = new Map(
       balances.map((item) => [
         String(item._id),
-        item.balance,
+        item,
       ])
     );
 
-    const data = accounts.map((account) => ({
-      ...account,
-      currentBalance: balanceMap.get(String(account._id)) || 0,
-    }));
+    const data = accounts.map((account) => {
+      const summary = balanceMap.get(String(account._id)) || {};
 
+      return {
+        ...account,
+        currentBalance: summary.balance || 0,
+        totalCount: summary.totalCount || 0,
+      };
+    });
     res.status(200).json({
       success: true,
       data,

@@ -205,6 +205,7 @@ const navigation = [
   icon: Wallet,
   children: [
   { label: "Add Account", icon: Plus },
+  { label: "Account List", icon: ClipboardList },
   { label: "Account Transactions", icon: Wallet },
   { label: "Transaction History", icon: ClipboardList },
   { label: "Account Statement & Reports", icon: ClipboardList },
@@ -216,6 +217,7 @@ const navigation = [
   icon: Wallet,
   children: [
     { label: "Loan Providers", icon: Users },
+    { label: "Loan List", icon: ClipboardList },
     { label: "Loan Received", icon: Plus },
     { label: "Loan Repayment", icon: Wallet },
     { label: "Loan History", icon: ClipboardList },
@@ -819,6 +821,17 @@ const [loanProviders, setLoanProviders] = useState([]);
 const [loanProviderLoading, setLoanProviderLoading] = useState(false);
 const [loanProviderSearch, setLoanProviderSearch] = useState("");
 const [loanProviderTypeFilter, setLoanProviderTypeFilter] = useState("ALL");
+ // LOAN LIST STATES
+const [loanListData, setLoanListData] = useState([]);
+const [loanListLoading, setLoanListLoading] = useState(false);
+const [loanListModalLoading, setLoanListModalLoading] = useState(false);
+const [loanListModalSummary, setLoanListModalSummary] = useState(null);
+const [loanListModalFromDate, setLoanListModalFromDate] = useState("");
+const [loanListModalToDate, setLoanListModalToDate] = useState("");
+const [loanReportProvider, setLoanReportProvider] = useState(null);
+const [loanReportMode, setLoanReportMode] = useState("ledger");
+const [loanReportTransactions, setLoanReportTransactions] = useState([]);
+const [showLoanReportModal, setShowLoanReportModal] = useState(false);
 
 const [loanProviderEditId, setLoanProviderEditId] = useState("");
 const [loanProviderEditLoading, setLoanProviderEditLoading] = useState(false);
@@ -1122,6 +1135,9 @@ const [accountStatementFilters, setAccountStatementFilters] = useState({
 const [accountStatementData, setAccountStatementData] = useState(null);
 const [accountStatementLoading, setAccountStatementLoading] = useState(false);
 
+const [showAccountReportModal, setShowAccountReportModal] = useState(false);
+const [accountReportMode, setAccountReportMode] = useState("ledger");
+
 // GLOBAL KEYBOARD SHORTCUTS
 useEffect(() => {
   const handleGlobalShortcut = (e) => {
@@ -1413,6 +1429,25 @@ const [categoryWiseExpenseSummary, setCategoryWiseExpenseSummary] = useState({
 
 const [categoryWiseExpenseDetails, setCategoryWiseExpenseDetails] = useState([]);
 const [expandedExpenseCategory, setExpandedExpenseCategory] = useState("");
+
+// CATEGORY EXPENSE LEDGER & STATEMENT STATES
+const [categoryExpenseModalOpen, setCategoryExpenseModalOpen] = useState(false);
+const [categoryExpenseModalMode, setCategoryExpenseModalMode] = useState("ledger");
+const [selectedExpenseCategory, setSelectedExpenseCategory] = useState(null);
+const [categoryExpenseLedgerLoading, setCategoryExpenseLedgerLoading] = useState(false);
+const [categoryExpenseLedgerData, setCategoryExpenseLedgerData] = useState(null);
+
+const [categoryExpenseLedgerFilters, setCategoryExpenseLedgerFilters] = useState({
+  fromDate: "",
+  toDate: "",
+  accountId: "",
+  accountType: "",
+  search: "",
+  minAmount: "",
+  maxAmount: "",
+  page: 1,
+  limit: 20,
+});
 
 
 
@@ -3193,6 +3228,78 @@ async function loadCategoryWiseExpenseReport(
   }
 }
 
+// LOAD CATEGORY EXPENSE LEDGER / STATEMENT
+async function loadCategoryExpenseLedger(
+  filters = categoryExpenseLedgerFilters,
+  category = selectedExpenseCategory,
+  mode = categoryExpenseModalMode
+) {
+  if (!category?.categoryId) {
+    toast.error("Category ID not found");
+    return;
+  }
+
+  try {
+    setCategoryExpenseLedgerLoading(true);
+
+    const params = new URLSearchParams();
+    params.append("categoryId", category.categoryId);
+
+    Object.entries(filters).forEach(([key, value]) => {
+      if (
+        value !== "" &&
+        value !== null &&
+        value !== undefined
+      ) {
+        params.append(key, value);
+      }
+    });
+
+    if (mode === "statement") {
+      params.set("page", "1");
+      params.set("limit", "500");
+    }
+
+    const result = await apiRequest(
+      `/expenses/category-ledger?${params.toString()}`
+    );
+
+    setCategoryExpenseLedgerData(result);
+  } catch (error) {
+    toast.error(
+      error.message || "Category Expense Ledger load failed"
+    );
+  } finally {
+    setCategoryExpenseLedgerLoading(false);
+  }
+}
+
+// OPEN CATEGORY EXPENSE LEDGER / STATEMENT
+async function openCategoryExpenseLedger(category, mode = "ledger") {
+  const initialFilters = {
+    fromDate: categoryWiseExpenseFilters.fromDate || "",
+    toDate: categoryWiseExpenseFilters.toDate || "",
+    accountId: categoryWiseExpenseFilters.accountId || "",
+    accountType: "",
+    search: "",
+    minAmount: "",
+    maxAmount: "",
+    page: 1,
+    limit: mode === "statement" ? 500 : 20,
+  };
+
+  setSelectedExpenseCategory(category);
+  setCategoryExpenseModalMode(mode);
+  setCategoryExpenseLedgerFilters(initialFilters);
+  setCategoryExpenseLedgerData(null);
+  setCategoryExpenseModalOpen(true);
+
+  await loadCategoryExpenseLedger(
+    initialFilters,
+    category,
+    mode
+  );
+}
 // ADD / UPDATE EXPENSE CATEGORY
 async function saveExpenseCategory() {
   if (!expenseCategoryForm.name.trim()) {
@@ -3770,9 +3877,47 @@ useEffect(() => {
   loanProviderTypeFilter,
 ]);
 // ======================================
+// LOAD LOAN LIST WHEN PAGE OPENS
+useEffect(() => {
+  if (!adminUser || activePage !== "Loan List") {
+    return;
+  }
+
+  loadLoanList();
+}, [adminUser, activePage]);
 // ACCOUNT API FUNCTIONS
 // ======================================
 
+async function loadLoanList() {
+  try {
+    setLoanListLoading(true);
+
+    const providerResponse = await apiRequest("/loans/providers?status=ACTIVE");
+    const providers = providerResponse.data || [];
+
+    const summaryResults = await Promise.all(
+      providers.map(async (provider) => {
+        try {
+          const response = await apiRequest(`/loans/${provider._id}/summary`);
+          return { ...provider, ...(response.data || {}) };
+        } catch (error) {
+          return {
+            ...provider,
+            outstanding: Number(provider.openingBalance || 0),
+            totalTransactions: 0,
+            summaryError: true,
+          };
+        }
+      })
+    );
+
+    setLoanListData(summaryResults);
+  } catch (error) {
+    toast.error(error.message || "Loan List load failed");
+  } finally {
+    setLoanListLoading(false);
+  }
+}
 async function loadAccounts() {
   try {
     setAccountLoading(true);
@@ -4828,6 +4973,7 @@ useEffect(() => {
 useEffect(() => {
   if (
     activePage === "Add Account" ||
+    activePage === "Account List" ||
     activePage === "Account Transactions" ||
     activePage === "Transaction History" ||
    activePage === "Cash Book Report" ||
@@ -23348,52 +23494,7 @@ function renderCommissionReports() {
               overflow: "hidden",
             }}
           >
-            <style>{`
-  @page {
-    size: A4 landscape;
-    margin: 10mm;
-  }
-
-  @media print {
-    body * {
-      visibility: hidden !important;
-    }
-
-    #commission-invoice-report,
-    #commission-invoice-report * {
-      visibility: visible !important;
-    }
-
-    #commission-invoice-report {
-      position: absolute !important;
-      left: 0 !important;
-      top: 0 !important;
-      width: 100% !important;
-      border: none !important;
-      overflow: visible !important;
-    }
-
-    #commission-invoice-report .no-print {
-      display: none !important;
-    }
-
-    #commission-invoice-report div {
-      overflow: visible !important;
-    }
-
-    #commission-invoice-report table {
-      width: 100% !important;
-      min-width: 0 !important;
-      border-collapse: collapse !important;
-    }
-
-    #commission-invoice-report th,
-    #commission-invoice-report td {
-      font-size: 13px !important;
-      padding: 5px !important;
-    }
-  }
-`}</style>
+      
             <div
               style={{
                 padding: "14px 16px",
@@ -29803,7 +29904,7 @@ function renderAccountStatement() {
 
   return (
     <div className="panel" style={{ padding: 16, background: "#f8fafc" }}>
-      <div style={{ marginBottom: 18 }}>
+      <div style={{ marginBottom: 18, display: showAccountReportModal ? "none" : "block" }}>
         <h2 style={{ margin: 0, color: "#172554", fontSize: 21 }}>
           Account Statement & Reports
         </h2>
@@ -29823,8 +29924,7 @@ function renderAccountStatement() {
         padding: 15,
         marginBottom: 16,
       }}>
-        <div>
-          <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+        <div style={{ display: showAccountReportModal ? "none" : "block" }}><label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
             Select Account
           </label>
           <select
@@ -30200,6 +30300,567 @@ function renderAccountStatement() {
 // ACCOUNT TRANSACTION HISTORY PAGE
 // ========================================
 
+function renderAccountReportModal() {
+  const accountName =
+    accountStatementData?.account?.accountName ||
+    accountStatementData?.account?.name ||
+    accountStatementData?.account?.bankName ||
+    "Account";
+
+  return (
+    <div
+      onClick={() => setShowAccountReportModal(false)}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1000002,
+        background: "rgba(15, 23, 42, 0.72)",
+        backdropFilter: "blur(3px)",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: 16,
+      }}
+    >
+      <div
+        className="loan-ledger-print-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%",
+          maxWidth: 1450,
+          maxHeight: "94vh",
+          overflowY: "auto",
+          background: "#f8fafc",
+          borderRadius: 14,
+          boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
+        }}
+      >
+        <div
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 5,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            padding: "14px 20px",
+            background: "#172554",
+            color: "#fff",
+            borderRadius: "14px 14px 0 0",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 800 }}>
+              {accountReportMode === "ledger"
+                ? "Account Ledger"
+                : "Account Statement"}
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.85, marginTop: 3 }}>
+              {accountName}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAccountReportModal(false)}
+            style={{
+              width: 36,
+              height: 36,
+              border: "1px solid rgba(255,255,255,0.35)",
+              borderRadius: 8,
+              background: "rgba(255,255,255,0.12)",
+              color: "#fff",
+              fontSize: 23,
+              cursor: "pointer",
+            }}
+            title="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div style={{ padding: 16 }}>
+          {renderAccountStatement()}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function generateLoanListStatement() {
+  if (!loanReportProvider?._id) {
+    toast.error("Loan provider not selected");
+    return;
+  }
+
+  if (!loanListModalFromDate || !loanListModalToDate) {
+    toast.error("Please select From Date and To Date");
+    return;
+  }
+
+  if (loanListModalFromDate > loanListModalToDate) {
+    toast.error("From Date cannot be after To Date");
+    return;
+  }
+
+  try {
+    setLoanListModalLoading(true);
+
+    const response = await apiRequest(
+      `/loans/${loanReportProvider._id}/statement?fromDate=${loanListModalFromDate}&toDate=${loanListModalToDate}`
+    );
+
+    const statement = response.data || {};
+
+    setLoanListModalSummary({
+      openingBalance: statement.openingBalance,
+      totalReceived: statement.totalReceived,
+      totalPrincipalRepaid: statement.totalPrincipalRepaid,
+      totalInterestPaid: statement.totalInterestPaid,
+      closingBalance: statement.closingBalance,
+      outstanding: statement.closingBalance,
+      totalTransactions: statement.totalTransactions,
+    });
+
+    setLoanReportTransactions(statement.transactions || []);
+  } catch (error) {
+    toast.error(error.message || "Failed to generate loan statement");
+  } finally {
+    setLoanListModalLoading(false);
+  }
+}
+function downloadLoanListStatementPDF() {
+  const provider = loanReportProvider || {};
+  const summary = loanListModalSummary || {};
+
+  if (!loanReportTransactions.length && !summary.openingBalance) {
+    toast.error("No loan statement data available");
+    return;
+  }
+
+  const doc = new jsPDF({ orientation: "landscape" });
+  const money = (value) =>
+    Number(value || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  doc.setFontSize(17);
+  doc.text("LOAN LEDGER / STATEMENT", 14, 16);
+
+  doc.setFontSize(10);
+  doc.text(`Provider: ${provider.providerName || "N/A"}`, 14, 25);
+  doc.text(`Type: ${provider.providerType || "N/A"}`, 14, 31);
+  doc.text(`Period: ${loanListModalFromDate} to ${loanListModalToDate}`, 14, 37);
+
+  doc.text(`Opening: ${money(summary.openingBalance)}`, 14, 46);
+  doc.text(`Received: ${money(summary.totalReceived)}`, 75, 46);
+  doc.text(`Principal Repaid: ${money(summary.totalPrincipalRepaid)}`, 135, 46);
+  doc.text(`Interest Paid: ${money(summary.totalInterestPaid)}`, 215, 46);
+  doc.text(`Closing: ${money(summary.closingBalance)}`, 14, 53);
+  doc.text(`Transactions: ${summary.totalTransactions || 0}`, 75, 53);
+
+  const rows = [
+    [
+      "",
+      "Opening Balance",
+      "",
+      "",
+      "",
+      "",
+      "",
+      money(summary.openingBalance),
+    ],
+    ...loanReportTransactions.map((tx) => [
+      tx.transactionDate
+        ? new Date(tx.transactionDate).toLocaleDateString("en-GB")
+        : "",
+      tx.transactionType || "",
+      tx.accountId?.accountName || tx.accountId?.bankName || "",
+      tx.reference || "",
+      tx.description || "",
+      tx.transactionType === "RECEIVED" ? money(tx.principalAmount) : "",
+      tx.transactionType === "REPAYMENT" ? money(tx.principalAmount) : "",
+      money(tx.runningBalance),
+    ]),
+  ];
+
+  autoTable(doc, {
+    startY: 60,
+    head: [[
+      "Date",
+      "Type",
+      "Account",
+      "Reference",
+      "Description",
+      "Received",
+      "Principal Repaid",
+      "Running Balance",
+    ]],
+    body: rows,
+    styles: { fontSize: 8, cellPadding: 2.5 },
+    headStyles: { fillColor: [23, 37, 84] },
+    columnStyles: {
+      4: { cellWidth: 55 },
+    },
+  });
+
+  doc.save(
+    `Loan-Statement-${(provider.providerName || "Provider").replace(/[^a-z0-9]/gi, "-")}.pdf`
+  );
+}
+function renderLoanReportModal() {
+  const provider = loanReportProvider || {};
+  const summary = loanListModalSummary || {};
+
+  const formatMoney = (amount) =>
+    Number(amount || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const formatDate = (date) => {
+    if (!date) return "—";
+    const parsed = new Date(date);
+    return Number.isNaN(parsed.getTime())
+      ? "—"
+      : parsed.toLocaleDateString("en-GB");
+  };
+
+  const summaryCards = [
+    { label: "Opening Balance", value: summary.openingBalance },
+    { label: "Total Received", value: summary.totalReceived },
+    { label: "Principal Repaid", value: summary.totalPrincipalRepaid },
+    { label: "Interest Paid", value: summary.totalInterestPaid },
+    { label: "Closing Balance", value: summary.closingBalance },
+  ];
+
+  const inputStyle = {
+    width: "100%",
+    padding: "10px 12px",
+    border: "1px solid #cbd5e1",
+    borderRadius: 7,
+    fontSize: 14,
+    boxSizing: "border-box",
+  };
+
+  const buttonStyle = {
+    padding: "10px 16px",
+    border: "none",
+    borderRadius: 7,
+    fontWeight: 700,
+    cursor: "pointer",
+  };
+
+  return (
+      
+    <div
+      className="loan-ledger-print-overlay"
+      onClick={() => setShowLoanReportModal(false)}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1000003,
+        background: "rgba(15, 23, 42, 0.72)",
+        backdropFilter: "blur(3px)",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: 16,
+      }}
+    >
+      <style>{`
+  @media print {
+    body * {
+      visibility: hidden !important;
+    }
+
+    .loan-ledger-print-overlay,
+    .loan-ledger-print-content,
+    .loan-ledger-print-content * {
+      visibility: visible !important;
+    }
+
+    .loan-ledger-print-overlay {
+      position: static !important;
+      display: block !important;
+      padding: 0 !important;
+      background: #fff !important;
+      backdrop-filter: none !important;
+    }
+
+    .loan-ledger-print-content {
+      width: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      overflow: visible !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .loan-ledger-no-print {
+      display: none !important;
+    }
+
+    .loan-ledger-print-content table {
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+
+    .loan-ledger-print-content th,
+    .loan-ledger-print-content td {
+      font-size: 9px !important;
+      padding: 6px !important;
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+  }
+`}</style>
+      <div
+        className="loan-ledger-print-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%",
+          maxWidth: 1450,
+          maxHeight: "94vh",
+          overflowY: "auto",
+          background: "#f8fafc",
+          borderRadius: 14,
+          boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
+        }}
+      >
+        <div
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 5,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            padding: "14px 20px",
+            background: "#172554",
+            color: "#fff",
+            borderRadius: "14px 14px 0 0",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 800 }}>
+              {loanReportMode === "ledger" ? "Loan Ledger" : "Loan Statement"}
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.85, marginTop: 3 }}>
+              {provider.providerName || "Loan Provider"} · {provider.providerType || ""}
+            </div>
+          </div>
+
+          <button
+            className="loan-ledger-no-print"
+            type="button"
+            onClick={() => setShowLoanReportModal(false)}
+            style={{
+              width: 36,
+              height: 36,
+              border: "1px solid rgba(255,255,255,0.35)",
+              borderRadius: 8,
+              background: "rgba(255,255,255,0.12)",
+              color: "#fff",
+              fontSize: 23,
+              cursor: "pointer",
+            }}
+            title="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="loan-ledger-no-print" style={{ padding: 16, display: "grid", gap: 16 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+              gap: 12,
+              background: "#fff",
+              border: "1px solid #e2e8f0",
+              borderRadius: 9,
+              padding: 14,
+              alignItems: "end",
+            }}
+          >
+            <label style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>
+              From Date
+              <input
+                type="date"
+                value={loanListModalFromDate}
+                onChange={(e) => setLoanListModalFromDate(e.target.value)}
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+            </label>
+
+            <label style={{ fontSize: 12, fontWeight: 700, color: "#475569" }}>
+              To Date
+              <input
+                type="date"
+                value={loanListModalToDate}
+                onChange={(e) => setLoanListModalToDate(e.target.value)}
+                style={{ ...inputStyle, marginTop: 6 }}
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={generateLoanListStatement}
+              disabled={loanListModalLoading}
+              style={{ ...buttonStyle, background: "#172554", color: "#fff" }}
+            >
+              {loanListModalLoading ? "Generating..." : "Generate Statement"}
+            </button>
+
+            <button
+              type="button"
+              onClick={downloadLoanListStatementPDF}
+              disabled={loanListModalLoading || !loanListModalSummary}
+              style={{ ...buttonStyle, background: "#f97316", color: "#fff" }}
+            >
+              Download PDF
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePrintPreview}
+              disabled={loanListModalLoading || !loanListModalSummary}
+              style={{ ...buttonStyle, background: "#0f766e", color: "#fff" }}
+            >
+              Print
+            </button>
+          </div>
+
+          {loanListModalLoading ? (
+            <div style={{ padding: 35, textAlign: "center", color: "#64748b" }}>
+              Loading Loan Report...
+            </div>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: 12,
+                }}
+              >
+                {summaryCards.map((card) => (
+                  <div
+                    key={card.label}
+                    style={{
+                      background: "#fff",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 9,
+                      padding: 14,
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: "#64748b", marginBottom: 7 }}>
+                      {card.label}
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: "#172554" }}>
+                      ৳ {formatMoney(card.value)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 18, color: "#475569", fontSize: 13 }}>
+                <span>Period: <strong>{formatDate(loanListModalFromDate)} - {formatDate(loanListModalToDate)}</strong></span>
+                <span>Total Transactions: <strong>{summary.totalTransactions ?? loanReportTransactions.length}</strong></span>
+              </div>
+
+              <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 9, overflow: "hidden" }}>
+                <div style={{ padding: 14, fontWeight: 800, color: "#172554", borderBottom: "1px solid #e2e8f0" }}>
+                  Loan Transaction Details
+                </div>
+
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1250 }}>
+                    <thead>
+                      <tr style={{ background: "#f1f5f9" }}>
+                        {["Date", "Type", "Account", "Principal", "Interest", "Total", "Reference", "Description", "Running Balance"].map((heading) => (
+                          <th key={heading} style={{ padding: "11px 10px", textAlign: "left", fontSize: 12, color: "#475569", borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap" }}>
+                            {heading}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ background: "#eff6ff", fontWeight: 700 }}>
+                        <td colSpan={8} style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                          Opening Balance
+                        </td>
+                        <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap" }}>
+                          ৳ {formatMoney(summary.openingBalance)}
+                        </td>
+                      </tr>
+
+                      {loanReportTransactions.map((transaction) => (
+                        <tr key={transaction._id}>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap" }}>
+                            {formatDate(transaction.transactionDate)}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", fontWeight: 700 }}>
+                            {transaction.transactionType || "—"}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                            {transaction.accountId?.accountName || transaction.accountId?.bankName || "—"}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap" }}>
+                            ৳ {formatMoney(transaction.principalAmount)}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap" }}>
+                            ৳ {formatMoney(transaction.interestAmount)}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", fontWeight: 700, whiteSpace: "nowrap" }}>
+                            ৳ {formatMoney(transaction.totalAmount)}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                            {transaction.reference || "—"}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0" }}>
+                            {transaction.description || "—"}
+                          </td>
+                          <td style={{ padding: 11, borderBottom: "1px solid #e2e8f0", fontWeight: 700, whiteSpace: "nowrap" }}>
+                            ৳ {formatMoney(transaction.runningBalance)}
+                          </td>
+                        </tr>
+                      ))}
+
+                      {loanReportTransactions.length === 0 && (
+                        <tr>
+                          <td colSpan={9} style={{ padding: 25, textAlign: "center", color: "#64748b" }}>
+                            No loan transactions found for this period.
+                          </td>
+                        </tr>
+                      )}
+
+                      <tr style={{ background: "#f0fdf4", fontWeight: 800 }}>
+                        <td colSpan={8} style={{ padding: 11 }}>
+                          Closing Balance
+                        </td>
+                        <td style={{ padding: 11, whiteSpace: "nowrap" }}>
+                          ৳ {formatMoney(summary.closingBalance)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 function renderTransactionHistory() {
   const fieldStyle = {
     width: "100%",
@@ -37190,206 +37851,475 @@ function renderCategoryWiseExpenseReport() {
               }}
             >
               <thead>
-                <tr>
-                  <th style={tableHeaderStyle}>Category</th>
-                  <th style={{ ...tableHeaderStyle, textAlign: "right" }}>
-                    Total Entries
-                  </th>
-                  <th style={{ ...tableHeaderStyle, textAlign: "right" }}>
-                    Total Amount
-                  </th>
-                  <th style={{ ...tableHeaderStyle, textAlign: "right" }}>
-                    Share
-                  </th>
-                  <th style={{ ...tableHeaderStyle, textAlign: "center" }}>
-                    Details
-                  </th>
-                </tr>
-              </thead>
+  <tr>
+    <th style={tableHeaderStyle}>Expense Category</th>
+    <th style={{ ...tableHeaderStyle, textAlign: "right" }}>Total Count</th>
+    <th style={{ ...tableHeaderStyle, textAlign: "right" }}>Total Expenses Amount</th>
+    <th style={{ ...tableHeaderStyle, textAlign: "center" }}>Action</th>
+  </tr>
+</thead>
 
               <tbody>
-                {categoryWiseExpenseReport.map((category) => {
-                  const percentage =
-                    categoryWiseExpenseSummary.totalAmount > 0
-                      ? (category.totalAmount /
-                          categoryWiseExpenseSummary.totalAmount) *
-                        100
-                      : 0;
+  {categoryWiseExpenseReport.map((category) => (
+    <tr key={category.categoryId}>
+      <td style={{ ...tableCellStyle, fontWeight: 600 }}>
+        {category.categoryName || "Uncategorized"}
+      </td>
 
-                  const isExpanded =
-                    expandedExpenseCategory === String(category.categoryId);
+      <td style={{ ...tableCellStyle, textAlign: "right" }}>
+        {category.totalEntries || 0}
+      </td>
 
-                  const details = getCategoryExpenses(category.categoryId);
+      <td style={{
+        ...tableCellStyle,
+        textAlign: "right",
+        fontWeight: 700,
+        color: "#dc2626",
+      }}>
+        {formatMoney(category.totalAmount || 0)}
+      </td>
 
-                  return (
-                    <React.Fragment key={category.categoryId}>
-                      {/* CATEGORY ROW */}
-                      <tr
-                        style={{
-                          background: isExpanded ? "#f8fafc" : "#fff",
-                        }}
-                      >
-                        <td style={{ ...tableCellStyle, fontWeight: 600 }}>
-                          {category.categoryName || "Uncategorized"}
-                        </td>
+      <td style={{
+        ...tableCellStyle,
+        textAlign: "center",
+        whiteSpace: "nowrap",
+      }}>
+        <div style={{
+          display: "flex",
+          justifyContent: "center",
+          gap: 8,
+        }}>
+          <button
+            type="button"
+            onClick={() => openCategoryExpenseLedger(category, "ledger")}
+            style={{
+              padding: "7px 15px",
+              background: "#172554",
+              color: "#fff",
+              border: "none",
+              borderRadius: 7,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            Ledger
+          </button>
 
-                        <td style={{ ...tableCellStyle, textAlign: "right" }}>
-                          {category.totalEntries || 0}
-                        </td>
-
-                        <td
-                          style={{
-                            ...tableCellStyle,
-                            textAlign: "right",
-                            fontWeight: 700,
-                            color: "#dc2626",
-                          }}
-                        >
-                          {formatMoney(category.totalAmount || 0)}
-                        </td>
-
-                        <td style={{ ...tableCellStyle, textAlign: "right" }}>
-                          {percentage.toFixed(1)}%
-                        </td>
-
-                        <td style={{ ...tableCellStyle, textAlign: "center" }}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedExpenseCategory(
-                                isExpanded ? "" : String(category.categoryId)
-                              )
-                            }
-                            style={{
-                              border: "1px solid #cbd5e1",
-                              background: isExpanded ? "#e2e8f0" : "#f8fafc",
-                              color: "#334155",
-                              padding: "6px 15px",
-                              borderRadius: 7,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {isExpanded ? "Hide" : "View"}
-                          </button>
-                        </td>
-                      </tr>
-
-                      {/* EXPANDED DETAILS */}
-                      {isExpanded && (
-                        <tr>
-                          <td
-                            colSpan={5}
-                            style={{
-                              padding: 14,
-                              background: "#f8fafc",
-                              borderBottom: "1px solid #e2e8f0",
-                            }}
-                          >
-                            {details.length === 0 ? (
-                              <p
-                                style={{
-                                  textAlign: "center",
-                                  color: "#64748b",
-                                  padding: 20,
-                                  margin: 0,
-                                }}
-                              >
-                                No expense details found.
-                              </p>
-                            ) : (
-                              <div
-                                style={{
-                                  overflowX: "auto",
-                                  background: "#fff",
-                                  border: "1px solid #e2e8f0",
-                                  borderRadius: 9,
-                                }}
-                              >
-                                <table
-                                  style={{
-                                    width: "100%",
-                                    minWidth: 700,
-                                    borderCollapse: "collapse",
-                                    fontSize: 12,
-                                  }}
-                                >
-                                  <thead>
-                                    <tr>
-                                      {[
-                                        "Date",
-                                        "Voucher",
-                                        "Account",
-                                        "Amount",
-                                        "Reference",
-                                        "Description",
-                                      ].map((heading) => (
-                                        <th
-                                          key={heading}
-                                          style={{
-                                            ...tableHeaderStyle,
-                                            padding: 11,
-                                            background: "#f1f5f9",
-                                          }}
-                                        >
-                                          {heading}
-                                        </th>
-                                      ))}
-                                    </tr>
-                                  </thead>
-
-                                  <tbody>
-                                    {details.map((expense) => (
-                                      <tr key={expense._id}>
-                                        <td style={tableCellStyle}>
-                                          {formatDate(expense.expenseDate)}
-                                        </td>
-
-                                        <td style={tableCellStyle}>
-                                          {expense.voucherNumber || "-"}
-                                        </td>
-
-                                        <td style={tableCellStyle}>
-                                          {expense.accountName || "-"}
-                                        </td>
-
-                                        <td
-                                          style={{
-                                            ...tableCellStyle,
-                                            textAlign: "right",
-                                            fontWeight: 700,
-                                            color: "#dc2626",
-                                          }}
-                                        >
-                                          {formatMoney(expense.amount || 0)}
-                                        </td>
-
-                                        <td style={tableCellStyle}>
-                                          {expense.reference || "-"}
-                                        </td>
-
-                                        <td style={tableCellStyle}>
-                                          {expense.description || "-"}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
+          <button
+            type="button"
+            onClick={() => openCategoryExpenseLedger(category, "statement")}
+            style={{
+              padding: "7px 15px",
+              background: "#f47b20",
+              color: "#fff",
+              border: "none",
+              borderRadius: 7,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            Statement
+          </button>
+        </div>
+      </td>
+    </tr>
+  ))}
+</tbody>
             </table>
           </div>
         )}
       </div>
-    </div>
+
+      {/* CATEGORY EXPENSE LEDGER / STATEMENT MODAL */}
+      {categoryExpenseModalOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(15,23,42,0.65)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 12,
+          }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              width: "100%",
+              maxWidth: 1250,
+              maxHeight: "94vh",
+              overflowY: "auto",
+              borderRadius: 14,
+              padding: 22,
+              boxShadow: "0 20px 60px rgba(0,0,0,.25)",
+            }}
+          >
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12,
+              flexWrap: "wrap",
+              marginBottom: 18,
+            }}>
+              <div>
+                <h2 style={{ margin: 0, color: "#172554", fontSize: 21 }}>
+                  {categoryExpenseModalMode === "statement" ? "Category Expense Statement" : "Category Expense Ledger"}
+                </h2>
+                <div style={{ color: "#64748b", fontSize: 13, marginTop: 5 }}>
+                  {selectedExpenseCategory?.categoryName ||
+                    selectedExpenseCategory?.name ||
+                    categoryExpenseLedgerData?.categoryName ||
+                    "Expense Category"}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCategoryExpenseModalOpen(false)}
+                style={{
+                  border: 0,
+                  background: "#fee2e2",
+                  color: "#b91c1c",
+                  borderRadius: 8,
+                  padding: "9px 15px",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                }}
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit,minmax(155px,1fr))",
+              gap: 12,
+              padding: 15,
+              background: "#f8fafc",
+              border: "1px solid #e2e8f0",
+              borderRadius: 10,
+              marginBottom: 16,
+            }}>
+              {[
+                ["From Date", "fromDate", "date"],
+                ["To Date", "toDate", "date"],
+                ["Search", "search", "text"],
+                ["Minimum Amount", "minAmount", "number"],
+                ["Maximum Amount", "maxAmount", "number"],
+              ].map(([label, key, type]) => (
+                <label key={key} style={{ fontSize: 12, color: "#475569", fontWeight: 600 }}>
+                  {label}
+                  <input
+                    type={type}
+                    value={categoryExpenseLedgerFilters[key] || ""}
+                    onChange={(e) => setCategoryExpenseLedgerFilters(prev => ({
+                      ...prev,
+                      [key]: e.target.value,
+                      page: 1,
+                    }))}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      boxSizing: "border-box",
+                      marginTop: 6,
+                      padding: "9px 10px",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: 7,
+                      fontSize: 13,
+                    }}
+                  />
+                </label>
+              ))}
+
+              <label style={{ fontSize: 12, color: "#475569", fontWeight: 600 }}>
+                Account
+                <select
+                  value={categoryExpenseLedgerFilters.accountId || ""}
+                  onChange={(e) => setCategoryExpenseLedgerFilters(prev => ({
+                    ...prev,
+                    accountId: e.target.value,
+                    page: 1,
+                  }))}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    marginTop: 6,
+                    padding: "9px 10px",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 7,
+                    background: "#fff",
+                  }}
+                >
+                  <option value="">All Accounts</option>
+                  {(activeAccounts || []).map(account => (
+                    <option key={account._id} value={account._id}>
+                      {account.accountName || account.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ fontSize: 12, color: "#475569", fontWeight: 600 }}>
+                Account Type
+                <select
+                  value={categoryExpenseLedgerFilters.accountType || ""}
+                  onChange={(e) => setCategoryExpenseLedgerFilters(prev => ({
+                    ...prev,
+                    accountType: e.target.value,
+                    page: 1,
+                  }))}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    marginTop: 6,
+                    padding: "9px 10px",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 7,
+                    background: "#fff",
+                  }}
+                >
+                  <option value="">All Types</option>
+                  <option value="CASH">CASH</option>
+                  <option value="BANK">BANK</option>
+                  <option value="BKASH">BKASH</option>
+                </select>
+              </label>
+            </div>
+
+            <div style={{
+              display: "flex",
+              gap: 9,
+              flexWrap: "wrap",
+              marginBottom: 18,
+            }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = { ...categoryExpenseLedgerFilters, page: 1 };
+                  setCategoryExpenseLedgerFilters(next);
+                  loadCategoryExpenseLedger(next, selectedExpenseCategory, categoryExpenseModalMode);
+                }}
+                style={{
+                  background: "#172554",
+                  color: "#fff",
+                  border: 0,
+                  borderRadius: 7,
+                  padding: "10px 17px",
+                  cursor: "pointer",
+                  fontWeight: 600,
+                }}
+              >
+                Apply Filters
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = {
+                    fromDate: "",
+                    toDate: "",
+                    accountId: "",
+                    accountType: "",
+                    search: "",
+                    minAmount: "",
+                    maxAmount: "",
+                    page: 1,
+                    limit: categoryExpenseModalMode === "statement" ? 500 : 20,
+                  };
+                  setCategoryExpenseLedgerFilters(next);
+                  loadCategoryExpenseLedger(next, selectedExpenseCategory, categoryExpenseModalMode);
+                }}
+                style={{
+                  background: "#e2e8f0",
+                  color: "#334155",
+                  border: 0,
+                  borderRadius: 7,
+                  padding: "10px 15px",
+                  cursor: "pointer",
+                }}
+              >
+                Clear Filters
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                style={{
+                  background: "#f97316",
+                  color: "#fff",
+                  border: 0,
+                  borderRadius: 7,
+                  padding: "10px 17px",
+                  cursor: "pointer",
+                  fontWeight: 600,
+                }}
+              >
+                Print
+              </button>
+            </div>
+
+            {categoryExpenseLedgerLoading ? (
+              <div style={{ padding: 35, textAlign: "center", color: "#64748b" }}>
+                Loading Category Expense Ledger...
+              </div>
+            ) : (
+              <>
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+                  gap: 12,
+                  marginBottom: 18,
+                }}>
+                  {[
+                    ["Opening Balance", categoryExpenseLedgerData?.summary?.openingBalance, "#475569"],
+                    ["Total Debit", categoryExpenseLedgerData?.summary?.totalDebit, "#dc2626"],
+                    ["Total Credit", categoryExpenseLedgerData?.summary?.totalCredit, "#16a34a"],
+                    ["Closing Balance", categoryExpenseLedgerData?.summary?.closingBalance, "#172554"],
+                  ].map(([label, amount, color]) => (
+                    <div key={label} style={{
+                      border: "1px solid #e2e8f0",
+                      borderRadius: 10,
+                      padding: 15,
+                      background: "#fff",
+                    }}>
+                      <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8 }}>
+                        {label}
+                      </div>
+                      <div style={{ fontSize: 20, fontWeight: 750, color }}>
+                        ৳{Number(amount || 0).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 9 }}>
+                  <table style={{
+                    width: "100%",
+                    minWidth: 1000,
+                    borderCollapse: "collapse",
+                    fontSize: 12,
+                  }}>
+                    <thead>
+                      <tr style={{ background: "#172554", color: "#fff" }}>
+                        {["Date", "Voucher", "Reference", "Account", "Type", "Description", "Debit", "Credit", "Running Balance"].map(title => (
+                          <th key={title} style={{
+                            padding: "12px 9px",
+                            textAlign: "left",
+                            whiteSpace: "nowrap",
+                          }}>
+                            {title}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(categoryExpenseLedgerData?.transactions || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={9} style={{ padding: 30, textAlign: "center", color: "#94a3b8" }}>
+                            No expense transactions found.
+                          </td>
+                        </tr>
+                      ) : (
+                        categoryExpenseLedgerData.transactions.map((item, index) => (
+                          <tr key={item._id || index} style={{
+                            borderBottom: "1px solid #e2e8f0",
+                            background: index % 2 ? "#f8fafc" : "#fff",
+                          }}>
+                            <td style={{ padding: 10, whiteSpace: "nowrap" }}>
+                              {item.expenseDate ? new Date(item.expenseDate).toLocaleDateString("en-GB") : "-"}
+                            </td>
+                            <td style={{ padding: 10 }}>{item.voucherNumber || "-"}</td>
+                            <td style={{ padding: 10 }}>{item.reference || "-"}</td>
+                            <td style={{ padding: 10 }}>{item.accountName || "-"}</td>
+                            <td style={{ padding: 10 }}>{item.accountType || "-"}</td>
+                            <td style={{ padding: 10, minWidth: 160 }}>{item.description || "-"}</td>
+                            <td style={{ padding: 10, textAlign: "right", color: "#dc2626", fontWeight: 600 }}>
+                              {Number(item.debit ?? item.amount ?? 0).toLocaleString("en-BD", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td style={{ padding: 10, textAlign: "right" }}>
+                              {Number(item.credit || 0).toLocaleString("en-BD", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td style={{ padding: 10, textAlign: "right", fontWeight: 700 }}>
+                              {Number(item.runningBalance || 0).toLocaleString("en-BD", { minimumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {categoryExpenseModalMode === "ledger" && (
+                  <div style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 10,
+                    marginTop: 16,
+                  }}>
+                    <span style={{ color: "#64748b", fontSize: 13 }}>
+                      Total Entries: {categoryExpenseLedgerData?.pagination?.total || 0}
+                      {" | "}Page {categoryExpenseLedgerData?.pagination?.page || 1}
+                      {" of "}{categoryExpenseLedgerData?.pagination?.totalPages || 1}
+                    </span>
+
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        type="button"
+                        disabled={(categoryExpenseLedgerData?.pagination?.page || 1) <= 1}
+                        onClick={() => {
+                          const next = {
+                            ...categoryExpenseLedgerFilters,
+                            page: Math.max(1, (categoryExpenseLedgerData?.pagination?.page || 1) - 1),
+                          };
+                          setCategoryExpenseLedgerFilters(next);
+                          loadCategoryExpenseLedger(next, selectedExpenseCategory, "ledger");
+                        }}
+                        style={{
+                          padding: "8px 14px",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: 7,
+                          cursor: "pointer",
+                          background: "#fff",
+                        }}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={(categoryExpenseLedgerData?.pagination?.page || 1) >= (categoryExpenseLedgerData?.pagination?.totalPages || 1)}
+                        onClick={() => {
+                          const next = {
+                            ...categoryExpenseLedgerFilters,
+                            page: (categoryExpenseLedgerData?.pagination?.page || 1) + 1,
+                          };
+                          setCategoryExpenseLedgerFilters(next);
+                          loadCategoryExpenseLedger(next, selectedExpenseCategory, "ledger");
+                        }}
+                        style={{
+                          padding: "8px 14px",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: 7,
+                          cursor: "pointer",
+                          background: "#fff",
+                        }}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}    </div>
   );
 }
 
@@ -37777,6 +38707,415 @@ function renderAccounts() {
 }
 
 
+
+function renderLoanList() {
+  const formatMoney = (amount) =>
+    Number(amount || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  async function openLoanReport(provider, mode) {
+    const today = new Date().toISOString().slice(0, 10);
+    const fromDate =
+      mode === "statement"
+        ? `${today.slice(0, 7)}-01`
+        : provider.openingBalanceDate
+          ? new Date(provider.openingBalanceDate).toISOString().slice(0, 10)
+          : "2000-01-01";
+
+    setLoanReportProvider(provider);
+    setLoanReportMode(mode);
+    setLoanListModalFromDate(fromDate);
+    setLoanListModalToDate(today);
+    setShowLoanReportModal(true);
+    setLoanListModalLoading(true);
+
+    try {
+      const response = await apiRequest(
+        `/loans/${provider._id}/statement?fromDate=${fromDate}&toDate=${today}`
+      );
+
+      const statement = response.data || {};
+
+      setLoanListModalSummary({
+        openingBalance: statement.openingBalance,
+        totalReceived: statement.totalReceived,
+        totalPrincipalRepaid: statement.totalPrincipalRepaid,
+        totalInterestPaid: statement.totalInterestPaid,
+        outstanding: statement.closingBalance,
+        closingBalance: statement.closingBalance,
+        totalTransactions: statement.totalTransactions,
+        fromDate: statement.fromDate,
+        toDate: statement.toDate,
+      });
+
+      setLoanReportTransactions(statement.transactions || []);
+    } catch (error) {
+      toast.error(error.message || "Loan report load failed");
+      setLoanReportTransactions([]);
+    } finally {
+      setLoanListModalLoading(false);
+    }
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
+      <div
+        className="panel"
+        style={{
+          padding: 22,
+          borderTop: "4px solid #172554",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2 style={{ margin: 0, color: "#172554" }}>
+              Loan List
+            </h2>
+            <p style={{ color: "#7b8494", margin: "6px 0 0" }}>
+              Loan provider-wise outstanding balance, ledger and statement
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={loadLoanList}
+            disabled={loanListLoading}
+            style={{
+              padding: "10px 18px",
+              border: "none",
+              borderRadius: 7,
+              background: "#172554",
+              color: "#fff",
+              cursor: "pointer",
+              fontWeight: 700,
+            }}
+          >
+            {loanListLoading ? "Loading..." : "↻ Refresh"}
+          </button>
+        </div>
+      </div>
+
+      <div className="panel" style={{ padding: 16 }}>
+        {loanListLoading ? (
+          <div style={{ padding: 35, textAlign: "center", color: "#64748b" }}>
+            Loading Loan List...
+          </div>
+        ) : loanListData.length === 0 ? (
+          <div style={{ padding: 35, textAlign: "center", color: "#64748b" }}>
+            No active loan provider found.
+          </div>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 850 }}>
+              <thead>
+                <tr style={{ background: "#f1f5f9" }}>
+                  {[
+                    "Provider Name",
+                    "Provider Type",
+                    "Total Transactions",
+                    "Outstanding Balance",
+                    "Action",
+                  ].map((heading) => (
+                    <th
+                      key={heading}
+                      style={{
+                        padding: "13px 12px",
+                        textAlign: "left",
+                        fontSize: 12,
+                        color: "#475569",
+                        borderBottom: "1px solid #e2e8f0",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody>
+                {loanListData.map((provider) => (
+                  <tr key={provider._id}>
+                    <td style={{ padding: 13, borderBottom: "1px solid #e2e8f0", fontWeight: 700 }}>
+                      {provider.providerName || "N/A"}
+                      {provider.mobile && (
+                        <div style={{ fontSize: 11, color: "#64748b", marginTop: 3 }}>
+                          {provider.mobile}
+                        </div>
+                      )}
+                    </td>
+
+                    <td style={{ padding: 13, borderBottom: "1px solid #e2e8f0" }}>
+                      {provider.providerType || "N/A"}
+                    </td>
+
+                    <td style={{ padding: 13, borderBottom: "1px solid #e2e8f0" }}>
+                      {Number(provider.totalTransactions || 0).toLocaleString("en-BD")}
+                    </td>
+
+                    <td style={{ padding: 13, borderBottom: "1px solid #e2e8f0", fontWeight: 800, color: "#172554", whiteSpace: "nowrap" }}>
+                      ৳ {formatMoney(provider.outstanding)}
+                    </td>
+
+                    <td style={{ padding: 13, borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => openLoanReport(provider, "ledger")}
+                        style={{
+                          padding: "8px 13px",
+                          border: "none",
+                          borderRadius: 6,
+                          background: "#2563eb",
+                          color: "#fff",
+                          cursor: "pointer",
+                          fontWeight: 600,
+                          marginRight: 7,
+                        }}
+                      >
+                        Ledger
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openLoanReport(provider, "statement")}
+                        style={{
+                          padding: "8px 13px",
+                          border: "none",
+                          borderRadius: 6,
+                          background: "#f47b20",
+                          color: "#fff",
+                          cursor: "pointer",
+                          fontWeight: 600,
+                        }}
+                      >
+                        Statement
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+function renderAccountList() {
+  const today = new Date().toISOString().slice(0, 10);
+
+  async function openAccountReport(account, mode) {
+    const accountId = String(account._id);
+    const openingDate = account.openingBalanceDate
+      ? new Date(account.openingBalanceDate).toISOString().slice(0, 10)
+      : "2000-01-01";
+
+    const fromDate =
+      mode === "ledger"
+        ? openingDate
+        : `${today.slice(0, 7)}-01`;
+
+    const filters = {
+      accountId,
+      fromDate,
+      toDate: today,
+    };
+
+    try {
+      setAccountStatementLoading(true);
+      setAccountStatementData(null);
+
+      const params = new URLSearchParams(filters);
+      const response = await apiRequest(
+        `/accounts/statement?${params.toString()}`
+      );
+
+      setAccountStatementFilters(filters);
+      setAccountStatementData(response.data || null);
+      setAccountReportMode(mode);
+      setShowAccountReportModal(true);
+    } catch (error) {
+      toast.error(error.message || "Account Statement load failed");
+    } finally {
+      setAccountStatementLoading(false);
+    }
+  }
+
+  const accountTypeLabel = (type) => {
+    const value = String(type || "OTHER").toUpperCase();
+
+    const labels = {
+      CASH: "Cash",
+      BANK: "Bank",
+      BKASH: "bKash",
+      NAGAD: "Nagad",
+      ROCKET: "Rocket",
+      MOBILE_BANKING: "Mobile Banking",
+      OTHER: "Other",
+    };
+
+    return labels[value] || value.replace(/_/g, " ");
+  };
+
+  const amountFormat = (value) =>
+    Number(value || 0).toLocaleString("en-BD", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const actionButtonStyle = {
+    border: "none",
+    borderRadius: 6,
+    padding: "8px 13px",
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: "pointer",
+  };
+
+  return (
+    <div className="panel" style={{ padding: 16, background: "#f8fafc" }}>
+      <div style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: 12,
+        marginBottom: 18,
+      }}>
+        <div>
+          <h2 style={{ margin: 0, color: "#172554", fontSize: 21 }}>
+            Account List
+          </h2>
+          <p style={{ margin: "5px 0 0", color: "#64748b", fontSize: 12 }}>
+            Account-wise balance, ledger and statement
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadAccounts}
+          disabled={accountLoading}
+          style={{
+            ...actionButtonStyle,
+            background: "#172554",
+            padding: "10px 16px",
+          }}
+        >
+          {accountLoading ? "Loading..." : "Refresh"}
+        </button>
+      </div>
+
+      <div style={{
+        background: "#fff",
+        border: "1px solid #e2e8f0",
+        borderRadius: 9,
+        overflowX: "auto",
+      }}>
+        {accountLoading ? (
+          <div style={{ padding: 30, textAlign: "center", color: "#64748b" }}>
+            Loading Accounts...
+          </div>
+        ) : accounts.length === 0 ? (
+          <div style={{ padding: 30, textAlign: "center", color: "#64748b" }}>
+            No Account Found
+          </div>
+        ) : (
+          <table style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            minWidth: 760,
+          }}>
+            <thead>
+              <tr style={{ background: "#172554", color: "#fff" }}>
+                {["Account Name", "Account Type", "Total Count", "Current Balance", "Action"].map((heading) => (
+                  <th
+                    key={heading}
+                    style={{
+                      padding: "13px 12px",
+                      textAlign: "left",
+                      fontSize: 12,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {heading}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody>
+              {accounts.map((account) => (
+                <tr key={account._id} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <td style={{ padding: 12, fontWeight: 700, color: "#172554" }}>
+                    {account.accountName || account.name || account.bankName || "Account"}
+                  </td>
+
+                  <td style={{ padding: 12, color: "#475569", fontSize: 13 }}>
+                    {accountTypeLabel(account.accountType)}
+                  </td>
+
+                  <td style={{ padding: 12, color: "#334155", fontSize: 13 }}>
+                    {Number(account.totalCount || 0).toLocaleString("en-BD")}
+                  </td>
+
+                  <td style={{
+                    padding: 12,
+                    fontWeight: 700,
+                    color: Number(account.currentBalance || 0) < 0 ? "#dc2626" : "#15803d",
+                    whiteSpace: "nowrap",
+                  }}>
+                    ৳ {amountFormat(account.currentBalance)}
+                  </td>
+
+                  <td style={{ padding: 12 }}>
+                    <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        disabled={accountStatementLoading}
+                        onClick={() => openAccountReport(account, "ledger")}
+                        style={{
+                          ...actionButtonStyle,
+                          background: "#2563eb",
+                          opacity: accountStatementLoading ? 0.6 : 1,
+                        }}
+                      >
+                        Ledger
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={accountStatementLoading}
+                        onClick={() => openAccountReport(account, "statement")}
+                        style={{
+                          ...actionButtonStyle,
+                          background: "#f47b20",
+                          opacity: accountStatementLoading ? 0.6 : 1,
+                        }}
+                      >
+                        Statement
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function renderActivityLog() {
   const metadata = selectedActivity?.metadata || {};
@@ -44700,6 +46039,7 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
   <MokamChallanInvoice apiRequest={apiRequest} />
 )}
 {activePage === "Add Account" && renderAccounts()}
+{activePage === "Account List" && renderAccountList()}
 {activePage === "New Expense Entry" && renderNewExpenseEntry()}
 {activePage === "Expense Categories" && renderExpenseCategories()}
 {activePage === "Expense History & Search" && renderExpenseHistory()}
@@ -44710,6 +46050,7 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 {activePage === "Cash Book Report" && renderDailyCashBook()}
 {activePage === "Daily Account Closing" && renderDailyAccountClosing()}
 {activePage === "Account Statement & Reports" && renderAccountStatement()}
+{activePage === "Loan List" && renderLoanList()}
 {activePage === "Loan Providers" && renderLoanProviders()}
 {activePage === "Loan Received" && renderLoanReceived()}
 {activePage === "Loan Repayment" && renderLoanRepayment()}
@@ -44878,6 +46219,8 @@ activePage === "Customer Due Summary") &&
 renderCustomerPaymentModal()}
 {showSupplierLedger && renderSupplierLedgerModal()}
 {showCustomerLedger && renderCustomerLedgerModal()}
+{showLoanReportModal && renderLoanReportModal()}
+{showAccountReportModal && renderAccountReportModal()}
 {showPaymentEdit && renderPaymentEditModal()}
 {showPaymentVoid && renderPaymentVoidModal()}
 {showCustomerPaymentEdit &&

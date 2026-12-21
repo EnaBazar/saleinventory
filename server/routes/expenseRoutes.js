@@ -653,6 +653,264 @@ router.get("/date-wise-report", requirePermission("expenses", "reports"), async 
 
 
 // ==========================================
+// ========================================
+// CATEGORY EXPENSE LEDGER & STATEMENT
+// GET /api/expenses/category-ledger
+// ========================================
+
+router.get("/category-ledger", requirePermission("expenses", "reports"), async (req, res) => {
+  try {
+    const {
+      categoryId,
+      fromDate,
+      toDate,
+      accountId,
+      accountType,
+      search,
+      minAmount,
+      maxAmount,
+      page = 1,
+      limit = 20,
+    } = req.query;
+
+    if (!categoryId || !mongoose.Types.ObjectId.isValid(categoryId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid category ID is required",
+      });
+    }
+
+    const categoryObjectId = new mongoose.Types.ObjectId(categoryId);
+
+    const baseMatch = {
+      categoryId: categoryObjectId,
+    };
+
+    if (accountId) {
+      if (!mongoose.Types.ObjectId.isValid(accountId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account ID",
+        });
+      }
+
+      baseMatch.accountId = new mongoose.Types.ObjectId(accountId);
+    }
+
+    if (accountType) {
+      const allowedTypes = ["CASH", "BANK", "BKASH"];
+
+      if (!allowedTypes.includes(accountType.toUpperCase())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid account type",
+        });
+      }
+
+      baseMatch.accountType = accountType.toUpperCase();
+    }
+
+    let startDate = null;
+    let endDate = null;
+
+    if (fromDate) {
+      startDate = new Date(fromDate);
+
+      if (Number.isNaN(startDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid start date",
+        });
+      }
+
+      startDate.setHours(0, 0, 0, 0);
+    }
+
+    if (toDate) {
+      endDate = new Date(toDate);
+
+      if (Number.isNaN(endDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid end date",
+        });
+      }
+
+      endDate.setHours(23, 59, 59, 999);
+    }
+
+    if (startDate && endDate && startDate > endDate) {
+      return res.status(400).json({
+        success: false,
+        message: "Start date cannot be after end date",
+      });
+    }
+
+    const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+    const pageLimit = Math.min(500, Math.max(1, parseInt(limit, 10) || 20));
+
+    const openingMatch = { ...baseMatch };
+
+    if (startDate) {
+      openingMatch.expenseDate = { $lt: startDate };
+    }
+
+    const periodMatch = { ...baseMatch };
+
+    if (startDate || endDate) {
+      periodMatch.expenseDate = {};
+
+      if (startDate) {
+        periodMatch.expenseDate.$gte = startDate;
+      }
+
+      if (endDate) {
+        periodMatch.expenseDate.$lte = endDate;
+      }
+    }
+
+    // Search and amount filters apply only to period transactions.
+    const transactionMatch = { ...periodMatch };
+
+    if (search && search.trim()) {
+      const safeSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(safeSearch, "i");
+
+      transactionMatch.$or = [
+        { voucherNumber: searchRegex },
+        { reference: searchRegex },
+        { description: searchRegex },
+        { accountName: searchRegex },
+      ];
+    }
+
+    if (minAmount !== undefined && minAmount !== "") {
+      const min = Number(minAmount);
+
+      if (!Number.isFinite(min) || min < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid minimum amount",
+        });
+      }
+
+      transactionMatch.amount = {
+        ...(transactionMatch.amount || {}),
+        $gte: min,
+      };
+    }
+
+    if (maxAmount !== undefined && maxAmount !== "") {
+      const max = Number(maxAmount);
+
+      if (!Number.isFinite(max) || max < 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid maximum amount",
+        });
+      }
+
+      transactionMatch.amount = {
+        ...(transactionMatch.amount || {}),
+        $lte: max,
+      };
+    }
+
+    if (
+      transactionMatch.amount?.$gte !== undefined &&
+      transactionMatch.amount?.$lte !== undefined &&
+      transactionMatch.amount.$gte > transactionMatch.amount.$lte
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Minimum amount cannot exceed maximum amount",
+      });
+    }
+
+    const openingResult = startDate
+      ? await Expense.aggregate([
+          { $match: openingMatch },
+          {
+            $group: {
+              _id: null,
+              categoryName: { $first: "$categoryName" },
+              total: { $sum: "$amount" },
+              entries: { $sum: 1 },
+            },
+          },
+        ])
+      : [];
+
+    const openingBalance = openingResult[0]?.total || 0;
+    const openingEntries = openingResult[0]?.entries || 0;
+
+    const transactions = await Expense.find(transactionMatch)
+      .sort({ expenseDate: 1, createdAt: 1, _id: 1 })
+      .lean();
+
+    const totalDebit = transactions.reduce(
+      (sum, item) => sum + Number(item.amount || 0),
+      0
+    );
+
+    const totalEntries = transactions.length;
+    const closingBalance = openingBalance + totalDebit;
+
+    let runningBalance = openingBalance;
+
+    const transactionsWithBalance = transactions.map((item) => {
+      runningBalance += Number(item.amount || 0);
+
+      return {
+        ...item,
+        debit: Number(item.amount || 0),
+        credit: 0,
+        runningBalance,
+      };
+    });
+
+    const startIndex = (pageNumber - 1) * pageLimit;
+    const paginatedTransactions = transactionsWithBalance.slice(
+      startIndex,
+      startIndex + pageLimit
+    );
+
+    return res.status(200).json({
+      success: true,
+      categoryId,
+      categoryName:
+        transactions[0]?.categoryName ||
+        openingResult[0]?.categoryName ||
+        "",
+      summary: {
+        openingBalance,
+        openingEntries,
+        totalDebit,
+        totalCredit: 0,
+        closingBalance,
+        totalEntries,
+      },
+      transactions: paginatedTransactions,
+      pagination: {
+        page: pageNumber,
+        limit: pageLimit,
+        total: totalEntries,
+        totalPages: Math.ceil(totalEntries / pageLimit),
+      },
+    });
+  } catch (error) {
+    console.error("CATEGORY EXPENSE LEDGER ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to load category expense ledger",
+    });
+  }
+});
+
+
+
+// ========================================
 // CATEGORY-WISE EXPENSE REPORT
 // GET /expenses/category-wise-report
 // ==========================================
