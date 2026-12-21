@@ -463,9 +463,23 @@ useEffect(() => {
     }
   };
 
+  let lastActivityPingAt = 0;
+
   const resetIdleTimer = () => {
     clearTimeout(idleTimer);
     idleTimer = setTimeout(logoutForInactivity, 5 * 60 * 1000);
+
+    const now = Date.now();
+
+    if (now - lastActivityPingAt >= 60 * 1000) {
+      lastActivityPingAt = now;
+
+      apiRequest("/auth/activity", {
+        method: "POST",
+      }).catch((error) => {
+        console.warn("Session Activity Update:", error.message);
+      });
+    }
   };
 
   const activityEvents = [
@@ -1267,6 +1281,12 @@ const isAdminRole = ["ADMIN", "SUPER_ADMIN"].includes(String(adminUser?.role || 
 
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  useEffect(() => {
+    if (activePage === "Supplier Payment") {
+      loadSuppliers();
+    }
+  }, [activePage]);
+
 
   // COMMISSION MANAGEMENT STATES
 const [commissionLots, setCommissionLots] = useState([]);
@@ -9337,12 +9357,13 @@ function renderSupplierPaymentModal() {
 
   return (
    
-<div style={modalOverlayStyle}>
+<div style={activePage === "Supplier Payment" ? { width: "100%", padding: 24, boxSizing: "border-box" } : modalOverlayStyle}>
   <div
     style={{
       ...modalStyle,
-      width: "95%",
-      maxWidth: 600,
+      width: activePage === "Supplier Payment" ? "100%" : "95%",
+      maxWidth: activePage === "Supplier Payment" ? 1100 : 600,
+      margin: activePage === "Supplier Payment" ? "0 auto" : undefined,
       padding: 0,
       borderRadius: 18,
       overflow: "hidden",
@@ -9415,6 +9436,52 @@ function renderSupplierPaymentModal() {
           background: "#f8fafc",
         }}
       >
+        {/* SUPPLIER SELECTOR */}
+        {activePage === "Supplier Payment" && (
+          <div style={{
+            marginBottom: 18,
+            padding: 18,
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 14
+          }}>
+            <label style={{
+              display: "block",
+              fontSize: 14,
+              fontWeight: 700,
+              color: "#334155",
+              marginBottom: 9
+            }}>
+              Select Supplier
+            </label>
+
+            <select
+              value={paymentSupplier?._id || ""}
+              onChange={(e) => {
+                const selected = suppliers.find(
+                  (s) => String(s._id) === String(e.target.value)
+                );
+                if (selected) {
+                  openSupplierPayment(selected);
+                } else {
+                  setPaymentSupplier(null);
+                }
+              }}
+              style={{
+                ...paymentInputStyle,
+                minHeight: 48,
+                background: "#fff"
+              }}
+            >
+              <option value="">-- Select Supplier --</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier._id} value={supplier._id}>
+                  {supplier.supplierName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {/* SUPPLIER INFORMATION */}
         <div
           style={{
@@ -44655,6 +44722,7 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
 {activePage === "Customer Due Summary" &&
 renderCustomerDueSummary()}
 {activePage === "Supplier Due Summary" && renderSupplierDueSummary()}
+{activePage === "Supplier Payment" && renderSupplierPaymentModal()}
 {activePage === "Supplier Report" && renderAllSupplierReport()}
 {activePage === "All Customer Report" && renderAllCustomerReport()}
 {activePage === "Categories" && renderCategories()}
@@ -44803,7 +44871,7 @@ renderCustomerDueSummary()}
 {showForm && activePage === "Products" && renderProductModal()}   
 {showForm && activePage === "Supplier List" && renderSupplierModal()}
 {showCustomerForm && renderCustomerModal()}
-{showPaymentForm && renderSupplierPaymentModal()}
+{showPaymentForm && activePage !== "Supplier Payment" && renderSupplierPaymentModal()}
 {showCustomerPaymentForm &&
 (activePage === "Customer List" ||
 activePage === "Customer Due Summary") &&
