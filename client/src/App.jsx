@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Fragment, useEffect, useState, useRef } from "react";
 
 
@@ -1297,6 +1297,9 @@ const isAdminRole = ["ADMIN", "SUPER_ADMIN"].includes(String(adminUser?.role || 
 
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [supplierNameFilter, setSupplierNameFilter] = useState("");
+  const [supplierAddressFilter, setSupplierAddressFilter] = useState("");
+  const [supplierMobileFilter, setSupplierMobileFilter] = useState("");
   useEffect(() => {
     if (activePage === "Supplier Payment") {
       loadSuppliers();
@@ -1373,7 +1376,9 @@ const [customerForm, setCustomerForm] = useState({
   openingBalance: "0",
   notes: "",
 });
-
+const [customerNameFilter, setCustomerNameFilter] = useState("");
+const [customerAddressFilter, setCustomerAddressFilter] = useState("");
+const [customerMobileFilter, setCustomerMobileFilter] = useState("");
 // Customer Due Summary
 const [dueSummaryCustomers, setDueSummaryCustomers] = useState([]);
 const [dueSummaryLoading, setDueSummaryLoading] = useState(false);
@@ -15548,17 +15553,17 @@ async function deactivateCustomer(customer) {
       .includes(searchText.toLowerCase())
   );
 
-  const filteredSuppliers = suppliers.filter((item) =>
-    `${item.supplierName} ${item.companyName} ${item.mobile}`
-      .toLowerCase()
-      .includes(searchText.toLowerCase())
-  );
+  const filteredSuppliers = suppliers.filter((item) => {
+  const name = `${item.supplierName || ""} ${item.companyName || ""}`.toLowerCase();
+  const address = String(item.address || "").toLowerCase();
+  const mobile = String(item.mobile || "").toLowerCase();
 
-const filteredCustomers = customers.filter((item) =>
-  `${item.customerName || ""} ${item.companyName || ""} ${item.mobile || ""}`
-    .toLowerCase()
-    .includes(customerSearch.toLowerCase())
-);
+  return (
+    name.includes(supplierNameFilter.trim().toLowerCase()) &&
+    address.includes(supplierAddressFilter.trim().toLowerCase()) &&
+    mobile.includes(supplierMobileFilter.trim().toLowerCase())
+  );
+});
 
   const pageDescription = {
     Dashboard: "Welcome back! Here's what's happening today.",
@@ -41912,7 +41917,164 @@ function renderSuppliers() {
         </div>
       </div>
 
-      {/* SEARCH AND TABLE INFO */}
+      {/* SUPPLIER FILTERS */}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 10,
+          marginBottom: 14,
+          padding: 14,
+          background: "#ffffff",
+          border: "1px solid #e2e8f0",
+          borderRadius: 12,
+        }}
+      >
+        <input
+          style={{ ...inputStyle, flex: "1 1 190px", minWidth: 150, margin: 0, height: 42, boxSizing: "border-box" }}
+          placeholder="Search supplier name..."
+          value={supplierNameFilter}
+          onChange={(e) => setSupplierNameFilter(e.target.value)}
+        />
+
+        <input
+          style={{ ...inputStyle, flex: "1 1 190px", minWidth: 150, margin: 0, height: 42, boxSizing: "border-box" }}
+          placeholder="Search address..."
+          value={supplierAddressFilter}
+          onChange={(e) => setSupplierAddressFilter(e.target.value)}
+        />
+
+        <input
+          style={{ ...inputStyle, flex: "1 1 170px", minWidth: 140, margin: 0, height: 42, boxSizing: "border-box" }}
+          placeholder="Search mobile..."
+          value={supplierMobileFilter}
+          onChange={(e) => setSupplierMobileFilter(e.target.value)}
+        />
+
+        <button
+          type="button"
+          onClick={() => {
+            setSupplierNameFilter("");
+            setSupplierAddressFilter("");
+            setSupplierMobileFilter("");
+          }}
+          style={{
+            minHeight: 42,
+            padding: "9px 15px",
+            borderRadius: 8,
+            border: "1px solid #dbe3ee",
+            background: "#f8fafc",
+            color: "#334155",
+            fontWeight: 650,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Clear Filters
+        </button>
+
+        <button
+          type="button"
+          onClick={async () => {
+            const escapeHtml = (value) =>
+              String(value ?? "").replace(/[&<>"']/g, (char) => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[char]);
+
+            const rows = activeSupplierList.map((s, index) => `
+              <tr>
+                <td>${index + 1}</td>
+                <td>${escapeHtml(s.supplierName)}</td>
+                <td>${escapeHtml(s.mobile || "-")}</td>
+                <td>${escapeHtml(s.address || "-")}</td>
+                <td>${escapeHtml(s.contactPerson || "-")}</td>
+                <td class="number">${Number(s.openingBalance || 0).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td class="number">${Number(s.currentBalance || 0).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            `).join("");
+
+            const totalDue = activeSupplierList.reduce(
+              (sum, s) => sum + Math.max(Number(s.currentBalance || 0), 0),
+              0
+            );
+
+            const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Supplier List</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 25px; color: #172554; }
+  h2 { margin: 0 0 5px; text-align: center; }
+  .subtitle { text-align: center; color: #64748b; margin-bottom: 22px; }
+  .summary { display: flex; gap: 20px; margin-bottom: 20px; }
+  .summary div { flex: 1; border: 1px solid #ddd; padding: 12px; border-radius: 7px; }
+  .summary strong { display: block; margin-top: 6px; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { border: 1px solid #dbe3ee; padding: 8px; text-align: left; }
+  th { background: #172554; color: white; }
+  .number { text-align: right; white-space: nowrap; }
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+<h2>MAKKAH TRADERS</h2>
+<div class="subtitle">Supplier List Report</div>
+<div class="summary">
+  <div>Total Suppliers<strong>${activeSupplierList.length}</strong></div>
+  <div>Total Supplier Due<strong>৳ ${totalDue.toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+  <div>Zero Due Suppliers<strong>${zeroDueSuppliers}</strong></div>
+</div>
+<table>
+<thead>
+<tr>
+  <th>SL</th><th>Supplier Name</th><th>Mobile</th><th>Address</th>
+  <th>Contact Person</th><th>Opening Balance</th><th>Current Balance</th>
+</tr>
+</thead>
+<tbody>
+${rows || '<tr><td colspan="7" style="text-align:center">No suppliers found</td></tr>'}
+</tbody>
+</table>
+</body>
+</html>`;
+
+            if (window.electronPrint?.previewHtml) {
+              await window.electronPrint.previewHtml(html);
+            } else {
+              const printWindow = window.open("", "_blank");
+              if (!printWindow) {
+                alert("Print Preview খুলতে Popup Allow করুন।");
+                return;
+              }
+              printWindow.document.open();
+              printWindow.document.write(html);
+              printWindow.document.close();
+              printWindow.focus();
+              printWindow.print();
+            }
+          }}
+          style={{
+            minHeight: 42,
+            padding: "9px 15px",
+            borderRadius: 8,
+            border: "1px solid #172554",
+            background: "#172554",
+            color: "#ffffff",
+            fontWeight: 650,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Print Preview
+        </button>
+      </div>
+
       <div
         style={{
           display: "flex",
@@ -41923,49 +42085,10 @@ function renderSuppliers() {
           marginBottom: 14,
         }}
       >
-        <div
-          style={{
-            position: "relative",
-            width: "100%",
-            maxWidth: 430,
-          }}
-        >
-          <input
-            style={{
-              ...inputStyle,
-              width: "100%",
-              height: 43,
-              boxSizing: "border-box",
-              paddingLeft: 13,
-              paddingRight: 13,
-              margin: 0,
-              borderRadius: 9,
-              border: "1px solid #dbe3ee",
-              background: "#ffffff",
-              outlineColor: "#f47b20",
-              fontSize: 13,
-            }}
-            placeholder="Search supplier name, mobile or address..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-        </div>
-
-        <div
-          style={{
-            color: "#64748b",
-            fontSize: 12,
-            fontWeight: 600,
-            background: "#ffffff",
-            border: "1px solid #e2e8f0",
-            borderRadius: 8,
-            padding: "9px 12px",
-          }}
-        >
+        <div style={{ color: "#64748b", fontSize: 12, fontWeight: 600 }}>
           Showing {activeSupplierList.length.toLocaleString("en-BD")} suppliers
         </div>
       </div>
-
       {/* SUPPLIER TABLE */}
       {loading ? (
         <div
@@ -42268,18 +42391,6 @@ function renderCustomers() {
     (c) => c.isActive !== false
   );
 
-  const totalCustomerDue = activeCustomerList.reduce(
-    (total, c) => {
-      const balance = Number(c.currentBalance || 0);
-      return total + (balance > 0 ? balance : 0);
-    },
-    0
-  );
-
-  const zeroDueCustomers = activeCustomerList.filter(
-    (c) => Number(c.currentBalance || 0) === 0
-  ).length;
-
   const formatMoney = (value) =>
     Number(value || 0).toLocaleString("en-BD", {
       minimumFractionDigits: 2,
@@ -42321,9 +42432,136 @@ function renderCustomers() {
     marginRight: 5,
   };
 
-  const visibleCustomers = filteredCustomers.filter(
-    (c) => c.isActive !== false
-  );
+  const normalizeSearch = (value) =>
+    String(value || "").trim().toLowerCase();
+
+  const visibleCustomers = activeCustomerList.filter((c) => {
+    const nameMatch = normalizeSearch(c.customerName).includes(
+      normalizeSearch(customerNameFilter)
+    );
+    const addressMatch = normalizeSearch(c.address).includes(
+      normalizeSearch(customerAddressFilter)
+    );
+    const mobileMatch = normalizeSearch(c.mobile).includes(
+      normalizeSearch(customerMobileFilter)
+    );
+
+    return nameMatch && addressMatch && mobileMatch;
+  });
+
+  // These three summary values always follow the current search results.
+  const totalCustomerCount = visibleCustomers.length;
+
+  const totalCustomerDue = visibleCustomers.reduce((total, c) => {
+    const balance = Number(c.currentBalance || 0);
+    return total + (balance > 0 ? balance : 0);
+  }, 0);
+
+  const zeroDueCustomers = visibleCustomers.filter(
+    (c) => Number(c.currentBalance || 0) === 0
+  ).length;
+
+  const escapePrintHtml = (value) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+
+  const handleCustomerListPrintPreview = async () => {
+    if (!visibleCustomers.length) {
+      toast.error("No customers available to print");
+      return;
+    }
+
+    const printMoney = (value) =>
+      Number(value || 0).toLocaleString("en-BD", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+
+    const rows = visibleCustomers
+      .map(
+        (c, index) => `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${escapePrintHtml(c.customerName || "-")}</td>
+            <td>${escapePrintHtml(c.mobile || "-")}</td>
+            <td>${escapePrintHtml(c.address || "-")}</td>
+            <td>${escapePrintHtml(c.contactPerson || "-")}</td>
+            <td>${escapePrintHtml(c.customerType || "REGULAR")}</td>
+            <td class="number">${printMoney(c.openingBalance)}</td>
+            <td class="number">${printMoney(c.currentBalance)}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer List</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font-family: Arial, sans-serif; color: #172554; }
+  .heading { text-align: center; margin-bottom: 18px; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .sub { color: #64748b; font-size: 11px; }
+  .meta { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; font-size: 11px; color: #334155; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  th { background: #172554; color: #fff; text-align: left; }
+  th, td { border: 1px solid #cbd5e1; padding: 7px 6px; vertical-align: top; }
+  td.number { text-align: right; white-space: nowrap; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  @page { size: A4 landscape; margin: 10mm; }
+</style>
+</head>
+<body>
+  <div class="heading">
+    <h1>MAKKAH TRADERS</h1>
+    <div class="sub">CUSTOMER LIST</div>
+  </div>
+  <div class="meta">
+    <span>Customers: ${visibleCustomers.length}</span>
+    <span>Generated: ${new Date().toLocaleString("en-GB")}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>SL</th><th>Customer Name</th><th>Mobile</th><th>Address</th>
+        <th>Contact Person</th><th>Type</th><th>Opening Balance</th><th>Current Balance</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+</body>
+</html>`;
+
+    try {
+      if (window.electronPrint?.previewHtml) {
+        await window.electronPrint.previewHtml(html);
+        return;
+      }
+
+      const previewWindow = window.open("", "_blank");
+      if (!previewWindow) {
+        toast.error("Please allow pop-ups to open Print Preview");
+        return;
+      }
+
+      previewWindow.document.open();
+      previewWindow.document.write(html);
+      previewWindow.document.close();
+      previewWindow.focus();
+      previewWindow.onload = () => previewWindow.print();
+    } catch (error) {
+      console.error("Customer List Print Preview Error:", error);
+      toast.error("Customer List Print Preview could not be opened");
+    }
+  };
 
   return (
     <div
@@ -42491,7 +42729,7 @@ function renderCustomers() {
                 lineHeight: 1.2,
               }}
             >
-              {activeCustomerList.length.toLocaleString("en-BD")}
+              {totalCustomerCount.toLocaleString("en-BD")}
             </h2>
           </div>
         </div>
@@ -42568,26 +42806,27 @@ function renderCustomers() {
         </div>
       </div>
 
-      {/* SEARCH AND TABLE INFO */}
+      {/* CUSTOMER FILTERS AND PRINT PREVIEW */}
       <div
         style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
           gap: 12,
+          alignItems: "end",
           marginBottom: 14,
         }}
       >
-        <div style={{ position: "relative", width: "100%", maxWidth: 430 }}>
+        <label style={{ display: "block", minWidth: 0 }}>
+          <span style={{ display: "block", marginBottom: 6, color: "#475569", fontSize: 12, fontWeight: 700 }}>
+            Customer Name
+          </span>
           <input
             style={{
               ...inputStyle,
               width: "100%",
-              height: 43,
+              height: 42,
               boxSizing: "border-box",
-              paddingLeft: 13,
-              paddingRight: 13,
+              padding: "0 12px",
               margin: 0,
               borderRadius: 9,
               border: "1px solid #dbe3ee",
@@ -42595,14 +42834,100 @@ function renderCustomers() {
               outlineColor: "#f47b20",
               fontSize: 13,
             }}
-            placeholder="Search customer name, mobile or address..."
-            value={customerSearch}
-            onChange={(e) => setCustomerSearch(e.target.value)}
+            placeholder="Type customer name..."
+            value={customerNameFilter}
+            onChange={(e) => setCustomerNameFilter(e.target.value)}
           />
+        </label>
+
+        <label style={{ display: "block", minWidth: 0 }}>
+          <span style={{ display: "block", marginBottom: 6, color: "#475569", fontSize: 12, fontWeight: 700 }}>
+            Address
+          </span>
+          <input
+            style={{
+              ...inputStyle,
+              width: "100%",
+              height: 42,
+              boxSizing: "border-box",
+              padding: "0 12px",
+              margin: 0,
+              borderRadius: 9,
+              border: "1px solid #dbe3ee",
+              background: "#ffffff",
+              outlineColor: "#f47b20",
+              fontSize: 13,
+            }}
+            placeholder="Type address..."
+            value={customerAddressFilter}
+            onChange={(e) => setCustomerAddressFilter(e.target.value)}
+          />
+        </label>
+
+        <label style={{ display: "block", minWidth: 0 }}>
+          <span style={{ display: "block", marginBottom: 6, color: "#475569", fontSize: 12, fontWeight: 700 }}>
+            Mobile Number
+          </span>
+          <input
+            style={{
+              ...inputStyle,
+              width: "100%",
+              height: 42,
+              boxSizing: "border-box",
+              padding: "0 12px",
+              margin: 0,
+              borderRadius: 9,
+              border: "1px solid #dbe3ee",
+              background: "#ffffff",
+              outlineColor: "#f47b20",
+              fontSize: 13,
+            }}
+            placeholder="Type mobile number..."
+            value={customerMobileFilter}
+            onChange={(e) => setCustomerMobileFilter(e.target.value)}
+          />
+        </label>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            onClick={() => {
+              setCustomerNameFilter("");
+              setCustomerAddressFilter("");
+              setCustomerMobileFilter("");
+            }}
+            className="secondary-button"
+            style={{ minHeight: 42, padding: "9px 13px", borderRadius: 9 }}
+          >
+            Clear Filters
+          </button>
+          <button
+            type="button"
+            onClick={handleCustomerListPrintPreview}
+            disabled={customerLoading || visibleCustomers.length === 0}
+            className="primary-button"
+            style={{
+              minHeight: 42,
+              padding: "9px 14px",
+              borderRadius: 9,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
+              background: "#172554",
+              border: "1px solid #172554",
+              color: "#fff",
+              opacity: customerLoading || visibleCustomers.length === 0 ? 0.55 : 1,
+            }}
+          >
+            <Printer size={16} />
+            Print Preview
+          </button>
         </div>
 
         <div
           style={{
+            gridColumn: "1 / -1",
             color: "#64748b",
             fontSize: 12,
             fontWeight: 600,
@@ -42612,7 +42937,7 @@ function renderCustomers() {
             padding: "9px 12px",
           }}
         >
-          Showing {visibleCustomers.length.toLocaleString("en-BD")} customers
+          Showing {visibleCustomers.length.toLocaleString("en-BD")} of {activeCustomerList.length.toLocaleString("en-BD")} customers
         </div>
       </div>
 
@@ -42919,6 +43244,8 @@ function renderCustomers() {
     </div>
   );
 }
+
+
 
 // ========================================
 // CUSTOMER DUE SUMMARY
@@ -44072,8 +44399,6 @@ const productNameSuggestions = [
   );
 }
 
-
-
 function normalizeSupplierName(value) {
   return String(value || "")
     .trim()
@@ -44114,9 +44439,6 @@ function findDuplicateSupplier(field, value) {
     return false;
   });
 }
-
-
-
 
 function renderSupplierModal() {
   const normalizeSupplierText = (value) =>
@@ -44939,6 +45261,7 @@ const hasCustomerDuplicate = Boolean(
                   }
                 >
                   <option value="REGULAR">Regular</option>
+                                    <option value="EREGULAR">Regular</option>
                   <option value="WHOLESALE">Wholesale</option>
                   <option value="RETAIL">Retail</option>
                 </select>
