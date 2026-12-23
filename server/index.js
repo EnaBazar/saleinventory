@@ -27,6 +27,7 @@ import loanStatementRoutes from "./routes/loanStatementRoutes.js";
 import expenseCategoryRoutes from "./routes/expenseCategoryRoutes.js";
 import expenseRoutes from "./routes/expenseRoutes.js";
 import financialSummaryRoutes from "./routes/financialSummaryRoutes.js";
+import dashboardRoutes from "./routes/dashboardRoutes.js";
 import ownerCapitalRoutes from "./routes/ownerCapitalRoutes.js";
 import mokamPurchaseRoutes from "./routes/mokam/mokamPurchaseRoutes.js";
 import mokamChalanRoutes from "./routes/mokam/mokamChalanRoutes.js";
@@ -89,6 +90,7 @@ app.use(
   requirePermission("dailyCashBook"),
   financialSummaryRoutes
 );
+app.use("/api/dashboard", requireAdmin, dashboardRoutes);
 app.use("/api/mokam-purchase", requireAdmin, requirePermission("mokamPurchase"), mokamPurchaseRoutes);
 app.use("/api/owner-capital", requireAdmin, requirePermission("accounts"), ownerCapitalRoutes);
 // Accounting Routes
@@ -155,4 +157,5 @@ try {
   console.log("======================================");
   process.exit(1);
 }
+
 

@@ -1,4 +1,4 @@
-﻿
+
 import express from "express";
 import requirePermission from "../middleware/requirePermission.js";
 import mongoose from "mongoose";
@@ -894,7 +894,7 @@ const sale = new Sale({
 // ========================================
 
 
-router.get("/dashboard/summary", requirePermission("sales", "view"), async (req, res) => {
+export async function getSalesDashboardSummary(req, res) {
   try {
     const { period = "7", from, to } = req.query;
 
@@ -1786,7 +1786,9 @@ const own = calculateOwnReturn(returnDoc, salesById);
       error: error.message,
     });
   }
-});
+}
+
+router.get("/dashboard/summary", requirePermission("sales", "view"), getSalesDashboardSummary);
 
 
 

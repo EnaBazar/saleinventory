@@ -280,6 +280,18 @@ const MANAGER_MODULE_KEYS = {
 };
 
 const MANAGER_FEATURES = {
+  dashboard: [
+    ["dateFilter", "Last 12 Months / Date Filter"],
+    ["createNew", "Create New"],
+    ["totalSales", "Total Sales"],
+    ["ownSalesProfit", "Own Sales Profit"],
+    ["totalProducts", "Total Products"],
+    ["totalCustomers", "Total Customers"],
+    ["todayBusinessSummary", "Today's Business Summary"],
+    ["businessSummary", "Business Summary"],
+    ["recentTransactions", "Recent Transactions"],
+    ["stockAlerts", "Stock Alerts"],
+  ],
   
   customers: [
     ["create", "Create Customer"], ["view", "View Customer"],
@@ -683,76 +695,17 @@ async function loadDashboardLiveData() {
   setDashboardLiveError("");
 
   try {
-    const now = new Date();
-    const bdNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
-    const today = bdNow.toISOString().slice(0, 10);
-    const yearStart = bdNow.getUTCFullYear() + "-01-01";
-
-    const twelveMonthStartDate = new Date(Date.UTC(
-      bdNow.getUTCFullYear(),
-      bdNow.getUTCMonth() - 11,
-      1
-    ));
-
-    const twelveMonthStart =
-      twelveMonthStartDate.getUTCFullYear() + "-" +
-      String(twelveMonthStartDate.getUTCMonth() + 1).padStart(2, "0") + "-01";
-
-    const results = await Promise.allSettled([
-      // Last 12 months summary
-      apiRequest(
-        "/sales/dashboard/summary?from=" +
-        twelveMonthStart + "&to=" + today + "&period=365"
-      ),
-
-      // Today's summary only
-      apiRequest(
-        "/sales/dashboard/summary?from=" +
-        today + "&to=" + today + "&period=7"
-      ),
-
-      apiRequest("/financial-summary?from=" + yearStart + "&to=" + today),
-      apiRequest("/products"),
-      apiRequest("/customers"),
-      apiRequest("/sales")
-    ]);
+    const result = await apiRequest("/dashboard");
 
     if (cancelled) return;
 
-    const valueAt = (index) =>
-      results[index].status === "fulfilled"
-        ? results[index].value
-        : null;
+    const now = new Date();
+    const bdNow = new Date(now.getTime() + 6 * 60 * 60 * 1000);
 
-    const errors = results.map((result, index) => {
-      if (result.status === "fulfilled") return null;
-
-      const names = [
-        "Sales Summary",
-        "Today's Summary",
-        "Financial Summary",
-        "Products",
-        "Customers",
-        "Invoices"
-      ];
-
-      return names[index] + ": " +
-        (result.reason?.message || "লোড হয়নি");
-    }).filter(Boolean);
-
-    const rangeSummary = valueAt(0)?.data || {};
-    const dailySummary = valueAt(1)?.data || {};
-
-    // 12-month data থাকবে, কিন্তু today হবে শুধু আজকের হিসাব
-    const salesSummary = {
-      ...rangeSummary,
-      today: dailySummary.today || {}
-    };
-
-    const financialSummary = valueAt(2) || {};
-    const products = valueAt(3)?.products || [];
-    const customers = valueAt(4)?.customers || [];
-    const invoices = valueAt(5)?.data || [];
+    const salesSummary = result?.salesSummary || {};
+    const financialSummary = result?.financialSummary || {};
+    const products = Array.isArray(result?.products) ? result.products : [];
+    const invoices = Array.isArray(result?.invoices) ? result.invoices : [];
 
     const monthBuckets = Array.from({ length: 12 }, (_, index) => {
       const date = new Date(
@@ -773,7 +726,7 @@ async function loadDashboardLiveData() {
       monthBuckets.map((item) => [item.key, item])
     );
 
-    (rangeSummary.salesTrend || []).forEach((item) => {
+    (salesSummary.salesTrend || []).forEach((item) => {
       const month = monthMap.get(
         String(item.date || "").slice(0, 7)
       );
@@ -786,13 +739,13 @@ async function loadDashboardLiveData() {
     setDashboardLiveData({
       salesSummary,
       financialSummary,
-      products: Array.isArray(products) ? products : [],
-      customers: Array.isArray(customers) ? customers : [],
-      invoices: Array.isArray(invoices) ? invoices.slice(0, 5) : [],
+      products,
+      customers: [],
+      customerCount: Number(result?.customerCount ?? 0),
+      invoices: invoices.slice(0, 5),
       monthlySales: monthBuckets
     });
 
-    setDashboardLiveError(errors.join(" | "));
   } catch (error) {
     if (!cancelled) {
       setDashboardLiveError(
@@ -805,7 +758,6 @@ async function loadDashboardLiveData() {
     }
   }
 }
-
 
     loadDashboardLiveData();
     return () => { cancelled = true; };
@@ -887,7 +839,7 @@ const [loanRepaymentForm, setLoanRepaymentForm] = useState({
   description: "",
 });
 
-// LOAN HISTORY STATES
+// LOAN HISTORY STATdES
 const [loanHistoryProviders, setLoanHistoryProviders] = useState([]);
 const [loanHistoryTransactions, setLoanHistoryTransactions] = useState([]);
 const [loanHistoryLoading, setLoanHistoryLoading] = useState(false);
@@ -1294,6 +1246,12 @@ const [managerForm, setManagerForm] = useState({
 const [managerPasswordId, setManagerPasswordId] = useState("");
 const [managerNewPassword, setManagerNewPassword] = useState("");
 const isAdminRole = ["ADMIN", "SUPER_ADMIN"].includes(String(adminUser?.role || "").toUpperCase());
+const hasDashboardFeature = (feature) =>
+  isAdminRole ||
+  (
+    adminUser?.permissions?.dashboard?.enabled === true &&
+    adminUser?.permissions?.dashboard?.features?.[feature] === true
+  );
 
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -15723,34 +15681,36 @@ function renderDashboard() {
 
   const stats = [
     {
-      title: "Total Sales",
+      title: "Total Sales", feature: "totalSales",
       value: money(totalSales),
       icon: ShoppingCart,
       color: "orange",
       change: "Today's Net Sales"
     },
     {
-      title: "Own Sales Profit",
+      title: "Own Sales Profit", feature: "ownSalesProfit",
       value: money(overall.ownProfit),
       icon: TrendingUp,
       color: "green",
       change: "Live data"
     },
     {
-      title: "Total Products",
+      title: "Total Products", feature: "totalProducts",
       value: Number(live.products?.length || 0).toLocaleString("en-BD"),
       icon: Package,
       color: "blue",
       change: "Active records"
     },
     {
-      title: "Total Customers",
-      value: Number(live.customers?.length || 0).toLocaleString("en-BD"),
+      title: "Total Customers", feature: "totalCustomers",
+      value: Number(live.customerCount ?? live.customers?.length ?? 0).toLocaleString("en-BD"),
       icon: Users,
       color: "purple",
       change: "Customer records"
     }
   ];
+
+  const visibleStats = stats.filter((stat) => hasDashboardFeature(stat.feature));
 
   const lowStockProducts = (live.products || []).filter((product) =>
     product.isActive !== false &&
@@ -15769,15 +15729,19 @@ function renderDashboard() {
           <p>Monitor your real business performance at a glance.</p>
         </div>
         <div className="heading-actions">
-          <span className="date-button">
-            <CalendarDays size={17} /> Last 12 Months
-          </span>
-          <button
-            className="primary-button"
-            onClick={() => setActivePage("Products")}
-          >
-            <Plus size={18} /> Create New
-          </button>
+          {hasDashboardFeature("dateFilter") && (
+            <span className="date-button">
+              <CalendarDays size={17} /> Last 12 Months
+            </span>
+          )}
+          {hasDashboardFeature("createNew") && (
+            <button
+              className="primary-button"
+              onClick={() => setActivePage("Products")}
+            >
+              <Plus size={18} /> Create New
+            </button>
+          )}
         </div>
       </div>
 
@@ -15797,7 +15761,7 @@ function renderDashboard() {
       )}
 
       <section className="stats-grid">
-        {stats.map((stat) => {
+        {visibleStats.map((stat) => {
           const Icon = stat.icon;
 
           return (
@@ -15834,6 +15798,7 @@ function renderDashboard() {
 
       <section className="analytics-grid">
 
+        {hasDashboardFeature("todayBusinessSummary") && (
         <div className="panel chart-panel dashboard-summary-panel dashboard-hover-card">
           <div className="panel-header">
             <div>
@@ -15908,6 +15873,8 @@ function renderDashboard() {
           </div>
         </div>
 
+        )}
+        {hasDashboardFeature("businessSummary") && (
         <div className="panel summary-panel dashboard-hover-card">
           <div className="panel-header">
             <div>
@@ -15960,10 +15927,12 @@ function renderDashboard() {
             <TrendingUp size={23} />
           </div>
         </div>
+        )}
       </section>
 
       <section className="bottom-grid">
 
+        {hasDashboardFeature("recentTransactions") && (
         <div className="panel transactions-panel dashboard-hover-card">
           <div className="panel-header">
             <div>
@@ -16045,6 +16014,8 @@ function renderDashboard() {
           </div>
         </div>
 
+        )}
+        {hasDashboardFeature("stockAlerts") && (
         <div className="panel stock-panel dashboard-hover-card">
           <div className="panel-header">
             <div>
@@ -16086,6 +16057,7 @@ function renderDashboard() {
           </button>
         </div>
 
+        )}
       </section>
     </div>
   );
@@ -46927,6 +46899,7 @@ const modalFooterStyle = {
 };
 
 export default App;
+
 
 
 

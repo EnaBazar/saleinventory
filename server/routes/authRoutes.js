@@ -1,4 +1,4 @@
-
+﻿
 import express from "express";
 import jwt from "jsonwebtoken";
 import Admin from "../models/Admin.js";
@@ -42,7 +42,7 @@ router.post("/login", async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({
         success: false,
-        message: "Username এবং Password দিতে হবে",
+        message: "Username à¦à¦¬à¦‚ Password à¦¦à¦¿à¦¤à§‡ à¦¹à¦¬à§‡",
       });
     }
 
@@ -60,7 +60,7 @@ router.post("/login", async (req, res) => {
     if (!admin || !admin.isActive) {
       return res.status(401).json({
         success: false,
-        message: "Username অথবা Password সঠিক নয়",
+        message: "Username à¦…à¦¥à¦¬à¦¾ Password à¦¸à¦ à¦¿à¦• à¦¨à§Ÿ",
       });
     }
 
@@ -69,7 +69,7 @@ router.post("/login", async (req, res) => {
     if (!passwordMatched) {
       return res.status(401).json({
         success: false,
-        message: "Username অথবা Password সঠিক নয়",
+        message: "Username à¦…à¦¥à¦¬à¦¾ Password à¦¸à¦ à¦¿à¦• à¦¨à§Ÿ",
       });
     }
 
@@ -116,7 +116,7 @@ await LoginSession.create({
 
     return res.status(500).json({
       success: false,
-      message: "Login করতে সমস্যা হয়েছে",
+      message: "Login à¦•à¦°à¦¤à§‡ à¦¸à¦®à¦¸à§à¦¯à¦¾ à¦¹à§Ÿà§‡à¦›à§‡",
     });
   }
 });
@@ -136,6 +136,8 @@ router.get("/me", requireAdmin, (req, res) => {
         name: req.admin.name,
         username: req.admin.username,
         role: req.admin.role,
+      permissions: req.admin.permissions || {},
+      permissions: req.admin.permissions || {},
       },
     },
   });
@@ -205,3 +207,5 @@ router.post("/logout", async (req, res) => {
 
 
 export default router;
+
+

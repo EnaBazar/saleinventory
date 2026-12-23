@@ -262,7 +262,7 @@ const getLedgerBalance = (rows, openingBalance = 0) => {
   return money(num(openingBalance) + debit - credit);
 };
 
-router.get("/", requirePermission("dailyCashBook", "financialSummary"), async (req, res) => {
+export async function getFinancialSummary(req, res) {
   try {
     const todayString = getDhakaDateString();
 
@@ -785,6 +785,9 @@ router.get("/", requirePermission("dailyCashBook", "financialSummary"), async (r
       error: error.message,
     });
   }
-});
+}
 
+
+
+router.get("/", requirePermission("dailyCashBook", "financialSummary"), getFinancialSummary);
 export default router;
