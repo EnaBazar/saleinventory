@@ -1,4 +1,4 @@
-
+﻿
 :root {
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   color: #202938;
@@ -392,7 +392,7 @@ button {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 17px;
   margin-bottom: 20px;
 }
@@ -2075,7 +2075,7 @@ td {
 
 .customer-ledger-print-area .customer-statement-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -2376,7 +2376,7 @@ td {
 
 .supplier-ledger-print-area .customer-statement-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -2755,7 +2755,7 @@ td {
 
 .customer-statement-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }
@@ -3104,12 +3104,12 @@ td {
     margin: 10mm;
   }
 
-  /* পুরো পেজ লুকাবে */
+  /* à¦ªà§à¦°à§‹ à¦ªà§‡à¦œ à¦²à§à¦•à¦¾à¦¬à§‡ */
   body * {
     visibility: hidden !important;
   }
 
-  /* শুধু OWN Sales Report দেখাবে */
+  /* à¦¶à§à¦§à§ OWN Sales Report à¦¦à§‡à¦–à¦¾à¦¬à§‡ */
   .own-sales-print-area,
   .own-sales-print-area * {
     visibility: visible !important;
@@ -3129,7 +3129,7 @@ td {
     transform: none !important;
 }
 
-  /* Print এবং View/Hide বাটন বাদ */
+  /* Print à¦à¦¬à¦‚ View/Hide à¦¬à¦¾à¦Ÿà¦¨ à¦¬à¦¾à¦¦ */
   .no-print,
   .no-print *,
   .own-sales-print-area button {
@@ -4269,7 +4269,7 @@ body,
 
 .dashboard-summary-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -6842,3 +6842,14 @@ body,
   object-fit: contain;
   display: block;
 }
+
+/* Dynamic Dashboard Grid */
+.analytics-grid:has(> :only-child),
+.bottom-grid:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
