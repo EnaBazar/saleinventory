@@ -6853,3 +6853,111 @@ body,
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
+
+
+
+
+/* =================================
+   MAKKAH TRADERS SIDEBAR FIX
+================================= */
+
+/* Sidebar hidden by default */
+.sidebar {
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 255px;
+  transform: translateX(-100%) !important;
+  transition: transform 0.25s ease !important;
+  z-index: 1002 !important;
+}
+
+/* Sidebar open */
+.sidebar.sidebar-open {
+  transform: translateX(0) !important;
+}
+
+/* Outside click overlay */
+.sidebar-overlay {
+  display: block !important;
+  position: fixed !important;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1001 !important;
+  cursor: pointer;
+}
+
+/* Main screen full width */
+.main-content {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Desktop menu button */
+.topbar .menu-toggle {
+  display: flex !important;
+  cursor: pointer;
+  position: relative;
+  z-index: 1003;
+}
+
+/* Mobile close button */
+.sidebar .mobile-close {
+  display: grid !important;
+}
+
+/* Mobile adjustment */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 270px;
+  }
+}
+/* MINI SIDEBAR */
+.sidebar {
+  width: 255px;
+  transition: width 0.25s ease, transform 0.25s ease;
+}
+
+/* Mini mode */
+.sidebar.sidebar-mini {
+  width: 75px !important;
+}
+
+/* Menu text hide */
+.sidebar.sidebar-mini .menu-text {
+  display: none !important;
+}
+
+/* Icons center */
+.sidebar.sidebar-mini a,
+.sidebar.sidebar-mini button {
+  justify-content: center;
+}
+
+/* Main content */
+.main-content {
+  transition: margin-left 0.25s ease;
+}
+
+.sidebar.sidebar-mini {
+  width: 75px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+
+.sidebar.sidebar-mini .menu-text {
+  display: none !important;
+}
+
+.sidebar.sidebar-mini a,
+.sidebar.sidebar-mini button {
+  justify-content: center !important;
+}
+
+.sidebar.sidebar-mini .MuiListItemText-root {
+  display: none !important;
+}

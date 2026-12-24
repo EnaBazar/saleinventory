@@ -46028,7 +46028,7 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
         <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />
       )}
 
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+<aside className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-mini"}`}>
         <div className="brand">
           <div className="brand-logo">M</div>
           <div className="brand-text">
@@ -46165,7 +46165,10 @@ const globalSearchResults = getNavigationForUser(adminUser).flatMap((group) =>
       <main className="main-content">
         <header className="topbar">
           <div className="topbar-left">
-            <button className="menu-toggle" onClick={() => setSidebarOpen(true)}>
+           <button
+  className="menu-toggle"
+  onClick={() => setSidebarOpen(prev => !prev)}
+>
               <Menu size={22} />
             </button>
             <div>
